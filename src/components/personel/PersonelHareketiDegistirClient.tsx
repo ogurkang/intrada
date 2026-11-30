@@ -9,6 +9,7 @@ import { trNormalize } from '@/lib/turkce-search'
 import {
   PERSONEL_HAREKET_SABLON_SAYFA,
   PERSONEL_HAREKET_SABLON_URL,
+  personelHareketAtanmaAilesiMi,
   personelHareketExcelDoldurExcelJs,
   personelHareketFormVerisiOlustur,
   personelHareketWordBelgesi,
@@ -127,6 +128,9 @@ interface Props {
   gostergeler: GostergeKayit[]
   ayrilisNedenleri: string[]
   sonHareketAyrilis?: { tarih: string | null; nedeni: string | null }
+  islemYapanAd?: string
+  ikMudurAd?: string
+  askerlikMetni?: string
   popup?: boolean
   yeniKayit?: boolean
   initialHareketTipi?: string
@@ -150,6 +154,9 @@ export default function PersonelHareketiDegistirClient({
   gostergeler,
   ayrilisNedenleri,
   sonHareketAyrilis,
+  islemYapanAd = '',
+  ikMudurAd = '',
+  askerlikMetni = '',
   popup = false,
   yeniKayit = false,
   initialHareketTipi = '',
@@ -169,6 +176,12 @@ export default function PersonelHareketiDegistirClient({
   const [personelAramaAcik, setPersonelAramaAcik] = useState(false)
   const [personelState, setPersonelState] = useState<Calisan | null>(personel)
   const [ogrenimState, setOgrenimState] = useState<string | null>(ogrenimDurumu)
+  const [askerlikState, setAskerlikState] = useState(askerlikMetni)
+  const [islemYapanState] = useState(islemYapanAd)
+  const [ikMudurState] = useState(ikMudurAd)
+  const [eskiSinifEdit, setEskiSinifEdit] = useState('')
+  const [eskiGorevEdit, setEskiGorevEdit] = useState('')
+  const [eskiUnvanEdit, setEskiUnvanEdit] = useState('')
   const [bosKadrolarState, setBosKadrolarState] = useState(bosKadrolar)
   const [terfiSonState, setTerfiSonState] = useState<TH | null>(terfiSon)
   const [hareketTipiState, setHareketTipiState] = useState(initialHareketTipi)
@@ -178,6 +191,9 @@ export default function PersonelHareketiDegistirClient({
   const [kiyasSonuc, setKiyasSonuc] = useState<PersonelHareketKazancKiyasSonuc | null>(null)
 
   const personelAktif = personelState
+  // İlk Atanma / Atanma aynı aile: eski 9–11 textbox; kadrosuz yeni kayıtta da açık
+  const eskiDuzenlenebilir =
+    personelHareketAtanmaAilesiMi(hareketTipiState) || yeniKayit || !seciliKadro
 
   const { eski, yeni } = useMemo(() => {
     if (yeniKayit) {
@@ -291,6 +307,7 @@ export default function PersonelHareketiDegistirClient({
       }
       if (res.personel) setPersonelState(res.personel)
       if (res.ogrenimDurumu !== undefined) setOgrenimState(res.ogrenimDurumu ?? null)
+      if (res.askerlikMetni !== undefined) setAskerlikState(res.askerlikMetni ?? '')
       if (res.bosKadrolar) setBosKadrolarState(res.bosKadrolar)
       if (res.terfiSon !== undefined) setTerfiSonState(res.terfiSon ?? null)
       setPersonelArama('')
@@ -494,6 +511,14 @@ export default function PersonelHareketiDegistirClient({
   function formVerisiOlustur() {
     if (!formRef.current || !personelAktif) return null
     const fd = new FormData(formRef.current)
+    const eskiExport = eskiDuzenlenebilir
+      ? {
+          ...eski,
+          sinif: eskiSinifEdit,
+          gorev_yeri: eskiGorevEdit,
+          unvan: eskiUnvanEdit,
+        }
+      : eski
     return personelHareketFormVerisiOlustur({
       fd,
       personel: personelAktif,
@@ -501,12 +526,15 @@ export default function PersonelHareketiDegistirClient({
       ogrenimDurumu: ogrenimState,
       onaylayan,
       yardimcilar,
-      eski,
+      eski: eskiExport,
       yeniGorevYeri: yeniGorevYeriState,
       yeniUnvan: yeniUnvanState,
       yeniSinif: yeniSinifState,
       yeniKadroDerecesi: yeniKadroDerecesiState,
       gostergeler,
+      askerlikMetni: askerlikState,
+      islemYapanAd: islemYapanState,
+      ikMudurAd: ikMudurState,
     })
   }
 
@@ -611,6 +639,7 @@ export default function PersonelHareketiDegistirClient({
           <div className="flex flex-wrap gap-4">
             {[
               { v: 'IlkAtanma', l: 'İlk Atanma' },
+              { v: 'Atanma', l: 'Atanma' },
               { v: 'YerDegistirme', l: 'Yer Değiştirme' },
               { v: 'Yukselme', l: 'Yükselme' },
             ].map(({ v, l }) => (
@@ -689,14 +718,10 @@ export default function PersonelHareketiDegistirClient({
                 className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">6. Asli Memurluğa Atanma Tarihi</label>
-              <input name="asli_memuriyete_atanma_tarihi" type="date"
-                defaultValue={(
-                  yeniKayit
-                    ? (personelAktif?.memuriyet_tarihi ?? personelAktif?.kuruma_giris_tarihi ?? '')
-                    : (seciliKadro?.memuriyet_tarihi ?? '')
-                ).toString().slice(0, 10)}
-                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+              <label className="block text-xs font-medium text-slate-500 mb-1">6. Asalet Tarihi</label>
+              <input name="asli_memuriyete_atanma_tarihi" type="text" readOnly value=""
+                className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-sm bg-slate-50 text-slate-400"
+                title="Asalet tarihi boş bırakılır" />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-500 mb-1">7. Öğrenim Durumu</label>
@@ -705,7 +730,7 @@ export default function PersonelHareketiDegistirClient({
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-500 mb-1">8. Askerlik Durumu</label>
-              <input type="text" value={personelAktif?.askerlik_durumu ?? ''} readOnly
+              <input type="text" value={askerlikState || personelAktif?.askerlik_durumu || ''} readOnly
                 className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-sm bg-slate-50" />
             </div>
           </div>
@@ -720,6 +745,41 @@ export default function PersonelHareketiDegistirClient({
             <div className="bg-slate-50 rounded-lg p-4">
               <h3 className="text-xs font-semibold text-slate-500 uppercase mb-3">ESKİ</h3>
               <div className="space-y-2 text-sm">
+                {eskiDuzenlenebilir ? (
+                  <div className="space-y-2">
+                    <p className="text-[11px] text-slate-500">
+                      İlk hareket: 9–11 alanlarını metin olarak girin.
+                    </p>
+                    <div>
+                      <label className="text-slate-400 text-xs block mb-0.5">9. Sınıfı</label>
+                      <input
+                        type="text"
+                        value={eskiSinifEdit}
+                        onChange={e => setEskiSinifEdit(e.target.value)}
+                        className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-slate-400 text-xs block mb-0.5">10. Görev Yeri</label>
+                      <input
+                        type="text"
+                        value={eskiGorevEdit}
+                        onChange={e => setEskiGorevEdit(e.target.value)}
+                        className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-slate-400 text-xs block mb-0.5">11. Unvanı</label>
+                      <input
+                        type="text"
+                        value={eskiUnvanEdit}
+                        onChange={e => setEskiUnvanEdit(e.target.value)}
+                        className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm bg-white"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <>
                 <div className="border border-slate-200 rounded bg-white px-2 py-1.5">
                   <span className="text-slate-400 text-xs block">Görev Müdürlüğü</span>
                   <span className="text-slate-700">{eski.gorev_yeri || '—'}</span>
@@ -731,6 +791,10 @@ export default function PersonelHareketiDegistirClient({
                   <div className="border border-slate-200 rounded bg-white px-2 py-1.5"><span className="text-slate-400 text-xs block">Kadro Sıra No</span><span className="text-slate-700">{eski.kadro_sira_no || '—'}</span></div>
                   <div className="border border-slate-200 rounded bg-white px-2 py-1.5"><span className="text-slate-400 text-xs block">Durumu</span><span className="text-slate-700">{eski.kadro_durumu || '—'}</span></div>
                 </div>
+                  </>
+                )}
+                {!eskiDuzenlenebilir && (
+                <>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="border border-slate-200 rounded bg-white px-2 py-1.5"><span className="text-slate-400 text-xs block">KHA D/K</span><span className="text-slate-700">{[eski.kha_derece, eski.kha_kademe].filter(Boolean).join('/') || '—'}</span></div>
                   <div className="border border-slate-200 rounded bg-white px-2 py-1.5"><span className="text-slate-400 text-xs block">KHA Tarihi</span><span className="text-slate-700">{eski.kha_tarihi ? new Date(eski.kha_tarihi).toLocaleDateString('tr-TR') : '—'}</span></div>
@@ -751,6 +815,8 @@ export default function PersonelHareketiDegistirClient({
                   <div className="border border-slate-200 rounded bg-white px-2 py-1.5"><span className="text-slate-400 text-xs block">Yan Ödeme</span><span className="text-slate-700">{eski.igz || '—'}</span></div>
                   <div className="border border-slate-200 rounded bg-white px-2 py-1.5"><span className="text-slate-400 text-xs block">SDS</span><span className="text-slate-700">{eski.sds_orani || '—'}</span></div>
                 </div>
+                </>
+                )}
               </div>
             </div>
             <div key={yeniBolumKey}>
@@ -933,9 +999,9 @@ export default function PersonelHareketiDegistirClient({
         </div>
 
         {/* Hidden ESKİ values for form submit */}
-        <input type="hidden" name="eski_gorev_yeri" value={eski.gorev_yeri} />
-        <input type="hidden" name="eski_unvan" value={eski.unvan} />
-        <input type="hidden" name="eski_sinif" value={eski.sinif} />
+        <input type="hidden" name="eski_gorev_yeri" value={eskiDuzenlenebilir ? eskiGorevEdit : eski.gorev_yeri} />
+        <input type="hidden" name="eski_unvan" value={eskiDuzenlenebilir ? eskiUnvanEdit : eski.unvan} />
+        <input type="hidden" name="eski_sinif" value={eskiDuzenlenebilir ? eskiSinifEdit : eski.sinif} />
         <input type="hidden" name="eski_kadro_derecesi" value={eski.kadro_derecesi} />
         <input type="hidden" name="eski_kha_derece" value={eski.kha_derece} />
         <input type="hidden" name="eski_kha_kademe" value={eski.kha_kademe} />
@@ -946,6 +1012,7 @@ export default function PersonelHareketiDegistirClient({
         <input type="hidden" name="eski_igz" value={eski.igz} />
         <input type="hidden" name="eski_ek_odeme" value={eski.ek_odeme} />
         <input type="hidden" name="eski_ek_gosterge" value={eski.ek_gosterge} />
+        <input type="hidden" name="eski_sds_orani" value={eski.sds_orani} />
         <input type="hidden" name="onceki_kadro_id" value={seciliKadro?.id ?? ''} />
         <input
           type="hidden"
@@ -1024,14 +1091,15 @@ export default function PersonelHareketiDegistirClient({
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-500 mb-1">Kayıt Tarihi</label>
-              <input name="kayit_tarihi" type="date"
-                defaultValue={new Date().toISOString().slice(0, 10)}
-                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm" />
+              <input name="kayit_tarihi" type="date" defaultValue="" readOnly
+                className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-sm bg-slate-50 text-slate-400"
+                title="Belgede boş bırakılır" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">İşlem No</label>
-              <input type="text" readOnly value="Kayıt sonrası atanır (PH#…)"
-                className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-sm bg-slate-50 text-slate-400" />
+              <label className="block text-xs font-medium text-slate-500 mb-1">Kayıt No</label>
+              <input type="text" readOnly value=""
+                className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-sm bg-slate-50 text-slate-400"
+                title="Belgede boş bırakılır" />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-500 mb-1">Yürürlük Tarihi</label>

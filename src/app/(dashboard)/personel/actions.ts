@@ -6,6 +6,7 @@ import { formdanHizmetSureBilesenleri } from '@/lib/hizmet-suresi-360'
 import { gorevTuruTarihZorunlu } from '@/lib/gorev-bilgileri'
 import { personelAdresFormdan } from '@/lib/personel-adres'
 import { gorevYeriListeSenkronizeEt } from '@/lib/rapor-gorev-yerine-gore-liste-sync'
+import { askerlikTarihGoster } from '@/lib/askerlik-suresi'
 
 export async function calisanEkle(
   formData: FormData
@@ -64,6 +65,12 @@ export async function calisanEkle(
       yakini:          str('yakini'),
       yakini_telefonu: str('yakini_telefonu'),
       askerlik_durumu: str('askerlik_durumu'),
+      askerlik_baslama_tarihi: askerlikTarihGoster(str('askerlik_durumu'))
+        ? str('askerlik_baslama_tarihi')
+        : null,
+      askerlik_terhis_tarihi: askerlikTarihGoster(str('askerlik_durumu'))
+        ? str('askerlik_terhis_tarihi')
+        : null,
       memuriyet_tarihi: str('memuriyet_tarihi'),
       kuruma_giris_tarihi: str('kuruma_giris_tarihi'),
       hizmet_suresi_yil: hizmetDondur ? 0 : hs.yil,

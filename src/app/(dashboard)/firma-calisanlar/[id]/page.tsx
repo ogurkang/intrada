@@ -17,6 +17,7 @@ export default async function FirmaPersonelDetayPage({
       row={detail.row}
       auditLoglar={detail.auditLoglar}
       yerleskeMap={detail.yerleskeMap}
+      konumMetni={detail.konumMetni}
     />
   )
 }

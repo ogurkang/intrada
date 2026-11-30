@@ -7,6 +7,14 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-11-30-ph-atanma-adabel-gorev',
+    baslik: '30 Kasım 2026 — Personel Hareketleri ve ADABEL Görev Bilgileri',
+    maddeler: [
+      'Personel Hareketleri’ne «Atanma» tipi eklendi; İlk Atanma ile aynı kazanç/eski durum kurallarına bağlıdır. Excel checkbox, asalet, öğrenim, askerlik süresi, SDS, açıklama, imza tarihleri ve alt imza satırları güncellendi.',
+      'ADABEL Personeli kartına Görev Bilgileri (görev türü, tarihler, durum, konum) eklendi.',
+    ],
+  },
+  {
     id: '2026-11-30-pp-eko-program-mudurluk',
     baslik: '30 Kasım 2026 — Eko program maliyeti ve Program Geneli Eko',
     maddeler: [

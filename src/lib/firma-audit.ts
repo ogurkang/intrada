@@ -12,16 +12,22 @@ export const FIRMA_ALAN_ETIKETLERI: Record<string, string> = {
   telefon: 'Telefon',
   e_posta: 'E-posta',
   kuruma_giris_tarihi: 'Kuruma Giriş Tarihi',
-  gorev_mudurlugu: 'Görev Müdürlüğü',
+  gorev_mudurlugu: 'Görev Yeri',
   gorevi: 'Görevi',
   meslegi: 'Mesleği',
   ayrilis_tarihi: 'Ayrılış Tarihi',
   ayrilis_nedeni: 'Ayrılış Nedeni',
   yerleske_adresi_id: 'Yerleşke Adresi',
+  gorev_turu: 'Görev Türü',
+  gorev_turu_tarihi: 'Görev Türü Tarihi',
+  gorev_turu_bitis_tarihi: 'Görev Türü Bitiş Tarihi',
+  gorev_turu_aciklama: 'Görevlendirme Açıklaması',
+  gorev_turu_yemek_hakki: 'Yemek Hakkı',
+  gorev_durumu: 'Görev Durumu',
 }
 
 export const FIRMA_AUDIT_SELECT =
-  'sira_no, sicil_no, ad_soyad, tckn, cinsiyet, dogum_tarihi, ogrenim, telefon, e_posta, kuruma_giris_tarihi, gorev_mudurlugu, gorevi, meslegi, ayrilis_tarihi, ayrilis_nedeni, yerleske_adresi_id'
+  'sira_no, sicil_no, ad_soyad, tckn, cinsiyet, dogum_tarihi, ogrenim, telefon, e_posta, kuruma_giris_tarihi, gorev_mudurlugu, gorevi, meslegi, ayrilis_tarihi, ayrilis_nedeni, yerleske_adresi_id, gorev_turu, gorev_turu_tarihi, gorev_turu_bitis_tarihi, gorev_turu_aciklama, gorev_turu_yemek_hakki, gorev_durumu'
 
 export function firmaAuditSnapshot(row: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {}
@@ -31,7 +37,13 @@ export function firmaAuditSnapshot(row: Record<string, unknown>): Record<string,
   return out
 }
 
-const TARIH_ALANLARI = new Set(['dogum_tarihi', 'kuruma_giris_tarihi', 'ayrilis_tarihi'])
+const TARIH_ALANLARI = new Set([
+  'dogum_tarihi',
+  'kuruma_giris_tarihi',
+  'ayrilis_tarihi',
+  'gorev_turu_tarihi',
+  'gorev_turu_bitis_tarihi',
+])
 
 function tarihGoster(v: unknown): string {
   if (v == null || v === '') return '—'
@@ -50,6 +62,11 @@ export function firmaAuditDegerGoster(
     const id = Number(deger)
     if (!Number.isFinite(id) || id <= 0) return '—'
     return yerleskeMap[id] ?? String(id)
+  }
+  if (alan === 'gorev_turu_yemek_hakki') {
+    if (deger === true) return 'Evet'
+    if (deger === false) return 'Hayır'
+    return '—'
   }
   if (TARIH_ALANLARI.has(alan)) return tarihGoster(deger)
   return String(deger)

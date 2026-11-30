@@ -65,6 +65,7 @@ export default async function PersonelDetayPage({ params, searchParams }: Props)
         row={detail.row}
         auditLoglar={gecmisGoster ? detail.auditLoglar : []}
         yerleskeMap={detail.yerleskeMap}
+        konumMetni={detail.konumMetni}
         saltOkunur={access?.mode === 'kullanici'}
       />
     )

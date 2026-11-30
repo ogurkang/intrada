@@ -107,7 +107,7 @@ export function oncekiMudurKariyerEgTabani(input: {
       const hareketEgPuan = parseKazancPuan(hareketMudurEg)
       /**
        * Harekette müdür unvanı yazılmış ama kayıtlı EG (eski veya yeni) müdür cetvelinin
-       * altındaysa vekalet / hatalı İlk Atanma satırı sayılır; cetvelden 3600’e zorlanmaz.
+       * altındaysa vekalet / hatalı İlk Atanma veya Atanma satırı sayılır; cetvelden 3600’e zorlanmaz.
        * Ör. Yusuf Gümüş: Destek Hizmetleri Müdürü + EG 1700 (asil Eğitmen 1700).
        * EG tamamen boşsa gerçek müdür kariyeri varsayılır ve cetvel uygulanır.
        */

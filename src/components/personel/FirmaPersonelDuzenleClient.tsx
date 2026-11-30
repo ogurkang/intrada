@@ -10,6 +10,14 @@ import {
   yerleskeSecenekleriKaynak,
   type YerleskeSecenek,
 } from '@/lib/yerleske-adresi'
+import {
+  GOREV_DURUMU_OPTIONS,
+  GOREV_TURU_OPTIONS,
+  gorevTuruAciklamaGoster,
+  gorevTuruBitisGoster,
+  gorevTuruTarihZorunlu,
+  gorevTuruYemekHakkiGoster,
+} from '@/lib/gorev-bilgileri'
 
 type FC = Tables<'firma_calisanlar'>
 
@@ -46,11 +54,18 @@ export default function FirmaPersonelDuzenleClient({
   const [yerleskeId, setYerleskeId] = useState(
     seciliYerleskeId != null ? String(seciliYerleskeId) : '',
   )
+  const [gorevTuru, setGorevTuru] = useState(() => (k.gorev_turu?.trim() || 'Çalışan'))
 
   const yerleskeSecenekleri = useMemo(
     () => yerleskeSecenekleriKaynak(mudMap, sirketMap, 'firma', gorevMud, gorevMud),
     [mudMap, sirketMap, gorevMud],
   )
+
+  const gorevTarihGoster = gorevTuruBitisGoster(gorevTuru)
+  const gorevTarihZorunlu = gorevTuruTarihZorunlu(gorevTuru)
+  const gorevBitisGoster = gorevTuruBitisGoster(gorevTuru)
+  const gorevAciklamaGoster = gorevTuruAciklamaGoster(gorevTuru)
+  const gorevYemekHakkiGoster = gorevTuruYemekHakkiGoster(gorevTuru)
 
   function gorevMudDegisti(yeniMud: string) {
     setGorevMud(yeniMud)
@@ -79,112 +94,222 @@ export default function FirmaPersonelDuzenleClient({
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 p-6">
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="col-span-2">
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Ad Soyad *</label>
-              <input name="ad_soyad" required defaultValue={k.ad_soyad}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Sicil No</label>
-              <input name="sicil_no" defaultValue={k.sicil_no ?? ''} placeholder="Firma içi sicil"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">TCKN</label>
-              <input name="tckn" defaultValue={k.tckn ?? ''} maxLength={11}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 font-mono" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Cinsiyet</label>
-              <select name="cinsiyet" defaultValue={k.cinsiyet ?? ''}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white">
-                <option value="">—</option>
-                <option value="Erkek">Erkek</option>
-                <option value="Kadın">Kadın</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Doğum Tarihi</label>
-              <input name="dogum_tarihi" type="date" defaultValue={k.dogum_tarihi ?? ''}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Öğrenim</label>
-              {ogrenimler.length ? (
-                <select name="ogrenim" defaultValue={k.ogrenim ?? ''}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white">
-                  <option value="">— Seçin —</option>
-                  {ogrenimler.map(o => <option key={o} value={o}>{o}</option>)}
-                </select>
-              ) : (
-                <input name="ogrenim" defaultValue={k.ogrenim ?? ''}
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div>
+            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3">Kimlik</p>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="col-span-2">
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Ad Soyad *</label>
+                <input name="ad_soyad" required defaultValue={k.ad_soyad}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
-              )}
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Telefon</label>
-              <input name="telefon" defaultValue={k.telefon ?? ''}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">E-posta</label>
-              <input name="e_posta" type="email" defaultValue={k.e_posta ?? ''} placeholder="ornek@adapazari.bel.tr"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Kuruma Giriş Tarihi</label>
-              <input name="kuruma_giris_tarihi" type="date" defaultValue={k.kuruma_giris_tarihi ?? ''}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Görev Yeri</label>
-              {mudurluler.length ? (
-                <select
-                  name="gorev_mudurlugu"
-                  value={gorevMud}
-                  onChange={e => gorevMudDegisti(e.target.value)}
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Sicil No</label>
+                <input name="sicil_no" defaultValue={k.sicil_no ?? ''} placeholder="Firma içi sicil"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">TCKN</label>
+                <input name="tckn" defaultValue={k.tckn ?? ''} maxLength={11}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 font-mono" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Cinsiyet</label>
+                <select name="cinsiyet" defaultValue={k.cinsiyet ?? ''}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white">
-                  <option value="">— Seçin —</option>
-                  {mudurluler.map(m => <option key={m} value={m}>{m}</option>)}
+                  <option value="">—</option>
+                  <option value="Erkek">Erkek</option>
+                  <option value="Kadın">Kadın</option>
                 </select>
-              ) : (
-                <input
-                  name="gorev_mudurlugu"
-                  value={gorevMud}
-                  onChange={e => gorevMudDegisti(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
-                  placeholder="Tanımlar > Müdürlükler'den ekleyin" />
-              )}
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Doğum Tarihi</label>
+                <input name="dogum_tarihi" type="date" defaultValue={k.dogum_tarihi ?? ''}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Öğrenim</label>
+                {ogrenimler.length ? (
+                  <select name="ogrenim" defaultValue={k.ogrenim ?? ''}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white">
+                    <option value="">— Seçin —</option>
+                    {ogrenimler.map(o => <option key={o} value={o}>{o}</option>)}
+                  </select>
+                ) : (
+                  <input name="ogrenim" defaultValue={k.ogrenim ?? ''}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+                )}
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Telefon</label>
+                <input name="telefon" defaultValue={k.telefon ?? ''}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">E-posta</label>
+                <input name="e_posta" type="email" defaultValue={k.e_posta ?? ''} placeholder="ornek@adapazari.bel.tr"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+              </div>
             </div>
-            <div className="col-span-2">
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Yerleşke Adresi</label>
-              {yerleskeSecenekleri.length === 0 ? (
-                <p className="text-sm text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
-                  Görev yeri için tanımlı yerleşke yok.
-                </p>
-              ) : (
+          </div>
+
+          <div className="border-t border-slate-100 pt-5">
+            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3">İş Bilgileri</p>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Kuruma Giriş Tarihi</label>
+                <input name="kuruma_giris_tarihi" type="date" defaultValue={k.kuruma_giris_tarihi ?? ''}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Görevi</label>
+                <input name="gorevi" defaultValue={k.gorevi ?? ''}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Mesleği</label>
+                <input name="meslegi" defaultValue={k.meslegi ?? ''}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+              </div>
+            </div>
+          </div>
+
+          <div className="border-t border-slate-100 pt-5">
+            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3">Görev Bilgileri</p>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="col-span-2">
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Görev yeri</label>
+                {mudurluler.length ? (
+                  <select
+                    name="gorev_mudurlugu"
+                    value={gorevMud}
+                    onChange={e => gorevMudDegisti(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white">
+                    <option value="">— Seçin —</option>
+                    {mudurluler.map(m => <option key={m} value={m}>{m}</option>)}
+                  </select>
+                ) : (
+                  <input
+                    name="gorev_mudurlugu"
+                    value={gorevMud}
+                    onChange={e => gorevMudDegisti(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
+                    placeholder="Tanımlar > Müdürlükler'den ekleyin" />
+                )}
+              </div>
+              <div className="col-span-2">
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Yerleşke adresi</label>
+                {yerleskeSecenekleri.length === 0 ? (
+                  <p className="text-sm text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                    Görev yeri için tanımlı yerleşke yok.
+                  </p>
+                ) : (
+                  <select
+                    name="yerleske_adresi_id"
+                    value={yerleskeId}
+                    onChange={e => setYerleskeId(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-500">
+                    {yerleskeSecenekleri.map(y => (
+                      <option key={y.id} value={y.id}>{y.ad}</option>
+                    ))}
+                  </select>
+                )}
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Görev türü</label>
                 <select
-                  name="yerleske_adresi_id"
-                  value={yerleskeId}
-                  onChange={e => setYerleskeId(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-500">
-                  {yerleskeSecenekleri.map(y => (
-                    <option key={y.id} value={y.id}>{y.ad}</option>
+                  name="gorev_turu"
+                  value={gorevTuru}
+                  onChange={e => setGorevTuru(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-500"
+                >
+                  {GOREV_TURU_OPTIONS.map(t => (
+                    <option key={t} value={t}>{t}</option>
                   ))}
                 </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                  Görev türü tarihi{gorevTarihZorunlu && <span className="text-red-500 ml-0.5">*</span>}
+                </label>
+                {!gorevTarihGoster && <input type="hidden" name="gorev_turu_tarihi" value="" />}
+                {gorevTarihGoster ? (
+                  <input
+                    name="gorev_turu_tarihi"
+                    type="date"
+                    defaultValue={(k.gorev_turu_tarihi ?? '').toString().slice(0, 10)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
+                  />
+                ) : (
+                  <p className="text-sm text-slate-400 py-2 border border-dashed border-slate-200 rounded-lg px-3 bg-slate-50">
+                    —
+                  </p>
+                )}
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Görev türü bitiş tarihi</label>
+                {!gorevBitisGoster && <input type="hidden" name="gorev_turu_bitis_tarihi" value="" />}
+                {gorevBitisGoster ? (
+                  <input
+                    name="gorev_turu_bitis_tarihi"
+                    type="date"
+                    defaultValue={(k.gorev_turu_bitis_tarihi ?? '').toString().slice(0, 10)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
+                  />
+                ) : (
+                  <p className="text-sm text-slate-400 py-2 border border-dashed border-slate-200 rounded-lg px-3 bg-slate-50">
+                    —
+                  </p>
+                )}
+              </div>
+              <div className="col-span-2">
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Görevlendirme açıklaması</label>
+                {!gorevAciklamaGoster && <input type="hidden" name="gorev_turu_aciklama" value="" />}
+                {gorevAciklamaGoster ? (
+                  <input
+                    name="gorev_turu_aciklama"
+                    type="text"
+                    defaultValue={k.gorev_turu_aciklama ?? ''}
+                    placeholder="Görevlendirilen birim / not"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
+                  />
+                ) : (
+                  <p className="text-sm text-slate-400 py-2 border border-dashed border-slate-200 rounded-lg px-3 bg-slate-50">
+                    —
+                  </p>
+                )}
+              </div>
+              {!gorevYemekHakkiGoster && <input type="hidden" name="gorev_turu_yemek_hakki" value="" />}
+              {gorevYemekHakkiGoster && (
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Yemek hakkı var mı?</label>
+                  <select
+                    name="gorev_turu_yemek_hakki"
+                    defaultValue={
+                      k.gorev_turu_yemek_hakki === true ? 'evet'
+                      : k.gorev_turu_yemek_hakki === false ? 'hayir'
+                      : ''
+                    }
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
+                  >
+                    <option value="">— Seçin —</option>
+                    <option value="evet">Evet</option>
+                    <option value="hayir">Hayır</option>
+                  </select>
+                </div>
               )}
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Görevi</label>
-              <input name="gorevi" defaultValue={k.gorevi ?? ''}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Mesleği</label>
-              <input name="meslegi" defaultValue={k.meslegi ?? ''}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Görev durumu</label>
+                <select
+                  name="gorev_durumu"
+                  defaultValue={k.gorev_durumu ?? 'Diğer'}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-500"
+                >
+                  {GOREV_DURUMU_OPTIONS.map(d => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
 

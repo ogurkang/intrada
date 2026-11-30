@@ -28,6 +28,36 @@ export function fmtPersonelHareketTarih(v: string | null | undefined): string {
   return s
 }
 
+export function personelHareketTipiEtiket(secim: string | null | undefined): string {
+  switch (String(secim ?? '').trim()) {
+    case 'IlkAtanma':
+      return 'İlk Atanma'
+    case 'Atanma':
+      return 'Atanma'
+    case 'YerDegistirme':
+      return 'Yer Değiştirme'
+    case 'Yukselme':
+      return 'Yükselme'
+    default:
+      return String(secim ?? '').trim()
+  }
+}
+
+/**
+ * İlk Atanma ve Atanma aynı atanma ailesidir:
+ * kazanç kıyası, eski durum textbox’ları ve müdür EG yorumu aynı kurallara bağlıdır.
+ */
+export function personelHareketAtanmaAilesiMi(secim: string | null | undefined): boolean {
+  const t = String(secim ?? '').trim()
+  return t === 'IlkAtanma' || t === 'Atanma'
+}
+
+/** Teklif / onay imza satırı: ..../ay/yıl */
+export function personelHareketImzaTarihMetni(ref = new Date()): string {
+  const ay = String(ref.getMonth() + 1).padStart(2, '0')
+  return `..../${ay}/${ref.getFullYear()}`
+}
+
 export interface PersonelHareketEskiYeni {
   sinif: string
   gorev_yeri: string
@@ -83,7 +113,12 @@ export interface PersonelHareketFormVerisi {
   dagitim: string
   eski_g_ayligi: string
   yeni_g_ayligi: string
+  /** @deprecated Eski/yeni kıdem ayrı; geriye dönük uyumluluk */
   k_yili: string
+  askerlikMetni: string
+  islemYapanAd: string
+  ikMudurAd: string
+  imzaTarihMetni: string
 }
 
 export type GostergeKayit = { derece: number; kademe: number; gosterge: number }
@@ -105,7 +140,10 @@ export function personelHareketFormVerisiOlustur(input: {
   personel: Pick<
     Calisan,
     'sicil_no' | 'ad_soyad' | 'dogum_yeri' | 'dogum_tarihi' | 'askerlik_durumu' | 'hizmet_suresi_yil'
-  >
+  > & {
+    askerlik_baslama_tarihi?: string | null
+    askerlik_terhis_tarihi?: string | null
+  }
   dogumYeriTarihi: string
   ogrenimDurumu: string | null
   onaylayan: string
@@ -116,17 +154,13 @@ export function personelHareketFormVerisiOlustur(input: {
   yeniSinif: string
   yeniKadroDerecesi: string
   gostergeler: GostergeKayit[]
+  askerlikMetni?: string | null
+  islemYapanAd?: string | null
+  ikMudurAd?: string | null
 }): PersonelHareketFormVerisi {
   const { fd, personel, eski } = input
   const hareketTipiSecim = String(fd.get('hareket_tipi') ?? '')
-  const hareketTipiText =
-    hareketTipiSecim === 'IlkAtanma'
-      ? 'İlk Atanma'
-      : hareketTipiSecim === 'YerDegistirme'
-        ? 'Yer Değiştirme'
-        : hareketTipiSecim === 'Yukselme'
-          ? 'Yükselme'
-          : ''
+  const hareketTipiText = personelHareketTipiEtiket(hareketTipiSecim)
 
   const teklifSicil = String(fd.get('teklif_eden') ?? '')
   const teklifEdenAd = input.yardimcilar.find(y => y.sicil === teklifSicil)?.ad ?? ''
@@ -144,10 +178,10 @@ export function personelHareketFormVerisiOlustur(input: {
   const yeniKhaKademe = String(fd.get('yeni_kha_kademe') ?? '')
   const eskiGAyligi = gostergeDegeriBul(input.gostergeler, eski.kha_derece, eski.kha_kademe)
   const yeniGAyligi = gostergeDegeriBul(input.gostergeler, yeniKhaDerece, yeniKhaKademe)
-  const kYili =
-    input.personel.hizmet_suresi_yil != null && Number.isFinite(input.personel.hizmet_suresi_yil)
-      ? String(input.personel.hizmet_suresi_yil)
-      : ''
+  const yeniKidem = String(fd.get('yeni_kidem_yili') ?? '')
+
+  // Eski kıdem: form hidden / textbox; yeni kıdem yeni alandan — hizmet yılı karışmaz
+  const eskiKidem = String(fd.get('eski_kidem_yili') ?? eski.kidem_yili ?? '')
 
   return {
     personel,
@@ -159,7 +193,7 @@ export function personelHareketFormVerisiOlustur(input: {
     yururluk_tarihi: fmtPersonelHareketTarih(String(fd.get('yururluk_tarihi') ?? '')),
     adaylik_suresi: String(fd.get('adaylik_suresi') ?? ''),
     asli_memuriyete_atanma_tarihi: fmtPersonelHareketTarih(String(fd.get('asli_memuriyete_atanma_tarihi') ?? '')),
-    eski,
+    eski: { ...eski, kidem_yili: eskiKidem },
     yeni: {
       ...eski,
       gorev_yeri: input.yeniGorevYeri,
@@ -172,7 +206,7 @@ export function personelHareketFormVerisiOlustur(input: {
       ekea_kademe: String(fd.get('yeni_ekea_kademe') ?? ''),
       kha_tarihi: String(fd.get('yeni_kha_tarihi') ?? ''),
       ekea_tarihi: String(fd.get('yeni_ekea_tarihi') ?? ''),
-      kidem_yili: String(fd.get('yeni_kidem_yili') ?? ''),
+      kidem_yili: yeniKidem,
       kidem_tarihi: String(fd.get('yeni_kidem_tarihi') ?? ''),
       iyi_hal_terfi_tarihi: String(fd.get('yeni_iyi_hal_terfi_tarihi') ?? ''),
       ek_gosterge: String(fd.get('yeni_ek_gosterge') ?? ''),
@@ -185,7 +219,7 @@ export function personelHareketFormVerisiOlustur(input: {
     yeniEkeaDK,
     yeni_kha_tarihi: fmtPersonelHareketTarih(String(fd.get('yeni_kha_tarihi') ?? '')),
     yeni_ekea_tarihi: fmtPersonelHareketTarih(String(fd.get('yeni_ekea_tarihi') ?? '')),
-    yeni_kidem_yili: String(fd.get('yeni_kidem_yili') ?? ''),
+    yeni_kidem_yili: yeniKidem,
     yeni_kidem_tarihi: fmtPersonelHareketTarih(String(fd.get('yeni_kidem_tarihi') ?? '')),
     yeni_iyi_hal_terfi_tarihi: fmtPersonelHareketTarih(String(fd.get('yeni_iyi_hal_terfi_tarihi') ?? '')),
     yeni_ek_gosterge: String(fd.get('yeni_ek_gosterge') ?? ''),
@@ -198,32 +232,35 @@ export function personelHareketFormVerisiOlustur(input: {
     teklifEdenAd,
     ise_baslama_tarihi: fmtPersonelHareketTarih(String(fd.get('ise_baslama_tarihi') ?? '')),
     ayrilis_tarihi: fmtPersonelHareketTarih(String(fd.get('ayrilis_tarihi') ?? '')),
-    kayit_tarihi: fmtPersonelHareketTarih(String(fd.get('kayit_tarihi') ?? '')),
-    kayit_no: String(fd.get('kayit_no') ?? '').trim(),
+    kayit_tarihi: '',
+    kayit_no: '',
     dagitim: (fd.getAll('dagitim_mudurlukleri') as string[]).filter(Boolean).join('; '),
     eski_g_ayligi: eskiGAyligi,
     yeni_g_ayligi: yeniGAyligi,
-    k_yili: kYili,
+    k_yili: '',
+    askerlikMetni: String(input.askerlikMetni ?? personel.askerlik_durumu ?? ''),
+    islemYapanAd: String(input.islemYapanAd ?? ''),
+    ikMudurAd: String(input.ikMudurAd ?? ''),
+    imzaTarihMetni: personelHareketImzaTarihMetni(),
   }
 }
 
 export function personelHareketFormVerisiKayittan(input: {
-  personel: Pick<Calisan, 'sicil_no' | 'ad_soyad' | 'dogum_yeri' | 'dogum_tarihi' | 'askerlik_durumu' | 'hizmet_suresi_yil'>
-  hareket: PH
+  personel: Pick<Calisan, 'sicil_no' | 'ad_soyad' | 'dogum_yeri' | 'dogum_tarihi' | 'askerlik_durumu' | 'hizmet_suresi_yil'> & {
+    askerlik_baslama_tarihi?: string | null
+    askerlik_terhis_tarihi?: string | null
+  }
+  hareket: PH & { eski_sds_orani?: string | null; yeni_sds_orani?: string | null }
   dogumYeriTarihi: string
   ogrenimDurumu?: string | null
   teklifEdenAd?: string | null
+  askerlikMetni?: string | null
+  islemYapanAd?: string | null
+  ikMudurAd?: string | null
 }): PersonelHareketFormVerisi {
   const h = input.hareket
   const secim = String(h.hareket_tipi ?? '')
-  const tip =
-    secim === 'IlkAtanma'
-      ? 'İlk Atanma'
-      : secim === 'YerDegistirme'
-        ? 'Yer Değiştirme'
-        : secim === 'Yukselme'
-          ? 'Yükselme'
-          : secim
+  const tip = personelHareketTipiEtiket(secim) || secim
 
   const eski: PersonelHareketEskiYeni = {
     sinif: String(h.eski_sinif ?? ''),
@@ -243,7 +280,7 @@ export function personelHareketFormVerisiKayittan(input: {
     ek_odeme: String(h.eski_ek_odeme ?? ''),
     oht: String(h.eski_oht ?? ''),
     igz: String(h.eski_igz ?? ''),
-    sds_orani: '',
+    sds_orani: String(h.eski_sds_orani ?? ''),
   }
 
   const yeni: PersonelHareketEskiYeni = {
@@ -264,13 +301,8 @@ export function personelHareketFormVerisiKayittan(input: {
     ek_odeme: String(h.yeni_ek_odeme ?? ''),
     oht: String(h.yeni_oht ?? ''),
     igz: String(h.yeni_igz ?? ''),
-    sds_orani: '',
+    sds_orani: String(h.yeni_sds_orani ?? ''),
   }
-
-  const kYili =
-    input.personel.hizmet_suresi_yil != null && Number.isFinite(input.personel.hizmet_suresi_yil)
-      ? String(input.personel.hizmet_suresi_yil)
-      : ''
 
   return {
     personel: input.personel,
@@ -301,12 +333,16 @@ export function personelHareketFormVerisiKayittan(input: {
     teklifEdenAd: String(input.teklifEdenAd ?? ''),
     ise_baslama_tarihi: fmtPersonelHareketTarih(h.ise_baslama_tarihi),
     ayrilis_tarihi: fmtPersonelHareketTarih(h.ayrilis_tarihi),
-    kayit_tarihi: fmtPersonelHareketTarih(h.kayit_tarihi),
-    kayit_no: String(h.kayit_no ?? ''),
+    kayit_tarihi: '',
+    kayit_no: '',
     dagitim: String(h.dagitim_mudurlukleri ?? ''),
     eski_g_ayligi: '',
     yeni_g_ayligi: '',
-    k_yili: kYili,
+    k_yili: '',
+    askerlikMetni: String(input.askerlikMetni ?? input.personel.askerlik_durumu ?? ''),
+    islemYapanAd: String(input.islemYapanAd ?? ''),
+    ikMudurAd: String(input.ikMudurAd ?? ''),
+    imzaTarihMetni: personelHareketImzaTarihMetni(),
   }
 }
 
@@ -317,23 +353,28 @@ export function personelHareketExcelDoldurExcelJs(ws: Worksheet, v: PersonelHare
     if (!s) return
     ws.getCell(addr).value = s
   }
+  const force = (addr: string, value: string) => {
+    ws.getCell(addr).value = value
+  }
   const mark = (addr: string, on: boolean) => {
     if (!on) return
     ws.getCell(addr).value = 'X'
   }
 
-  mark('C5', v.hareketTipiSecim === 'IlkAtanma')
+  // Checkbox hücreleri (etiket hücrelerine yazılmaz)
+  mark('B5', v.hareketTipiSecim === 'IlkAtanma')
+  mark('D5', v.hareketTipiSecim === 'Atanma')
   mark('F5', v.hareketTipiSecim === 'YerDegistirme')
-  mark('K5', v.hareketTipiSecim === 'Yukselme')
+  mark('J5', v.hareketTipiSecim === 'Yukselme')
 
   set('A8', v.personel.ad_soyad)
   set('F8', v.personel.sicil_no)
   set('J8', v.dogumYeriTarihi)
   set('A10', v.yururluk_tarihi)
   set('F10', v.adaylik_suresi)
-  set('J10', v.asli_memuriyete_atanma_tarihi)
+  // 6. Asalet Tarihi — bilinçli boş
   set('A12', v.ogrenimDurumu)
-  set('J12', v.personel.askerlik_durumu)
+  set('J12', v.askerlikMetni || v.personel.askerlik_durumu)
 
   set('A14', v.eski.sinif)
   set('H14', v.yeni.sinif)
@@ -346,12 +387,12 @@ export function personelHareketExcelDoldurExcelJs(ws: Worksheet, v: PersonelHare
   set('B18', [v.eski.kha_derece, v.eski.kha_kademe].filter(Boolean).join('/'))
   set('C18', [v.eski.ekea_derece, v.eski.ekea_kademe].filter(Boolean).join('/'))
   set('D18', v.eski_g_ayligi)
-  set('E18', v.k_yili)
+  set('E18', v.eski.kidem_yili)
   set('H18', v.yeni.kadro_derecesi)
   set('I18', v.yeniKhaDK)
   set('J18', v.yeniEkeaDK)
   set('K18', v.yeni_g_ayligi)
-  set('L18', v.k_yili)
+  set('L18', v.yeni.kidem_yili || v.yeni_kidem_yili)
 
   set('A20', v.eski.ek_gosterge)
   set('B20', v.eski.ek_odeme)
@@ -370,8 +411,20 @@ export function personelHareketExcelDoldurExcelJs(ws: Worksheet, v: PersonelHare
   set('A35', v.onaylayan)
   set('G27', v.ise_baslama_tarihi)
   set('J27', v.ayrilis_tarihi)
-  set('G31', `${v.kayit_tarihi} ${v.kayit_no}`.trim())
+  // 20. Kayıt tarih ve No — bilinçli boş
+  force('G31', '')
   set('G34', v.dagitim)
+
+  const imzaTarih = v.imzaTarihMetni || personelHareketImzaTarihMetni()
+  force('A31', imzaTarih)
+  force('A38', imzaTarih)
+
+  const islem = String(v.islemYapanAd ?? '').trim()
+  const mudur = String(v.ikMudurAd ?? '').trim()
+  force('A41', `${imzaTarih}   İşlem yapan`)
+  force('D41', islem ? `: ${islem}` : '')
+  force('A42', `${imzaTarih}   Müdür`)
+  force('D42', mudur ? `: ${mudur}` : '')
 }
 
 function wRun(text: string, opts?: { bold?: boolean }): TextRun {
@@ -427,7 +480,8 @@ export function personelHareketWordBelgesi(v: PersonelHareketFormVerisi): Docume
           wPar([wRun('İnsan Kaynakları ve Eğitim Müdürlüğü')], AlignmentType.CENTER),
           wPar([wRun('PERSONEL HAREKETLERİ ONAYI', { bold: true })], AlignmentType.CENTER),
           wPar([
-            wRun(`${tipIsaret('IlkAtanma')} İlk Atama    `),
+            wRun(`${tipIsaret('IlkAtanma')} İlk Atanma    `),
+            wRun(`${tipIsaret('Atanma')} Atanma    `),
             wRun(`${tipIsaret('YerDegistirme')} Yer Değiştirme    `),
             wRun(`${tipIsaret('Yukselme')} Yükselme`),
           ], AlignmentType.CENTER),
@@ -437,9 +491,9 @@ export function personelHareketWordBelgesi(v: PersonelHareketFormVerisi): Docume
             ['3. Doğum Yeri ve Tarihi', v.dogumYeriTarihi, ''],
             ['4. Yürürlük Tarihi', v.yururluk_tarihi, ''],
             ['5. Adaylık Süresi', v.adaylik_suresi, ''],
-            ['6. Asalet Tarihi', v.asli_memuriyete_atanma_tarihi, ''],
+            ['6. Asalet Tarihi', '', ''],
             ['7. Öğrenim Durumu', v.ogrenimDurumu, ''],
-            ['8. Askerlik Durumu', v.personel.askerlik_durumu ?? '', ''],
+            ['8. Askerlik Durumu', v.askerlikMetni || v.personel.askerlik_durumu || '', ''],
           ]),
           wPar([wRun('ESKİ DURUMU / YENİ DURUMU', { bold: true })], AlignmentType.CENTER),
           ikiSutunTablo([
@@ -454,13 +508,13 @@ export function personelHareketWordBelgesi(v: PersonelHareketFormVerisi): Docume
             ],
             [
               'G. Aylığı / K. Yılı',
-              `${v.eski_g_ayligi || '—'} / ${v.k_yili || '—'}`,
-              `${v.yeni_g_ayligi || '—'} / ${v.k_yili || '—'}`,
+              `${v.eski_g_ayligi || '—'} / ${v.eski.kidem_yili || '—'}`,
+              `${v.yeni_g_ayligi || '—'} / ${v.yeni.kidem_yili || v.yeni_kidem_yili || '—'}`,
             ],
             [
               '13. Yan Ödemeler',
-              `EkG:${v.eski.ek_gosterge} EkÖ:${v.eski.ek_odeme} ÖHT:${v.eski.oht}`,
-              `EkG:${v.yeni_ek_gosterge} EkÖ:${v.yeni_ek_odeme} ÖHT:${v.yeni_oht}`,
+              `EkG:${v.eski.ek_gosterge} EkÖ:${v.eski.ek_odeme} ÖHT:${v.eski.oht} SDS:${v.eski.sds_orani}`,
+              `EkG:${v.yeni_ek_gosterge} EkÖ:${v.yeni_ek_odeme} ÖHT:${v.yeni_oht} SDS:${v.yeni_sds_orani}`,
             ],
           ]),
           wPar([wRun('14. Dayanağı:', { bold: true })]),
@@ -468,13 +522,15 @@ export function personelHareketWordBelgesi(v: PersonelHareketFormVerisi): Docume
           wPar([wRun('15. Gereğinde yapılacak açıklama:', { bold: true })]),
           wPar([wRun(v.aciklama || '—')]),
           ikiSutunTablo([
-            ['16. Teklif Eden', v.teklifEdenAd, ''],
+            ['16. Teklif Eden', `${v.teklifEdenAd}  ${v.imzaTarihMetni}`.trim(), ''],
             ['18. İşe Başlama', v.ise_baslama_tarihi, ''],
             ['19. Ayrılış', v.ayrilis_tarihi, ''],
-            ['20. Kayıt Tarih/No', `${v.kayit_tarihi} ${v.kayit_no}`.trim(), ''],
-            ['17. Onaylayan', v.onaylayan, ''],
+            ['20. Kayıt Tarih/No', '', ''],
+            ['17. Onaylayan', `${v.onaylayan}  ${v.imzaTarihMetni}`.trim(), ''],
             ['21. Dağıtım', v.dagitim, ''],
           ]),
+          wPar([wRun(`${v.imzaTarihMetni}   İşlem yapan : ${v.islemYapanAd || '—'}`)]),
+          wPar([wRun(`${v.imzaTarihMetni}   Müdür : ${v.ikMudurAd || '—'}`)]),
         ],
       },
     ],

@@ -25,6 +25,7 @@ import {
 } from '@/lib/yerleske-adresi'
 import { fetchSirketYerleskeTanimSatirlari } from '@/lib/personel-gorev-konum'
 import { gorevYeriListeSenkronizeEt } from '@/lib/rapor-gorev-yerine-gore-liste-sync'
+import { ayliksizIzinDonemiMi, gorevTuruTarihZorunlu } from '@/lib/gorev-bilgileri'
 
 /** gg.aa.yyyy formatındaki tarihi yyyy-mm-dd'ye çevirir */
 function parseTarihFromNeden(neden: string | null): string | null {
@@ -60,6 +61,66 @@ function str(fd: FormData, key: string): string | null {
 
 function tarih(fd: FormData, key: string): string | null {
   return str(fd, key)
+}
+
+function firmaGorevAlanlari(
+  fd: FormData,
+  onceki?: {
+    gorev_turu?: string | null
+    gorev_turu_tarihi?: string | null
+    gorev_turu_bitis_tarihi?: string | null
+  } | null,
+): {
+  hata?: string
+  gorev_turu: string
+  gorev_turu_tarihi: string | null
+  gorev_turu_bitis_tarihi: string | null
+  gorev_turu_aciklama: string | null
+  gorev_turu_yemek_hakki: boolean | null
+  gorev_durumu: string
+} {
+  const gorev_turu = str(fd, 'gorev_turu') ?? 'Çalışan'
+  const koruAyliksizDonem = ayliksizIzinDonemiMi(
+    onceki?.gorev_turu,
+    onceki?.gorev_turu_tarihi,
+    onceki?.gorev_turu_bitis_tarihi,
+  )
+  const gorev_turu_tarihi =
+    gorev_turu === 'Çalışan'
+      ? (koruAyliksizDonem ? onceki?.gorev_turu_tarihi ?? null : null)
+      : str(fd, 'gorev_turu_tarihi')
+  const gorev_turu_bitis_tarihi =
+    gorev_turu === 'Çalışan'
+      ? (koruAyliksizDonem ? onceki?.gorev_turu_bitis_tarihi ?? null : null)
+      : str(fd, 'gorev_turu_bitis_tarihi')
+  const gorev_turu_aciklama =
+    gorev_turu === 'Geçici Görevlendirme' || gorev_turu === 'Kurum Görevlendirme'
+      ? str(fd, 'gorev_turu_aciklama')
+      : null
+  const yemekHakkiRaw = str(fd, 'gorev_turu_yemek_hakki')
+  const gorev_turu_yemek_hakki =
+    gorev_turu === 'Geçici Görevlendirme' || gorev_turu === 'Kurum Görevlendirme'
+      ? (yemekHakkiRaw === 'evet' ? true : yemekHakkiRaw === 'hayir' ? false : null)
+      : null
+  if (gorevTuruTarihZorunlu(gorev_turu) && !gorev_turu_tarihi) {
+    return {
+      hata: 'Seçilen görev türü için başlangıç tarihi zorunludur.',
+      gorev_turu,
+      gorev_turu_tarihi: null,
+      gorev_turu_bitis_tarihi: null,
+      gorev_turu_aciklama: null,
+      gorev_turu_yemek_hakki: null,
+      gorev_durumu: 'Diğer',
+    }
+  }
+  return {
+    gorev_turu,
+    gorev_turu_tarihi,
+    gorev_turu_bitis_tarihi,
+    gorev_turu_aciklama,
+    gorev_turu_yemek_hakki,
+    gorev_durumu: str(fd, 'gorev_durumu') ?? 'Diğer',
+  }
 }
 
 /**
@@ -154,6 +215,8 @@ export async function firmaEkle(fd: FormData): Promise<{ hata?: string; id?: num
 
   const sicil_no = await sonrakiSicilNo(supabase)
   const gorevMud = str(fd, 'gorev_mudurlugu')
+  const gorevAlan = firmaGorevAlanlari(fd)
+  if (gorevAlan.hata) return { hata: gorevAlan.hata }
 
   let yerleske_adresi_id: number | null = null
   if (gorevMud) {
@@ -185,6 +248,12 @@ export async function firmaEkle(fd: FormData): Promise<{ hata?: string; id?: num
       gorevi:              str(fd, 'gorevi'),
       meslegi:             str(fd, 'meslegi'),
       yerleske_adresi_id,
+      gorev_turu:              gorevAlan.gorev_turu,
+      gorev_turu_tarihi:       gorevAlan.gorev_turu_tarihi,
+      gorev_turu_bitis_tarihi: gorevAlan.gorev_turu_bitis_tarihi,
+      gorev_turu_aciklama:     gorevAlan.gorev_turu_aciklama,
+      gorev_turu_yemek_hakki:  gorevAlan.gorev_turu_yemek_hakki,
+      gorev_durumu:            gorevAlan.gorev_durumu,
     })
     .select('id, public_id')
     .single()
@@ -206,6 +275,12 @@ export async function firmaEkle(fd: FormData): Promise<{ hata?: string; id?: num
       gorevi:              str(fd, 'gorevi'),
       meslegi:             str(fd, 'meslegi'),
       yerleske_adresi_id,
+      gorev_turu:              gorevAlan.gorev_turu,
+      gorev_turu_tarihi:       gorevAlan.gorev_turu_tarihi,
+      gorev_turu_bitis_tarihi: gorevAlan.gorev_turu_bitis_tarihi,
+      gorev_turu_aciklama:     gorevAlan.gorev_turu_aciklama,
+      gorev_turu_yemek_hakki:  gorevAlan.gorev_turu_yemek_hakki,
+      gorev_durumu:            gorevAlan.gorev_durumu,
     })
     await writeFirmaAuditLogSafe(supabase, {
       firmaId: inserted.id,
@@ -248,6 +323,8 @@ export async function firmaGuncelle(id: number, fd: FormData): Promise<{ hata?: 
     .maybeSingle()
 
   const gorevMud = str(fd, 'gorev_mudurlugu')
+  const gorevAlan = firmaGorevAlanlari(fd, mevcut)
+  if (gorevAlan.hata) return { hata: gorevAlan.hata }
 
   const { yerleskeHarita, sirketYerleskeHarita } = await firmaYerleskeHaritalariYukle(supabase)
   const yerleskeSonuc = firmaYerleskeAta({
@@ -279,6 +356,12 @@ export async function firmaGuncelle(id: number, fd: FormData): Promise<{ hata?: 
     ayrilis_tarihi:      ayrilisTarihi,
     ayrilis_nedeni:      str(fd, 'ayrilis_nedeni'),
     yerleske_adresi_id,
+    gorev_turu:              gorevAlan.gorev_turu,
+    gorev_turu_tarihi:       gorevAlan.gorev_turu_tarihi,
+    gorev_turu_bitis_tarihi: gorevAlan.gorev_turu_bitis_tarihi,
+    gorev_turu_aciklama:     gorevAlan.gorev_turu_aciklama,
+    gorev_turu_yemek_hakki:  gorevAlan.gorev_turu_yemek_hakki,
+    gorev_durumu:            gorevAlan.gorev_durumu,
   }
 
   const { error } = await supabase.from('firma_calisanlar').update(guncelleme).eq('id', id)

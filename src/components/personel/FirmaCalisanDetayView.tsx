@@ -4,6 +4,11 @@ import { useState } from 'react'
 import Link from 'next/link'
 import type { Tables } from '@/types/database'
 import FirmaGecmisPanel from '@/components/personel/FirmaGecmisPanel'
+import {
+  GOREV_TURU_OPTIONS,
+  gorevTuruAciklamaGoster,
+  gorevTuruYemekHakkiGoster,
+} from '@/lib/gorev-bilgileri'
 
 function tarihFmt(t: string | null) {
   if (!t) return '—'
@@ -18,6 +23,7 @@ interface Props {
   row: Tables<'firma_calisanlar'>
   auditLoglar?: Tables<'personel_audit_log'>[]
   yerleskeMap?: Record<number, string>
+  konumMetni?: string | null
   /** Kullanıcının kendi kartı (/personel/{sicil}): düzenleme ve liste navigasyonu gizlenir. */
   saltOkunur?: boolean
 }
@@ -26,11 +32,13 @@ export default function FirmaCalisanDetayView({
   row,
   auditLoglar = [],
   yerleskeMap = {},
+  konumMetni = null,
   saltOkunur = false,
 }: Props) {
   const [gecmisAcik, setGecmisAcik] = useState(false)
   const seg = routeSegment(row)
   const yerleskeAdi = row.yerleske_adresi_id ? yerleskeMap[row.yerleske_adresi_id] : null
+  const gorevTuru = row.gorev_turu ?? GOREV_TURU_OPTIONS[0]
 
   return (
     <div>
@@ -105,10 +113,42 @@ export default function FirmaCalisanDetayView({
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3">İş Bilgileri</p>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               <Alan etiket="Kuruma Giriş Tarihi" deger={tarihFmt(row.kuruma_giris_tarihi)} />
-              <Alan etiket="Görev Yeri" deger={row.gorev_mudurlugu} />
               <Alan etiket="Görevi" deger={row.gorevi} />
               <Alan etiket="Mesleği" deger={row.meslegi} />
-              <Alan etiket="Yerleşke Adresi" deger={yerleskeAdi} />
+            </div>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3">Görev Bilgileri</p>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              <Alan etiket="Görev yeri" deger={row.gorev_mudurlugu} />
+              <Alan etiket="Yerleşke adresi" deger={yerleskeAdi} />
+              <Alan etiket="Konum" deger={konumMetni} />
+              <Alan etiket="Görev türü" deger={gorevTuru} />
+              <Alan
+                etiket="Görev türü tarihi"
+                deger={gorevTuru === 'Çalışan' ? '—' : tarihFmt(row.gorev_turu_tarihi)}
+              />
+              <Alan
+                etiket="Görev türü bitiş tarihi"
+                deger={gorevTuru === 'Çalışan' ? '—' : tarihFmt(row.gorev_turu_bitis_tarihi)}
+              />
+              <Alan
+                etiket="Görevlendirme açıklaması"
+                deger={gorevTuruAciklamaGoster(gorevTuru) ? (row.gorev_turu_aciklama ?? '—') : '—'}
+              />
+              <Alan
+                etiket="Yemek hakkı"
+                deger={
+                  gorevTuruYemekHakkiGoster(gorevTuru)
+                    ? row.gorev_turu_yemek_hakki === true
+                      ? 'Evet'
+                      : row.gorev_turu_yemek_hakki === false
+                        ? 'Hayır'
+                        : '—'
+                    : '—'
+                }
+              />
+              <Alan etiket="Görev durumu" deger={row.gorev_durumu ?? 'Diğer'} />
             </div>
           </div>
           {(row.ayrilis_tarihi || row.ayrilis_nedeni) && (

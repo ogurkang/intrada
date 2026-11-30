@@ -15,6 +15,11 @@ import {
   gorevTuruTarihZorunlu,
   gorevTuruYemekHakkiGoster,
 } from '@/lib/gorev-bilgileri'
+import {
+  askerlikSecenekleriCinsiyet,
+  askerlikSuresiMetni,
+  askerlikTarihGoster,
+} from '@/lib/askerlik-suresi'
 import { TASINIR_GOREVI_OPTIONS } from '@/lib/tasinir-gorevi'
 import { thHizmetAlaniGosterMi } from '@/lib/th-hizmet-yili'
 
@@ -63,6 +68,17 @@ export default function PersonelKisiselDuzenleClient({
   const [hata, setHata] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const [gorevTuru, setGorevTuru] = useState(() => (calisan.gorev_turu?.trim() || 'Çalışan'))
+  const [cinsiyetState] = useState(calisan.cinsiyet ?? '')
+  const [askerlikDurumu, setAskerlikDurumu] = useState(calisan.askerlik_durumu ?? '')
+  const [askerlikBaslama, setAskerlikBaslama] = useState(
+    (calisan as Calisan & { askerlik_baslama_tarihi?: string | null }).askerlik_baslama_tarihi?.slice(0, 10) ?? '',
+  )
+  const [askerlikTerhis, setAskerlikTerhis] = useState(
+    (calisan as Calisan & { askerlik_terhis_tarihi?: string | null }).askerlik_terhis_tarihi?.slice(0, 10) ?? '',
+  )
+  const askerlikSecenekleri = askerlikSecenekleriCinsiyet(cinsiyetState)
+  const askerlikTarihAcik = askerlikTarihGoster(askerlikDurumu)
+  const askerlikSure = askerlikTarihAcik ? askerlikSuresiMetni(askerlikBaslama, askerlikTerhis) : ''
   const thHizmetGoster = thHizmetAlaniGosterMi(asilKadroTh, calisan.th_hizmet_baslangic)
 
   const gorevlendirmeModu = modu === 'gorevlendirme'
@@ -168,9 +184,54 @@ export default function PersonelKisiselDuzenleClient({
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Askerlik</label>
-              <input name="askerlik_durumu" defaultValue={calisan.askerlik_durumu ?? ''}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+              <select
+                name="askerlik_durumu"
+                value={askerlikDurumu}
+                onChange={e => {
+                  const d = e.target.value
+                  setAskerlikDurumu(d)
+                  if (!askerlikTarihGoster(d)) {
+                    setAskerlikBaslama('')
+                    setAskerlikTerhis('')
+                  }
+                }}
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-500"
+              >
+                <option value="">— Seçin —</option>
+                {askerlikSecenekleri.map(a => (
+                  <option key={a} value={a}>{a}</option>
+                ))}
+              </select>
             </div>
+            {askerlikTarihAcik && (
+              <>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Askerlik Başlama</label>
+                  <input
+                    name="askerlik_baslama_tarihi"
+                    type="date"
+                    value={askerlikBaslama}
+                    onChange={e => setAskerlikBaslama(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Askerlik Terhis</label>
+                  <input
+                    name="askerlik_terhis_tarihi"
+                    type="date"
+                    value={askerlikTerhis}
+                    onChange={e => setAskerlikTerhis(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <p className="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                    Askerlik süresi: <span className="font-medium text-slate-800">{askerlikSure || '—'}</span>
+                  </p>
+                </div>
+              </>
+            )}
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Telefon</label>
               <input name="telefon" defaultValue={calisan.telefon ?? ''}

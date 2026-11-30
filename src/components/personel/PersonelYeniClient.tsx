@@ -15,10 +15,14 @@ import {
   gorevTuruTarihZorunlu,
   gorevTuruBitisGoster,
 } from '@/lib/gorev-bilgileri'
+import {
+  askerlikSecenekleriCinsiyet,
+  askerlikSuresiMetni,
+  askerlikTarihGoster,
+} from '@/lib/askerlik-suresi'
 
 const CINSIYET = ['Erkek', 'Kadın']
 const KAN_GRUBU = ['A Rh+', 'A Rh-', 'B Rh+', 'B Rh-', 'AB Rh+', 'AB Rh-', '0 Rh+', '0 Rh-']
-const ASKERLIK = ['Yapıldı', 'Tecilli', 'Muaf', 'Yapılmadı', '—']
 
 const inputCls =
   'w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500'
@@ -44,10 +48,19 @@ export default function PersonelYeniClient({ mahalleKayitlari }: { mahalleKayitl
   const [gorevListeModal, setGorevListeModal] = useState(false)
   const [gorevListeSonuc, setGorevListeSonuc] = useState<{ sicil_no?: string; public_id?: string } | null>(null)
   const [gorevTuru, setGorevTuru] = useState('Çalışan')
+  const [cinsiyet, setCinsiyet] = useState('')
+  const [askerlikDurumu, setAskerlikDurumu] = useState('')
+  const [askerlikBaslama, setAskerlikBaslama] = useState('')
+  const [askerlikTerhis, setAskerlikTerhis] = useState('')
   const gorevTarihGoster = gorevTuruBitisGoster(gorevTuru)
   const gorevTarihZorunlu = gorevTuruTarihZorunlu(gorevTuru)
   const gorevAciklamaGoster = gorevTuruAciklamaGoster(gorevTuru)
   const hizmetKilitli = gorevTuru === 'Aylıksız İzin'
+  const askerlikSecenekleri = askerlikSecenekleriCinsiyet(cinsiyet)
+  const askerlikTarihAcik = askerlikTarihGoster(askerlikDurumu)
+  const askerlikSure = askerlikTarihAcik
+    ? askerlikSuresiMetni(askerlikBaslama, askerlikTerhis)
+    : ''
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -129,7 +142,25 @@ export default function PersonelYeniClient({ mahalleKayitlari }: { mahalleKayitl
             </div>
             <div>
               <label className={labelCls}>Cinsiyet</label>
-              <select name="cinsiyet" className={selectCls}>
+              <select
+                name="cinsiyet"
+                className={selectCls}
+                value={cinsiyet}
+                onChange={e => {
+                  const c = e.target.value
+                  setCinsiyet(c)
+                  const opts = askerlikSecenekleriCinsiyet(c)
+                  if (c === 'Kadın') {
+                    setAskerlikDurumu('Muaf')
+                    setAskerlikBaslama('')
+                    setAskerlikTerhis('')
+                  } else if (!opts.includes(askerlikDurumu)) {
+                    setAskerlikDurumu('')
+                    setAskerlikBaslama('')
+                    setAskerlikTerhis('')
+                  }
+                }}
+              >
                 <option value="">— Seçin —</option>
                 {CINSIYET.map(c => <option key={c} value={c}>{c}</option>)}
               </select>
@@ -143,11 +174,53 @@ export default function PersonelYeniClient({ mahalleKayitlari }: { mahalleKayitl
             </div>
             <div>
               <label className={labelCls}>Askerlik Durumu</label>
-              <select name="askerlik_durumu" className={selectCls}>
+              <select
+                name="askerlik_durumu"
+                className={selectCls}
+                value={askerlikDurumu}
+                onChange={e => {
+                  const d = e.target.value
+                  setAskerlikDurumu(d)
+                  if (!askerlikTarihGoster(d)) {
+                    setAskerlikBaslama('')
+                    setAskerlikTerhis('')
+                  }
+                }}
+              >
                 <option value="">— Seçin —</option>
-                {ASKERLIK.map(a => <option key={a} value={a}>{a}</option>)}
+                {askerlikSecenekleri.map(a => <option key={a} value={a}>{a}</option>)}
               </select>
             </div>
+            {askerlikTarihAcik && (
+              <>
+                <div>
+                  <label className={labelCls}>Askerlik Başlama Tarihi</label>
+                  <input
+                    name="askerlik_baslama_tarihi"
+                    type="date"
+                    className={inputCls}
+                    value={askerlikBaslama}
+                    onChange={e => setAskerlikBaslama(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Askerlik Terhis Tarihi</label>
+                  <input
+                    name="askerlik_terhis_tarihi"
+                    type="date"
+                    className={inputCls}
+                    value={askerlikTerhis}
+                    onChange={e => setAskerlikTerhis(e.target.value)}
+                  />
+                </div>
+                <div className="col-span-2 lg:col-span-4">
+                  <p className="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                    Askerlik süresi:{' '}
+                    <span className="font-medium text-slate-800">{askerlikSure || '—'}</span>
+                  </p>
+                </div>
+              </>
+            )}
 
             <div>
               <label className={labelCls}>Telefon</label>

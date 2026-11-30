@@ -9,6 +9,7 @@ type PH = Tables<'personel_hareketleri'>
 
 const HAREKET_TIPI_LABEL: Record<string, string> = {
   IlkAtanma: 'İlk Atanma',
+  Atanma: 'Atanma',
   YerDegistirme: 'Yer Değiştirme',
   Yukselme: 'Yükselme',
 }
@@ -34,6 +35,9 @@ interface Props {
   islemNo: string
   teklifEdenAd: string
   ogrenimDurumu?: string | null
+  askerlikMetni?: string | null
+  islemYapanAd?: string | null
+  ikMudurAd?: string | null
   degistirHref: string
 }
 
@@ -44,6 +48,9 @@ export default function PersonelHareketiGoruntuleClient({
   islemNo,
   teklifEdenAd,
   ogrenimDurumu = null,
+  askerlikMetni = null,
+  islemYapanAd = null,
+  ikMudurAd = null,
   degistirHref,
 }: Props) {
   const dogumYeri = personel.dogum_yeri ?? ''
@@ -53,12 +60,23 @@ export default function PersonelHareketiGoruntuleClient({
   async function handleExcelIndir() {
     try {
       const belge = await import('@/lib/personel-hareket-belge')
+      const { askerlikDurumuGoster } = await import('@/lib/askerlik-suresi')
+      const askerlik =
+        askerlikMetni
+        || askerlikDurumuGoster(
+          personel.askerlik_durumu,
+          personel.askerlik_baslama_tarihi,
+          personel.askerlik_terhis_tarihi,
+        )
       const veri = belge.personelHareketFormVerisiKayittan({
         personel,
         hareket,
         dogumYeriTarihi,
         ogrenimDurumu,
         teklifEdenAd,
+        askerlikMetni: askerlik,
+        islemYapanAd,
+        ikMudurAd,
       })
       const ExcelJS = (await import('exceljs')).default
       const resp = await fetch(belge.PERSONEL_HAREKET_SABLON_URL)
@@ -125,9 +143,16 @@ export default function PersonelHareketiGoruntuleClient({
             <AlanGoster etiket="3. Doğum Yeri ve Tarihi" deger={dogumYeriTarihi} />
             <AlanGoster etiket="4. Yürürlük Tarihi" deger={tarih(hareket.yururluk_tarihi)} />
             <AlanGoster etiket="5. Adaylık Süresi" deger={hareket.adaylik_suresi} />
-            <AlanGoster etiket="6. Asli Memurluğa Atanma Tarihi" deger={tarih(hareket.asli_memuriyete_atanma_tarihi)} />
+            <AlanGoster etiket="6. Asalet Tarihi" deger="" />
             <AlanGoster etiket="7. Öğrenim Durumu" deger={ogrenimDurumu ?? ''} />
-            <AlanGoster etiket="8. Askerlik Durumu" deger={personel.askerlik_durumu ?? ''} />
+            <AlanGoster
+              etiket="8. Askerlik Durumu"
+              deger={
+                askerlikMetni
+                || personel.askerlik_durumu
+                || ''
+              }
+            />
           </div>
         </div>
 

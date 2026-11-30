@@ -1101,6 +1101,7 @@ export interface Database {
           e_posta: string | null; dogum_yeri: string | null; anne_adi: string | null
           baba_adi: string | null; adresi: string | null; mahalle_id: number | null; adres_detay: string | null; yakini: string | null
           yakini_telefonu: string | null; askerlik_durumu: string | null
+          askerlik_baslama_tarihi: string | null; askerlik_terhis_tarihi: string | null
           memuriyet_tarihi: string | null; kuruma_giris_tarihi: string | null
           hizmet_suresi_yil: number; hizmet_suresi_ay: number; hizmet_suresi_gun: number
           gorev_yeri: string | null; gorev_turu: string; gorev_turu_tarihi: string | null; gorev_turu_bitis_tarihi: string | null; gorev_turu_yemek_hakki: boolean | null; gorev_turu_aciklama: string | null; gorev_durumu: string | null
@@ -1119,6 +1120,7 @@ export interface Database {
           e_posta?: string | null; dogum_yeri?: string | null; anne_adi?: string | null
           baba_adi?: string | null; adresi?: string | null; mahalle_id?: number | null; adres_detay?: string | null; yakini?: string | null
           yakini_telefonu?: string | null; askerlik_durumu?: string | null
+          askerlik_baslama_tarihi?: string | null; askerlik_terhis_tarihi?: string | null
           memuriyet_tarihi?: string | null; kuruma_giris_tarihi?: string | null
           hizmet_suresi_yil?: number; hizmet_suresi_ay?: number; hizmet_suresi_gun?: number
           gorev_yeri?: string | null; gorev_turu?: string; gorev_turu_tarihi?: string | null; gorev_turu_bitis_tarihi?: string | null; gorev_turu_yemek_hakki?: boolean | null; gorev_turu_aciklama?: string | null; gorev_durumu?: string | null
@@ -1137,6 +1139,7 @@ export interface Database {
           e_posta?: string | null; dogum_yeri?: string | null; anne_adi?: string | null
           baba_adi?: string | null; adresi?: string | null; mahalle_id?: number | null; adres_detay?: string | null; yakini?: string | null
           yakini_telefonu?: string | null; askerlik_durumu?: string | null
+          askerlik_baslama_tarihi?: string | null; askerlik_terhis_tarihi?: string | null
           memuriyet_tarihi?: string | null; kuruma_giris_tarihi?: string | null
           hizmet_suresi_yil?: number; hizmet_suresi_ay?: number; hizmet_suresi_gun?: number
           gorev_yeri?: string | null; gorev_turu?: string; gorev_turu_tarihi?: string | null; gorev_turu_bitis_tarihi?: string | null; gorev_turu_yemek_hakki?: boolean | null; gorev_turu_aciklama?: string | null; gorev_durumu?: string | null
@@ -1203,12 +1206,14 @@ export interface Database {
           eski_ekea_derece: string | null; eski_ekea_kademe: string | null
           eski_kidem_yili: string | null; eski_oht: string | null; eski_igz: string | null
           eski_ek_odeme: string | null; eski_ek_gosterge: string | null
+          eski_sds_orani: string | null
           yeni_gorev_yeri: string | null; yeni_unvan: string | null; yeni_sinif: string | null
           yeni_kadro_derecesi: string | null; yeni_kha_derece: string | null
           yeni_kha_kademe: string | null; yeni_ekea_derece: string | null
           yeni_ekea_kademe: string | null; yeni_kidem_yili: string | null
           yeni_oht: string | null; yeni_igz: string | null; yeni_ek_odeme: string | null
-          yeni_ek_gosterge: string | null; dayanak: string | null; aciklama: string | null
+          yeni_ek_gosterge: string | null; yeni_sds_orani: string | null
+          dayanak: string | null; aciklama: string | null
           teklif_eden: string | null; onaylayan: string | null
           ise_baslama_tarihi: string | null; ayrilis_tarihi: string | null; ayrilis_nedeni: string | null
           kayit_tarihi: string | null; kayit_no: string | null
@@ -1224,12 +1229,14 @@ export interface Database {
           eski_ekea_derece?: string | null; eski_ekea_kademe?: string | null
           eski_kidem_yili?: string | null; eski_oht?: string | null; eski_igz?: string | null
           eski_ek_odeme?: string | null; eski_ek_gosterge?: string | null
+          eski_sds_orani?: string | null
           yeni_gorev_yeri?: string | null; yeni_unvan?: string | null; yeni_sinif?: string | null
           yeni_kadro_derecesi?: string | null; yeni_kha_derece?: string | null
           yeni_kha_kademe?: string | null; yeni_ekea_derece?: string | null
           yeni_ekea_kademe?: string | null; yeni_kidem_yili?: string | null
           yeni_oht?: string | null; yeni_igz?: string | null; yeni_ek_odeme?: string | null
-          yeni_ek_gosterge?: string | null; dayanak?: string | null; aciklama?: string | null
+          yeni_ek_gosterge?: string | null; yeni_sds_orani?: string | null
+          dayanak?: string | null; aciklama?: string | null
           teklif_eden?: string | null; onaylayan?: string | null
           ise_baslama_tarihi?: string | null; ayrilis_tarihi?: string | null; ayrilis_nedeni?: string | null
           kayit_tarihi?: string | null; kayit_no?: string | null
@@ -1245,12 +1252,14 @@ export interface Database {
           eski_ekea_derece?: string | null; eski_ekea_kademe?: string | null
           eski_kidem_yili?: string | null; eski_oht?: string | null; eski_igz?: string | null
           eski_ek_odeme?: string | null; eski_ek_gosterge?: string | null
+          eski_sds_orani?: string | null
           yeni_gorev_yeri?: string | null; yeni_unvan?: string | null; yeni_sinif?: string | null
           yeni_kadro_derecesi?: string | null; yeni_kha_derece?: string | null
           yeni_kha_kademe?: string | null; yeni_ekea_derece?: string | null
           yeni_ekea_kademe?: string | null; yeni_kidem_yili?: string | null
           yeni_oht?: string | null; yeni_igz?: string | null; yeni_ek_odeme?: string | null
-          yeni_ek_gosterge?: string | null; dayanak?: string | null; aciklama?: string | null
+          yeni_ek_gosterge?: string | null; yeni_sds_orani?: string | null
+          dayanak?: string | null; aciklama?: string | null
           teklif_eden?: string | null; onaylayan?: string | null
           ise_baslama_tarihi?: string | null; ayrilis_tarihi?: string | null; ayrilis_nedeni?: string | null
           kayit_tarihi?: string | null; kayit_no?: string | null
@@ -2004,6 +2013,12 @@ export interface Database {
           gorev_mudurlugu: string | null; gorevi: string | null; meslegi: string | null
           ayrilis_tarihi: string | null; ayrilis_nedeni: string | null; kayit_zamani: string
           yerleske_adresi_id: number | null
+          gorev_turu: string
+          gorev_turu_tarihi: string | null
+          gorev_turu_bitis_tarihi: string | null
+          gorev_turu_aciklama: string | null
+          gorev_turu_yemek_hakki: boolean | null
+          gorev_durumu: string | null
         }
         Insert: {
           id?: number; public_id?: string; sira_no?: string | null; sicil_no?: string | null; tckn?: string | null
@@ -2012,6 +2027,12 @@ export interface Database {
           gorev_mudurlugu?: string | null; gorevi?: string | null; meslegi?: string | null
           ayrilis_tarihi?: string | null; ayrilis_nedeni?: string | null; kayit_zamani?: string
           yerleske_adresi_id?: number | null
+          gorev_turu?: string
+          gorev_turu_tarihi?: string | null
+          gorev_turu_bitis_tarihi?: string | null
+          gorev_turu_aciklama?: string | null
+          gorev_turu_yemek_hakki?: boolean | null
+          gorev_durumu?: string | null
         }
         Update: {
           id?: number; public_id?: string; sira_no?: string | null; sicil_no?: string | null; tckn?: string | null
@@ -2020,6 +2041,12 @@ export interface Database {
           gorev_mudurlugu?: string | null; gorevi?: string | null; meslegi?: string | null
           ayrilis_tarihi?: string | null; ayrilis_nedeni?: string | null; kayit_zamani?: string
           yerleske_adresi_id?: number | null
+          gorev_turu?: string
+          gorev_turu_tarihi?: string | null
+          gorev_turu_bitis_tarihi?: string | null
+          gorev_turu_aciklama?: string | null
+          gorev_turu_yemek_hakki?: boolean | null
+          gorev_durumu?: string | null
         }
         Relationships: []
       }

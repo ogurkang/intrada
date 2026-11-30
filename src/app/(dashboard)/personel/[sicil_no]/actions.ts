@@ -211,6 +211,16 @@ export async function calisanGuncelle(
       anne_adi:         str(formData, 'anne_adi'),
       baba_adi:         str(formData, 'baba_adi'),
       askerlik_durumu:  str(formData, 'askerlik_durumu'),
+      askerlik_baslama_tarihi: (() => {
+        const d = str(formData, 'askerlik_durumu')
+        if (!d || d === 'Muaf' || d === 'Yapılmadı' || d === '—') return null
+        return str(formData, 'askerlik_baslama_tarihi')
+      })(),
+      askerlik_terhis_tarihi: (() => {
+        const d = str(formData, 'askerlik_durumu')
+        if (!d || d === 'Muaf' || d === 'Yapılmadı' || d === '—') return null
+        return str(formData, 'askerlik_terhis_tarihi')
+      })(),
       telefon:          str(formData, 'telefon'),
       e_posta:          str(formData, 'e_posta'),
       mahalle_id:       adresSonuc.mahalle_id,

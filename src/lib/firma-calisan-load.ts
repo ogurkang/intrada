@@ -2,6 +2,17 @@ import { notFound, redirect } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Tables } from '@/types/database'
 import { isUuidSegment } from '@/lib/personel-link'
+import {
+  etkinYerleskeIdKaynak,
+  fetchMudurlukYerleskeTanimSatirlari,
+  mudurlukYerleskeHaritasi,
+  sirketYerleskeHaritasi,
+} from '@/lib/yerleske-adresi'
+import {
+  buildPersonelKonumCtx,
+  fetchSirketYerleskeTanimSatirlari,
+  personelKonumMetni,
+} from '@/lib/personel-gorev-konum'
 
 export async function resolveFirmaCalisanRouteSegment(
   supabase: SupabaseClient,
@@ -43,6 +54,7 @@ export type FirmaCalisanDetayPageData = {
   row: Tables<'firma_calisanlar'>
   auditLoglar: Tables<'personel_audit_log'>[]
   yerleskeMap: Record<number, string>
+  konumMetni: string
 }
 
 export async function fetchYerleskeAdMap(
@@ -63,21 +75,43 @@ export async function loadFirmaCalisanDetayPageData(
   supabase: SupabaseClient,
   id: number,
 ): Promise<FirmaCalisanDetayPageData | null> {
-  const [{ data: row, error }, { data: auditLogRaw }, yerleskeMap] = await Promise.all([
-    supabase.from('firma_calisanlar').select('*').eq('id', id).single(),
-    supabase
-      .from('personel_audit_log')
-      .select('*')
-      .eq('ref_table', 'firma_calisanlar')
-      .eq('ref_id', String(id))
-      .order('created_at', { ascending: false }),
-    fetchYerleskeAdMap(supabase),
-  ])
+  const [{ data: row, error }, { data: auditLogRaw }, yerleskeMap, mudSatirlar, sirketSatirlar] =
+    await Promise.all([
+      supabase.from('firma_calisanlar').select('*').eq('id', id).single(),
+      supabase
+        .from('personel_audit_log')
+        .select('*')
+        .eq('ref_table', 'firma_calisanlar')
+        .eq('ref_id', String(id))
+        .order('created_at', { ascending: false }),
+      fetchYerleskeAdMap(supabase),
+      fetchMudurlukYerleskeTanimSatirlari(supabase),
+      fetchSirketYerleskeTanimSatirlari(supabase),
+    ])
   if (error || !row) return null
+
+  const k = row as Tables<'firma_calisanlar'>
+  const konumCtx = buildPersonelKonumCtx(mudSatirlar, sirketSatirlar)
+  const gorevMud = String(k.gorev_mudurlugu ?? '').trim()
+  const yId = etkinYerleskeIdKaynak(
+    mudurlukYerleskeHaritasi(mudSatirlar),
+    sirketYerleskeHaritasi(sirketSatirlar),
+    'firma',
+    gorevMud,
+    k.yerleske_adresi_id ?? null,
+    gorevMud,
+  )
+  let konumMetni = personelKonumMetni(konumCtx, {
+    gorevMudurlugu: gorevMud,
+    yerleskeId: yId,
+  })
+  if ((k.gorev_turu ?? '') === 'Kurum Görevlendirme') konumMetni = 'Dış'
+
   return {
-    row: row as Tables<'firma_calisanlar'>,
+    row: k,
     auditLoglar: (auditLogRaw ?? []) as Tables<'personel_audit_log'>[],
     yerleskeMap,
+    konumMetni,
   }
 }
 

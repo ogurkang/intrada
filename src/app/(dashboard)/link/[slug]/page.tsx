@@ -156,6 +156,7 @@ export default async function Page({ params }: Props) {
         row={detail.row}
         auditLoglar={detail.auditLoglar}
         yerleskeMap={detail.yerleskeMap}
+        konumMetni={detail.konumMetni}
       />
     )
   }
