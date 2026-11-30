@@ -12,6 +12,7 @@ const OZEL_SLUG = new Set([
   'faaliyetlerden-sorumlu-harcama-birimleri',
   'performans-gostergeleri-izleme-birimleri',
   'mudurluklerin-faaliyet-maliyetleri',
+  'program-geneli-maliyet',
   'harcama-birim-yetkilileri',
   'program-alt-program-stratejik-plan',
   'mudurluklerin-program-alt-program-stratejik-plan',

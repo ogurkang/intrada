@@ -7,6 +7,14 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-11-30-pp-program-geneli-maliyet',
+    baslik: '30 Kasım 2026 — Program Geneli Maliyet Raporu',
+    maddeler: [
+      'Performans Programı → Raporlar altına «Program Geneli Maliyet Raporu» eklendi.',
+      'Tablo sütunları: Sıra No, Kodu, Program Adı ve yıl / yıl+1 / yıl+2 BÜTÇE İÇİ; Excel indirme mevcuttur.',
+    ],
+  },
+  {
     id: '2026-11-27-4c-ek-ilave-odeme',
     baslik: '27 Kasım 2026 — 4/C maaş ek ödeme ve ilave ödeme',
     maddeler: [

@@ -50,6 +50,12 @@ export const PP_RAPORLAR: PpRaporKayit[] = [
     hazir: true,
   },
   {
+    slug: 'program-geneli-maliyet',
+    baslik: 'Program Geneli Maliyet Raporu',
+    aciklama: 'Sıra No, Kodu, Program Adı ve yıl / yıl+1 / yıl+2 BÜTÇE İÇİ; Excel indirme.',
+    hazir: true,
+  },
+  {
     slug: 'harcama-birim-yetkilileri',
     baslik: 'Harcama Birim Yetkilileri Tablosu',
     aciklama: 'Müdür unvanlı harcama yetkilileri; Kaydet / Güncelle ile sabitlenir.',
