@@ -13,6 +13,7 @@ const OZEL_SLUG = new Set([
   'performans-gostergeleri-izleme-birimleri',
   'mudurluklerin-faaliyet-maliyetleri',
   'program-geneli-maliyet',
+  'program-geneli-ekonomik-siniflandirma',
   'harcama-birim-yetkilileri',
   'program-alt-program-stratejik-plan',
   'mudurluklerin-program-alt-program-stratejik-plan',

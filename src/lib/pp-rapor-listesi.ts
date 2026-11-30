@@ -56,6 +56,12 @@ export const PP_RAPORLAR: PpRaporKayit[] = [
     hazir: true,
   },
   {
+    slug: 'program-geneli-ekonomik-siniflandirma',
+    baslik: 'Program Geneli Ekonomik Sınıflandırma Tablosu',
+    aciklama: 'Program → gösterge → ödenek kod/ad; yatayda ekonomik 1. düzey tutarları.',
+    hazir: true,
+  },
+  {
     slug: 'harcama-birim-yetkilileri',
     baslik: 'Harcama Birim Yetkilileri Tablosu',
     aciklama: 'Müdür unvanlı harcama yetkilileri; Kaydet / Güncelle ile sabitlenir.',

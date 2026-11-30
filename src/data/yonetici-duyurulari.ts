@@ -7,6 +7,14 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-11-30-pp-program-geneli-eko',
+    baslik: '30 Kasım 2026 — Program Geneli Ekonomik Sınıflandırma',
+    maddeler: [
+      'Performans Programı → Raporlar altına «Program Geneli Ekonomik Sınıflandırma Tablosu» eklendi.',
+      'Dikeyde Program → Gösterge → Ödenek kodu/adı; yatayda ekonomik sınıflandırma 1. düzey (01–09) tutarları; Excel indirme mevcuttur.',
+    ],
+  },
+  {
     id: '2026-11-30-pp-faaliyet-toplam-idare-adi',
     baslik: '30 Kasım 2026 — Faaliyet maliyet toplamı ve İdare Adı',
     maddeler: [
