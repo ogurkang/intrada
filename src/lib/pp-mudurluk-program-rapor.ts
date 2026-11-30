@@ -22,6 +22,7 @@ export type PpMudSatirTur =
   | 'performans_hedefi'
   | 'performans_faaliyeti'
   | 'gosterge'
+  | 'odenek'
   | 'butce'
 
 /** Kodu sütunu: B=2 … H=8 (şablondaki hiyerarşi basamakları). */
@@ -34,6 +35,12 @@ export type PpMudSatir = {
   kod?: string
   aciklama: string
   tutar?: PpRaporSayi
+  /** BÜTÇE satırında «Kurum İçi» yazısı */
+  kurumIci?: boolean
+  /** Ödenek satırı: 4. düzey ekonomik kod */
+  ekonomikKod?: string
+  /** Ödenek satırı: 4. düzey hesap adı */
+  ekonomikAd?: string
 }
 
 export type PpMudurlukProgramSekme = {
@@ -109,14 +116,24 @@ type Dal = {
     ad: string
     kod: string
     tutar: PpRaporSayi
-    gostergeler: { kod: string; ad: string; birim: string; hedef: PpRaporSayi }[]
+    gostergeler: {
+      id: number
+      kod: string
+      ad: string
+      birim: string
+      hedef: PpRaporSayi
+      kurumIci: boolean
+      tutar: PpRaporSayi
+      odenekler: { ekonomikKod: string; ekonomikAd: string; tutar: PpRaporSayi }[]
+    }[]
   }[]
 }
 
 /**
  * Müdürlüklerin Performans Programı — t6 şablon hiyerarşisi.
  * Stratejik Amaç → Program → Alt Program → Faaliyet → Müdürlük (bir kez)
- * → Stratejik Hedef… → Performans Hedefi → Performans Faaliyeti → Gösterge (yıl hedefi) / BÜTÇE
+ * → Stratejik Hedef… → Performans Hedefi → Performans Faaliyeti
+ * → Gösterge (yıl hedefi) → ödenek 4. düzey satırları → BÜTÇE (gösterge ödeneği)
  */
 export async function ppMudurlukProgramRaporYili(
   supabase: SupabaseClient,
@@ -253,13 +270,21 @@ export async function ppMudurlukProgramRaporYili(
 
   type PfF = { id: number; bag_id: number; sira_no: number | null; faaliyet_adi: string; kurum_ici?: boolean }
   type PfG = {
+    id: number
     faaliyet_id: number
     sira_no: number | null
     gosterge_adi: string
     birim: string
     t_hedef: number | null
+    kurum_ici?: boolean
   }
-  type PfO = { pf_faaliyet_id: number; t_butce: number | null }
+  type PfO = {
+    pf_faaliyet_id: number
+    pf_gosterge_id: number
+    butce_kodu_id?: number
+    t_butce: number | null
+  }
+  type ButceKodu = { id: number; ekonomik_kod: string | null; hesap_adi: string | null; adim_4: string | null }
 
   const pfSorgu = bagIds.length
     ? await sb
@@ -271,20 +296,46 @@ export async function ppMudurlukProgramRaporYili(
   let pfFaaliyetler = (pfSorgu.data ?? []) as PfF[]
   const pfIds = pfFaaliyetler.map(f => f.id)
 
-  const [{ data: pfGRaw }, odenekYukle] = await Promise.all([
-    pfIds.length
-      ? sb
+  const gostergePromise = pfIds.length
+    ? (async () => {
+      const tam = await sb
         .from('performans_programi_pf_gosterge')
-        .select('faaliyet_id, sira_no, gosterge_adi, birim, t_hedef')
+        .select('id, faaliyet_id, sira_no, gosterge_adi, birim, t_hedef, kurum_ici')
         .in('faaliyet_id', pfIds)
         .order('sira_no')
-      : Promise.resolve({ data: [] }),
+      if (tam.error && String(tam.error.message).includes('kurum_ici')) {
+        const yedek = await sb
+          .from('performans_programi_pf_gosterge')
+          .select('id, faaliyet_id, sira_no, gosterge_adi, birim, t_hedef')
+          .in('faaliyet_id', pfIds)
+          .order('sira_no')
+        return {
+          data: ((yedek.data ?? []) as PfG[]).map(g => ({ ...g, kurum_ici: false })),
+        }
+      }
+      return { data: (tam.data ?? []) as PfG[] }
+    })()
+    : Promise.resolve({ data: [] as PfG[] })
+
+  const [gostergeYukle, odenekYukle] = await Promise.all([
+    gostergePromise,
     ppPfOdenekSatirlariYukle(sb as never, pfIds, 't_butce'),
   ])
   const kurumIciSet = new Set(odenekYukle.kurumIciFaaliyetIds ?? [])
   pfFaaliyetler = pfFaaliyetler.map(f => ({ ...f, kurum_ici: kurumIciSet.has(f.id) }))
-  const pfGostergeler = (pfGRaw ?? []) as PfG[]
+  const pfGostergeler = gostergeYukle.data
   const pfOdenekler = odenekYukle.data as PfO[]
+
+  const kodIds = [...new Set(
+    pfOdenekler.map(o => o.butce_kodu_id).filter((n): n is number => n != null && Number.isFinite(n)),
+  )]
+  const { data: kodRaw } = kodIds.length
+    ? await sb
+      .from('performans_programi_butce_kodu')
+      .select('id, ekonomik_kod, hesap_adi, adim_4')
+      .in('id', kodIds)
+    : { data: [] }
+  const butceKodById = new Map(((kodRaw ?? []) as ButceKodu[]).map(k => [k.id, k]))
 
   const programById = new Map(programlar.map(p => [p.id, p]))
   const altById = new Map(altlar.map(a => [a.id, a]))
@@ -348,7 +399,41 @@ export async function ppMudurlukProgramRaporYili(
             const ad = birim && !g.gosterge_adi.toLowerCase().includes(birim.toLowerCase())
               ? `${g.gosterge_adi} (${birim})`
               : g.gosterge_adi
-            return { kod: ppGostergeKodu(kod, gs), ad, birim, hedef: sayi(g.t_hedef) }
+            const kurumIci = Boolean(g.kurum_ici)
+            const gOdenek = kurumIci
+              ? []
+              : odenek
+                .filter(o => o.pf_gosterge_id === g.id)
+                .map(o => {
+                  const bk = o.butce_kodu_id != null ? butceKodById.get(o.butce_kodu_id) : undefined
+                  const ekonomikKod = String(bk?.ekonomik_kod ?? '').trim()
+                    || (bk?.adim_4 != null ? String(bk.adim_4).trim() : '')
+                  const ekonomikAd = String(bk?.hesap_adi ?? '').trim()
+                  return {
+                    ekonomikKod,
+                    ekonomikAd,
+                    tutar: sayi(o.t_butce),
+                  }
+                })
+                .filter(o => o.ekonomikKod || o.ekonomikAd || o.tutar != null)
+                .sort((a, b) => a.ekonomikKod.localeCompare(b.ekonomikKod, 'tr')
+                  || a.ekonomikAd.localeCompare(b.ekonomikAd, 'tr'))
+            const gTutar = kurumIci
+              ? null
+              : (() => {
+                const dolu = gOdenek.map(o => o.tutar).filter((n): n is number => n != null)
+                return dolu.length ? dolu.reduce((x, y) => x + y, 0) : null
+              })()
+            return {
+              id: g.id,
+              kod: ppGostergeKodu(kod, gs),
+              ad,
+              birim,
+              hedef: sayi(g.t_hedef),
+              kurumIci,
+              tutar: gTutar,
+              odenekler: gOdenek,
+            }
           })
         return { id: f.id, sira, ad: f.faaliyet_adi, kod, tutar, gostergeler }
       })
@@ -519,14 +604,28 @@ export async function ppMudurlukProgramRaporYili(
               kod: g.kod,
               aciklama: g.ad,
               tutar: g.hedef,
+              kurumIci: g.kurumIci,
             })
+            for (const o of g.odenekler) {
+              satirlar.push({
+                tur: 'odenek',
+                etiket: 'Gösterge',
+                kodCol: 8,
+                kod: g.kod,
+                aciklama: '',
+                tutar: o.tutar,
+                ekonomikKod: o.ekonomikKod,
+                ekonomikAd: o.ekonomikAd,
+              })
+            }
             satirlar.push({
               tur: 'butce',
               etiket: 'Gösterge',
               kodCol: 8,
               kod: g.kod,
               aciklama: 'BÜTÇE',
-              tutar: pf.tutar,
+              tutar: g.kurumIci ? null : g.tutar,
+              kurumIci: g.kurumIci,
             })
           }
         }

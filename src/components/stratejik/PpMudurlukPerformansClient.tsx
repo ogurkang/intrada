@@ -70,8 +70,9 @@ export default function PpMudurlukPerformansClient({
             <PpEkranBilgi maddeler={[
               { baslik: 'Yıl', metin: 'Raporun bütçe yılını değiştirir. Kayıt girişi yapmaz.' },
               { baslik: 'Müdürlük', metin: 'Liste’den müdürlük seçince t6 hiyerarşik tablo açılır.' },
-              { baslik: 'Hiyerarşi', metin: 'Stratejik Amaç → Program → Alt Program → Faaliyet → Stratejik Hedef → Müdürlük → Performans Hedefi → Performans Faaliyeti → Gösterge / BÜTÇE.' },
-              { baslik: 'Excel İndir', metin: 'Seçili müdürlüğün tablosunu t6 şablon düzeniyle indirir.' },
+              { baslik: 'Hiyerarşi', metin: 'Stratejik Amaç → Program → Alt Program → Faaliyet → Stratejik Hedef → Müdürlük → Performans Hedefi → Performans Faaliyeti → Gösterge → 4. düzey ödenek satırları → BÜTÇE.' },
+              { baslik: 'BÜTÇE', metin: 'Her göstergenin kendi ödenek teklifi toplamıdır; faaliyet toplamı değildir. Kurum İçi göstergelerde tutar yerine «Kurum İçi» yazılır.' },
+              { baslik: 'Excel İndir', metin: 'Seçili müdürlüğün tablosunu 4. düzey kod/ad sütunlarıyla indirir.' },
             ]} />
           </div>
           <p className="mt-1 text-sm text-slate-600">
