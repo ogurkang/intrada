@@ -3,7 +3,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import type { PpMudurlukProgramRapor } from '@/lib/pp-mudurluk-program-rapor'
+import {
+  PP_MUDURLUK_BELEDIYE_GENELI,
+  PP_MUDURLUK_BELEDIYE_GENELI_ETIKET,
+  ppMudurlukProgramBelediyeGeneli,
+  type PpMudurlukProgramRapor,
+} from '@/lib/pp-mudurluk-program-rapor'
 import { ppNorm } from '@/lib/pp-erisim'
 import { PP_RAPORLAR_BASE } from '@/lib/pp-rapor-listesi'
 import PpEkranBilgi from '@/components/stratejik/PpEkranBilgi'
@@ -24,18 +29,26 @@ export default function PpMudurlukPerformansClient({
   const [yukleniyor, setYukleniyor] = useState(false)
   const mudurlukler = useMemo(() => rapor.sekmeler.map(s => s.mudurluk), [rapor.sekmeler])
 
-  const mudurlukAktif = Boolean(secilenMudurluk)
+  const belediyeGeneli = secilenMudurluk === PP_MUDURLUK_BELEDIYE_GENELI
+    || ppNorm(secilenMudurluk) === ppNorm(PP_MUDURLUK_BELEDIYE_GENELI_ETIKET)
+
+  const mudurlukAktif = !belediyeGeneli
+    && Boolean(secilenMudurluk)
     && mudurlukler.some(m => ppNorm(m) === ppNorm(secilenMudurluk))
-  const aktifMudurluk = mudurlukAktif
-    ? (mudurlukler.find(m => ppNorm(m) === ppNorm(secilenMudurluk)) ?? '')
-    : ''
-  const aktif = aktifMudurluk
-    ? rapor.sekmeler.find(s => ppNorm(s.mudurluk) === ppNorm(aktifMudurluk))
-    : undefined
+  const aktifMudurluk = belediyeGeneli
+    ? PP_MUDURLUK_BELEDIYE_GENELI
+    : mudurlukAktif
+      ? (mudurlukler.find(m => ppNorm(m) === ppNorm(secilenMudurluk)) ?? '')
+      : ''
+  const aktif = belediyeGeneli
+    ? (ppMudurlukProgramBelediyeGeneli(rapor) ?? undefined)
+    : aktifMudurluk
+      ? rapor.sekmeler.find(s => ppNorm(s.mudurluk) === ppNorm(aktifMudurluk))
+      : undefined
 
   useEffect(() => {
     setYukleniyor(false)
-  }, [rapor.yil, aktifMudurluk])
+  }, [rapor.yil, aktifMudurluk, belediyeGeneli])
 
   function git(opts: { y?: string; m?: string }) {
     setYukleniyor(true)
@@ -47,7 +60,9 @@ export default function PpMudurlukPerformansClient({
   }
 
   const excel = aktif
-    ? `${EXCEL}?yil=${rapor.yil}&m=${encodeURIComponent(aktif.mudurluk)}`
+    ? `${EXCEL}?yil=${rapor.yil}&m=${encodeURIComponent(
+      belediyeGeneli ? PP_MUDURLUK_BELEDIYE_GENELI : aktif.mudurluk,
+    )}`
     : ''
 
   return (
@@ -69,10 +84,10 @@ export default function PpMudurlukPerformansClient({
             <h1 className="text-2xl font-bold text-slate-800">Müdürlüklerin Performans Programı Tablosu</h1>
             <PpEkranBilgi maddeler={[
               { baslik: 'Yıl', metin: 'Raporun bütçe yılını değiştirir. Kayıt girişi yapmaz.' },
-              { baslik: 'Müdürlük', metin: 'Liste’den müdürlük seçince t6 hiyerarşik tablo açılır.' },
+              { baslik: 'Müdürlük', metin: '«Belediye Geneli» tüm müdürlükleri tek tabloda gösterir; diğer seçenekler tek müdürlük tablosunu açar.' },
               { baslik: 'Hiyerarşi', metin: 'Stratejik Amaç → Program → Alt Program → Faaliyet → Stratejik Hedef → Müdürlük → Performans Hedefi → Performans Faaliyeti → Gösterge → 4. düzey ödenek satırları → BÜTÇE.' },
-              { baslik: 'BÜTÇE', metin: 'Her göstergenin kendi ödenek teklifi toplamıdır; faaliyet toplamı değildir. Kurum İçi göstergelerde tutar yerine «Kurum İçi» yazılır.' },
-              { baslik: 'Excel İndir', metin: 'Seçili müdürlüğün tablosunu 4. düzey kod/ad sütunlarıyla indirir.' },
+              { baslik: 'BÜTÇE', metin: 'Her göstergenin kendi ödenek teklifi toplamıdır; faaliyet toplamı değildir. Kurum İçi göstergelerde tutar yerine «Kurum İçi» yazılır. 4. düzey kod Kodu başlığı altında, hesap adı Açıklama sütununda yer alır.' },
+              { baslik: 'Excel İndir', metin: 'Seçili görünümü (tek müdürlük veya Belediye Geneli) aynı düzenle indirir.' },
             ]} />
           </div>
           <p className="mt-1 text-sm text-slate-600">
@@ -117,6 +132,7 @@ export default function PpMudurlukPerformansClient({
             disabled={mudurlukler.length === 0}
           >
             <option value="">Seçiniz</option>
+            <option value={PP_MUDURLUK_BELEDIYE_GENELI}>{PP_MUDURLUK_BELEDIYE_GENELI_ETIKET}</option>
             {mudurlukler.map(m => (
               <option key={m} value={m}>{m}</option>
             ))}

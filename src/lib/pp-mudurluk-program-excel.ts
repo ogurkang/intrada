@@ -9,7 +9,8 @@ const TUTAR_FORMAT = '#,##0.00'
 /** Gösterge hedefi: tam sayı, binlik ayraçlı (TR’de 1.234). */
 const HEDEF_FORMAT = '#,##0'
 const CIZGI = { style: 'thin' as const, color: { argb: 'FF94A3B8' } }
-const SON_SUTUN = 12
+/** Türü + Kodu(2–9) + Açıklama(10) + Tutar(11) */
+const SON_SUTUN = 11
 
 const RENK: Record<string, string> = {
   baslik: 'FF9DC3E6',
@@ -110,11 +111,9 @@ function satirYaz(ws: ExcelJS.Worksheet, r: number, s: PpMudSatir) {
   if (s.tur === 'kolon_baslik') {
     yazi(ws.getCell(r, 1), 'Türü')
     yazi(ws.getCell(r, 2), 'Kodu')
-    ws.mergeCells(r, 2, r, 8)
-    yazi(ws.getCell(r, 9), 'Açıklama')
-    yazi(ws.getCell(r, 10), '4. Düzey Kodu')
-    yazi(ws.getCell(r, 11), '4. Düzey Adı')
-    yazi(ws.getCell(r, 12), 'Tutar')
+    ws.mergeCells(r, 2, r, 9)
+    yazi(ws.getCell(r, 10), 'Açıklama')
+    yazi(ws.getCell(r, 11), 'Tutar')
     for (let c = 1; c <= SON_SUTUN; c++) stilOrta(ws.getCell(r, c), true, true)
     satiraDolgu(ws, r, RENK.baslik)
     kenarlik(ws, r)
@@ -125,11 +124,11 @@ function satirYaz(ws: ExcelJS.Worksheet, r: number, s: PpMudSatir) {
   if (s.tur === 'mudurluk') {
     yazi(ws.getCell(r, 1), 'Müdürlük')
     stilSol(ws.getCell(r, 1), false, true)
-    ws.mergeCells(r, 2, r, 11)
+    ws.mergeCells(r, 2, r, 10)
     const h = ws.getCell(r, 2)
     yazi(h, s.aciklama)
     stilOrta(h, false, true)
-    tutarHucre(ws.getCell(r, 12), s)
+    tutarHucre(ws.getCell(r, 11), s)
     satiraDolgu(ws, r, renk)
     kenarlik(ws, r)
     row.height = 28
@@ -139,33 +138,30 @@ function satirYaz(ws: ExcelJS.Worksheet, r: number, s: PpMudSatir) {
   if (s.tur === 'gosterge' || s.tur === 'odenek' || s.tur === 'butce') {
     yazi(ws.getCell(r, 1), 'Gösterge')
     for (let c = 2; c <= 7; c++) yazi(ws.getCell(r, c), 'Gösterge')
-    yazi(ws.getCell(r, 8), s.kod ?? '')
+    // Ödenek satırında gösterge kodu tekrarlanmaz; üst satırda zaten var.
+    yazi(ws.getCell(r, 8), s.tur === 'odenek' ? null : (s.kod ?? ''))
     if (s.tur === 'gosterge') {
       const ad = s.kurumIci && s.aciklama
         ? `${s.aciklama} (Kurum İçi)`
         : (s.aciklama || '')
-      yazi(ws.getCell(r, 9), ad)
-      yazi(ws.getCell(r, 10), null)
-      yazi(ws.getCell(r, 11), null)
-      hedefYaz(ws.getCell(r, 12), s.tutar ?? null)
-      stilOrta(ws.getCell(r, 12))
-    } else if (s.tur === 'odenek') {
       yazi(ws.getCell(r, 9), null)
-      yazi(ws.getCell(r, 10), s.ekonomikKod ?? '')
-      yazi(ws.getCell(r, 11), s.ekonomikAd ?? '')
-      tutarHucre(ws.getCell(r, 12), s)
+      yazi(ws.getCell(r, 10), ad)
+      hedefYaz(ws.getCell(r, 11), s.tutar ?? null)
+      stilOrta(ws.getCell(r, 11))
+    } else if (s.tur === 'odenek') {
+      yazi(ws.getCell(r, 9), s.ekonomikKod ?? '')
+      yazi(ws.getCell(r, 10), s.aciklama || s.ekonomikAd || '')
+      tutarHucre(ws.getCell(r, 11), s)
     } else {
-      yazi(ws.getCell(r, 9), 'BÜTÇE')
-      yazi(ws.getCell(r, 10), null)
-      yazi(ws.getCell(r, 11), null)
-      tutarHucre(ws.getCell(r, 12), s)
+      yazi(ws.getCell(r, 9), null)
+      yazi(ws.getCell(r, 10), 'BÜTÇE')
+      tutarHucre(ws.getCell(r, 11), s)
     }
     stilSol(ws.getCell(r, 1), false, true)
     for (let c = 2; c <= 7; c++) stilSol(ws.getCell(r, c), false)
     stilOrta(ws.getCell(r, 8))
-    stilSol(ws.getCell(r, 9), true, s.tur === 'butce')
-    stilOrta(ws.getCell(r, 10))
-    stilSol(ws.getCell(r, 11), true)
+    stilOrta(ws.getCell(r, 9))
+    stilSol(ws.getCell(r, 10), true, s.tur === 'butce')
     satiraDolgu(ws, r, RENK.deger)
     kenarlik(ws, r)
     row.height = s.tur === 'gosterge' ? 22 : 18
@@ -184,13 +180,11 @@ function satirYaz(ws: ExcelJS.Worksheet, r: number, s: PpMudSatir) {
       stilOrta(h)
     }
   }
-  yazi(ws.getCell(r, 9), s.aciklama)
-  stilSol(ws.getCell(r, 9), true)
-  yazi(ws.getCell(r, 10), null)
-  yazi(ws.getCell(r, 11), null)
-  stilOrta(ws.getCell(r, 10))
-  stilSol(ws.getCell(r, 11))
-  tutarHucre(ws.getCell(r, 12), s)
+  yazi(ws.getCell(r, 9), s.ekonomikKod ?? null)
+  stilOrta(ws.getCell(r, 9))
+  yazi(ws.getCell(r, 10), s.aciklama)
+  stilSol(ws.getCell(r, 10), true)
+  tutarHucre(ws.getCell(r, 11), s)
   satiraDolgu(ws, r, renk)
   kenarlik(ws, r)
   row.height = 28
@@ -209,14 +203,14 @@ export async function ppMudurlukProgramExcelOlustur(
     pageSetup: { ...kaynak.pageSetup },
     views: kaynak.views?.map(v => ({ ...v })) ?? [],
   })
-  for (let c = 1; c <= 10; c++) {
+  for (let c = 1; c <= 8; c++) {
     const w = kaynak.getColumn(c).width
     if (w != null) ws.getColumn(c).width = w
   }
-  // Yeni 4. düzey sütunları; tutar sağa kaydı
-  ws.getColumn(10).width = 14
-  ws.getColumn(11).width = 36
-  ws.getColumn(12).width = kaynak.getColumn(10).width ?? 14
+  // Kodu içindeki 4. düzey sütunu; Açıklama + Tutar sağa kaydı
+  ws.getColumn(9).width = 14
+  ws.getColumn(10).width = kaynak.getColumn(9).width ?? 42
+  ws.getColumn(11).width = kaynak.getColumn(10).width ?? 14
 
   let r = 1
   const satirlar = sekme.satirlar
@@ -242,7 +236,7 @@ export async function ppMudurlukProgramExcelOlustur(
   }
 
   const son = Math.max(r - 1, 1)
-  ws.pageSetup.printArea = `A1:L${son}`
+  ws.pageSetup.printArea = `A1:K${son}`
   void yil
 
   const buf = await wb.xlsx.writeBuffer()

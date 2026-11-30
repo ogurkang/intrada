@@ -13,7 +13,8 @@ const DEGER = 'border border-slate-300 bg-[#F2F2F2] px-3 py-2.5 text-slate-800'
 const ORTA = 'text-center'
 const SOL = 'text-left'
 
-const COLSPAN = 12
+/** Türü + Kodu(8: hiyerarşi 2–8 + 4. düzey) + Açıklama + Tutar */
+const COLSPAN = 11
 
 function satirSinif(tur: PpMudSatirTur): string {
   if (tur === 'amac_baslik' || tur === 'amac_metin' || tur === 'stratejik_hedef') return STRATEJIK
@@ -24,11 +25,18 @@ function satirSinif(tur: PpMudSatirTur): string {
 }
 
 function kodHucreleri(s: PpMudSatir, zemin: string) {
-  return [2, 3, 4, 5, 6, 7, 8].map(col => (
-    <td key={col} className={`${zemin} ${ORTA} w-12 font-mono text-xs`}>
-      {s.kodCol === col ? (s.kod || '') : ''}
-    </td>
-  ))
+  return (
+    <>
+      {[2, 3, 4, 5, 6, 7, 8].map(col => (
+        <td key={col} className={`${zemin} ${ORTA} w-12 font-mono text-xs`}>
+          {s.kodCol === col ? (s.kod || '') : ''}
+        </td>
+      ))}
+      <td className={`${zemin} ${ORTA} w-28 font-mono text-xs`}>
+        {s.ekonomikKod || ''}
+      </td>
+    </>
+  )
 }
 
 function tutarHucre(s: PpMudSatir, zemin: string, bold = false) {
@@ -88,10 +96,8 @@ export default function PpMudurlukProgramTablo({
       rows.push(
         <tr key={`h-${i}`}>
           <th className={BASLIK}>Türü</th>
-          <th colSpan={7} className={BASLIK}>Kodu</th>
+          <th colSpan={8} className={BASLIK}>Kodu</th>
           <th className={BASLIK}>Açıklama</th>
-          <th className={BASLIK}>4. Düzey Kodu</th>
-          <th className={BASLIK}>4. Düzey Adı</th>
           <th className={`${BASLIK} w-28`}>Tutar</th>
         </tr>,
       )
@@ -102,7 +108,7 @@ export default function PpMudurlukProgramTablo({
       rows.push(
         <tr key={`m-${i}`}>
           <td className={`${zemin} ${SOL} font-bold whitespace-nowrap`}>{s.etiket}</td>
-          <td colSpan={10} className={`${zemin} ${ORTA} font-semibold`}>{s.aciklama}</td>
+          <td colSpan={9} className={`${zemin} ${ORTA} font-semibold`}>{s.aciklama}</td>
           {tutarHucre(s, zemin, true)}
         </tr>,
       )
@@ -121,14 +127,13 @@ export default function PpMudurlukProgramTablo({
                 Gösterge
               </td>
               <td className={`${DEGER} ${ORTA} font-mono text-xs`}>{row.kod}</td>
+              <td className={`${DEGER} ${ORTA} w-28 font-mono text-xs`} />
               <td className={`${DEGER} ${SOL}`}>
                 {row.aciklama}
                 {row.kurumIci ? (
                   <span className="ml-2 text-xs font-semibold italic text-slate-600">(Kurum İçi)</span>
                 ) : null}
               </td>
-              <td className={DEGER} />
-              <td className={DEGER} />
               <td className={`${DEGER} ${ORTA} tabular-nums`}>
                 {row.tutar != null
                   ? Math.round(row.tutar).toLocaleString('tr-TR', { maximumFractionDigits: 0 })
@@ -141,22 +146,19 @@ export default function PpMudurlukProgramTablo({
         if (row.tur === 'odenek') {
           rows.push(
             <tr key={`o-${i + j}`}>
-              <td className={`${DEGER} ${ORTA} font-mono text-xs`}>{row.kod}</td>
-              <td className={DEGER} />
-              <td className={`${DEGER} ${ORTA} font-mono text-xs`}>{row.ekonomikKod || ''}</td>
-              <td className={`${DEGER} ${SOL}`}>{row.ekonomikAd || ''}</td>
+              <td className={`${DEGER} ${ORTA} font-mono text-xs`} />
+              <td className={`${DEGER} ${ORTA} w-28 font-mono text-xs`}>{row.ekonomikKod || ''}</td>
+              <td className={`${DEGER} ${SOL}`}>{row.aciklama}</td>
               {tutarHucre(row, DEGER)}
             </tr>,
           )
           continue
         }
-        // butce
         rows.push(
           <tr key={`b-${i + j}`}>
             <td className={`${DEGER} ${ORTA} font-mono text-xs`}>{row.kod}</td>
+            <td className={`${DEGER} ${ORTA} w-28 font-mono text-xs`} />
             <td className={`${DEGER} ${SOL} font-bold`}>BÜTÇE</td>
-            <td className={DEGER} />
-            <td className={DEGER} />
             {tutarHucre(row, DEGER, true)}
           </tr>,
         )
@@ -170,8 +172,6 @@ export default function PpMudurlukProgramTablo({
         <td className={`${zemin} ${SOL} font-bold whitespace-nowrap`}>{s.etiket}</td>
         {kodHucreleri(s, zemin)}
         <td className={`${zemin} ${SOL}`}>{s.aciklama}</td>
-        <td className={zemin} />
-        <td className={zemin} />
         {tutarHucre(s, zemin)}
       </tr>,
     )
@@ -179,7 +179,7 @@ export default function PpMudurlukProgramTablo({
 
   return (
     <div className="overflow-x-auto overflow-hidden rounded-xl border border-slate-200 bg-white">
-      <table className="w-full min-w-[1280px] border-collapse">
+      <table className="w-full min-w-[1100px] border-collapse">
         <tbody>{rows}</tbody>
       </table>
     </div>

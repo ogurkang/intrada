@@ -52,6 +52,19 @@ export type PpMudurlukProgramRapor = {
   yil: number
   yillar: number[]
   sekmeler: PpMudurlukProgramSekme[]
+  /** Stratejik amaç 1’den; amaç içinde program kodu artan — tüm müdürlükler. */
+  belediyeGeneli: PpMudurlukProgramSekme | null
+}
+
+/** Müdürlük seçiminde tüm sekmeleri birleştiren seçenek (URL `m` değeri). */
+export const PP_MUDURLUK_BELEDIYE_GENELI = '__belediye_geneli__'
+export const PP_MUDURLUK_BELEDIYE_GENELI_ETIKET = 'Belediye Geneli'
+
+/** Rapor içindeki Belediye Geneli sekmesini döner (yoksa null). */
+export function ppMudurlukProgramBelediyeGeneli(
+  rapor: PpMudurlukProgramRapor,
+): PpMudurlukProgramSekme | null {
+  return rapor.belediyeGeneli
 }
 
 const BIRIM: Record<string, string> = {
@@ -155,7 +168,7 @@ export async function ppMudurlukProgramRaporYili(
     for (let y = ilk; y <= son; y += 1) yillar.push(y)
   }
   const yil = ppRaporVarsayilanYil(yillar, istenenYil)
-  if (!donem || !yillar.length) return { yil, yillar, sekmeler: [] }
+  if (!donem || !yillar.length) return { yil, yillar, sekmeler: [], belediyeGeneli: null }
 
   const { data: programRaw } = await sb
     .from('performans_programi_program')
@@ -463,16 +476,18 @@ export async function ppMudurlukProgramRaporYili(
     })
   }
 
-  dallar.sort((a, b) =>
-    (a.amacSira ?? 0) - (b.amacSira ?? 0)
-    || ppKodSirala(a.amacKodu, b.amacKodu)
-    || a.mudurluk.localeCompare(b.mudurluk, 'tr')
-    || ppKodSirala(a.programKodu, b.programKodu)
-    || ppKodSirala(a.altKodu, b.altKodu)
-    || ppKodSirala(a.sinifFaaliyetKodu, b.sinifFaaliyetKodu)
-    || ppKodSirala(a.hedefKodu, b.hedefKodu)
-    || ppKodSirala(a.phKodu, b.phKodu),
-  )
+  function dalSirala(a: Dal, b: Dal): number {
+    return (a.amacSira ?? 0) - (b.amacSira ?? 0)
+      || ppKodSirala(a.amacKodu, b.amacKodu)
+      || ppKodSirala(a.programKodu, b.programKodu)
+      || ppKodSirala(a.altKodu, b.altKodu)
+      || ppKodSirala(a.sinifFaaliyetKodu, b.sinifFaaliyetKodu)
+      || a.mudurluk.localeCompare(b.mudurluk, 'tr')
+      || ppKodSirala(a.hedefKodu, b.hedefKodu)
+      || ppKodSirala(a.phKodu, b.phKodu)
+  }
+
+  dallar.sort(dalSirala)
 
   const mudurlukAd = new Map<string, string>()
   for (const d of dallar) {
@@ -484,156 +499,163 @@ export async function ppMudurlukProgramRaporYili(
     return tutarTopla(...d.pfListe.map(f => f.tutar))
   }
 
+  function pafAnahtar(d: Dal): string {
+    return `${d.programId}|${d.altId}|${d.sinifFaaliyetId}|${ppNorm(d.mudurluk)}`
+  }
+
+  /** Amaç 1’den; amaç içinde program kodu ↑; alt / faaliyet / müdürlük / hedef / PH aynı kural. */
+  function satirlariOlustur(liste: Dal[]): PpMudSatir[] {
+    const satirlar: PpMudSatir[] = []
+    let oncekiAmac = -1
+    let oncekiPaf = ''
+    let oncekiHedef = -1
+
+    for (const d of liste) {
+      if (d.amacId !== oncekiAmac) {
+        oncekiAmac = d.amacId
+        oncekiPaf = ''
+        oncekiHedef = -1
+        satirlar.push({
+          tur: 'amac_baslik',
+          etiket: amacEtiket(d.amacKodu, d.amacSira),
+          aciklama: amacEtiket(d.amacKodu, d.amacSira),
+        })
+        satirlar.push({
+          tur: 'amac_metin',
+          etiket: d.amacAdi,
+          aciklama: d.amacAdi,
+        })
+        satirlar.push({
+          tur: 'kolon_baslik',
+          etiket: 'Türü',
+          aciklama: 'Açıklama',
+        })
+      }
+
+      const pafKey = pafAnahtar(d)
+      if (pafKey !== oncekiPaf) {
+        oncekiPaf = pafKey
+        oncekiHedef = -1
+        const pafDallar = liste.filter(x => pafAnahtar(x) === pafKey)
+        const pafToplam = tutarTopla(...pafDallar.map(dalOdenek))
+        satirlar.push({
+          tur: 'program',
+          etiket: 'Program',
+          kodCol: 2,
+          kod: d.programKodu,
+          aciklama: d.programAdi,
+          tutar: pafToplam,
+        })
+        satirlar.push({
+          tur: 'alt_program',
+          etiket: 'Alt Program',
+          kodCol: 3,
+          kod: d.altKodu,
+          aciklama: d.altAdi,
+          tutar: pafToplam,
+        })
+        satirlar.push({
+          tur: 'faaliyet',
+          etiket: 'Faaliyet',
+          kodCol: 4,
+          kod: d.sinifFaaliyetKodu,
+          aciklama: d.sinifFaaliyetAdi,
+          tutar: pafToplam,
+        })
+        satirlar.push({
+          tur: 'mudurluk',
+          etiket: 'Müdürlük',
+          aciklama: d.mudurluk,
+          tutar: pafToplam,
+        })
+      }
+
+      if (d.hedefId !== oncekiHedef) {
+        oncekiHedef = d.hedefId
+        const hedefDallar = liste.filter(
+          x => pafAnahtar(x) === pafKey && x.hedefId === d.hedefId,
+        )
+        satirlar.push({
+          tur: 'stratejik_hedef',
+          etiket: 'Stratejik Hedef',
+          kodCol: 5,
+          kod: d.hedefKodu,
+          aciklama: d.hedefAdi || d.hedefKodu,
+          tutar: tutarTopla(...hedefDallar.map(dalOdenek)),
+        })
+      }
+
+      const phToplam = dalOdenek(d)
+      satirlar.push({
+        tur: 'performans_hedefi',
+        etiket: 'Performans Hedefi',
+        kodCol: 6,
+        kod: d.phKodu,
+        aciklama: d.phAdi,
+        tutar: phToplam,
+      })
+
+      for (const pf of d.pfListe) {
+        satirlar.push({
+          tur: 'performans_faaliyeti',
+          etiket: 'Performans Faaliyeti',
+          kodCol: 7,
+          kod: pf.kod,
+          aciklama: pf.ad,
+          tutar: pf.tutar,
+        })
+        for (const g of pf.gostergeler) {
+          satirlar.push({
+            tur: 'gosterge',
+            etiket: 'Gösterge',
+            kodCol: 8,
+            kod: g.kod,
+            aciklama: g.ad,
+            tutar: g.hedef,
+            kurumIci: g.kurumIci,
+          })
+          for (const o of g.odenekler) {
+            satirlar.push({
+              tur: 'odenek',
+              etiket: 'Gösterge',
+              kodCol: 8,
+              kod: g.kod,
+              aciklama: o.ekonomikAd,
+              tutar: o.tutar,
+              ekonomikKod: o.ekonomikKod,
+              ekonomikAd: o.ekonomikAd,
+            })
+          }
+          satirlar.push({
+            tur: 'butce',
+            etiket: 'Gösterge',
+            kodCol: 8,
+            kod: g.kod,
+            aciklama: 'BÜTÇE',
+            tutar: g.kurumIci ? null : g.tutar,
+            kurumIci: g.kurumIci,
+          })
+        }
+      }
+    }
+
+    return satirlar
+  }
+
   const sekmeler: PpMudurlukProgramSekme[] = [...mudurlukAd.entries()]
     .sort((a, b) => a[1].localeCompare(b[1], 'tr'))
     .map(([norm, mudurluk]) => {
-      const liste = dallar.filter(d => ppNorm(d.mudurluk) === norm)
-      const satirlar: PpMudSatir[] = []
-      let oncekiAmac = -1
-      let oncekiPaf = ''
-      let oncekiHedef = -1
-
-      for (const d of liste) {
-        if (d.amacId !== oncekiAmac) {
-          oncekiAmac = d.amacId
-          oncekiPaf = ''
-          oncekiHedef = -1
-          satirlar.push({
-            tur: 'amac_baslik',
-            etiket: amacEtiket(d.amacKodu, d.amacSira),
-            aciklama: amacEtiket(d.amacKodu, d.amacSira),
-          })
-          satirlar.push({
-            tur: 'amac_metin',
-            etiket: d.amacAdi,
-            aciklama: d.amacAdi,
-          })
-          satirlar.push({
-            tur: 'kolon_baslik',
-            etiket: 'Türü',
-            aciklama: 'Açıklama',
-          })
-        }
-
-        const pafKey = `${d.programId}|${d.altId}|${d.sinifFaaliyetId}`
-        if (pafKey !== oncekiPaf) {
-          oncekiPaf = pafKey
-          oncekiHedef = -1
-          const pafDallar = liste.filter(
-            x => x.amacId === d.amacId
-              && x.programId === d.programId
-              && x.altId === d.altId
-              && x.sinifFaaliyetId === d.sinifFaaliyetId,
-          )
-          const pafToplam = tutarTopla(...pafDallar.map(dalOdenek))
-          satirlar.push({
-            tur: 'program',
-            etiket: 'Program',
-            kodCol: 2,
-            kod: d.programKodu,
-            aciklama: d.programAdi,
-            tutar: pafToplam,
-          })
-          satirlar.push({
-            tur: 'alt_program',
-            etiket: 'Alt Program',
-            kodCol: 3,
-            kod: d.altKodu,
-            aciklama: d.altAdi,
-            tutar: pafToplam,
-          })
-          satirlar.push({
-            tur: 'faaliyet',
-            etiket: 'Faaliyet',
-            kodCol: 4,
-            kod: d.sinifFaaliyetKodu,
-            aciklama: d.sinifFaaliyetAdi,
-            tutar: pafToplam,
-          })
-          satirlar.push({
-            tur: 'mudurluk',
-            etiket: 'Müdürlük',
-            aciklama: d.mudurluk,
-            tutar: pafToplam,
-          })
-        }
-
-        if (d.hedefId !== oncekiHedef) {
-          oncekiHedef = d.hedefId
-          const hedefDallar = liste.filter(
-            x => x.amacId === d.amacId
-              && x.programId === d.programId
-              && x.altId === d.altId
-              && x.sinifFaaliyetId === d.sinifFaaliyetId
-              && x.hedefId === d.hedefId,
-          )
-          satirlar.push({
-            tur: 'stratejik_hedef',
-            etiket: 'Stratejik Hedef',
-            kodCol: 5,
-            kod: d.hedefKodu,
-            aciklama: d.hedefAdi || d.hedefKodu,
-            tutar: tutarTopla(...hedefDallar.map(dalOdenek)),
-          })
-        }
-
-        const phToplam = dalOdenek(d)
-        satirlar.push({
-          tur: 'performans_hedefi',
-          etiket: 'Performans Hedefi',
-          kodCol: 6,
-          kod: d.phKodu,
-          aciklama: d.phAdi,
-          tutar: phToplam,
-        })
-
-        for (const pf of d.pfListe) {
-          satirlar.push({
-            tur: 'performans_faaliyeti',
-            etiket: 'Performans Faaliyeti',
-            kodCol: 7,
-            kod: pf.kod,
-            aciklama: pf.ad,
-            tutar: pf.tutar,
-          })
-          for (const g of pf.gostergeler) {
-            satirlar.push({
-              tur: 'gosterge',
-              etiket: 'Gösterge',
-              kodCol: 8,
-              kod: g.kod,
-              aciklama: g.ad,
-              tutar: g.hedef,
-              kurumIci: g.kurumIci,
-            })
-            for (const o of g.odenekler) {
-              satirlar.push({
-                tur: 'odenek',
-                etiket: 'Gösterge',
-                kodCol: 8,
-                kod: g.kod,
-                aciklama: '',
-                tutar: o.tutar,
-                ekonomikKod: o.ekonomikKod,
-                ekonomikAd: o.ekonomikAd,
-              })
-            }
-            satirlar.push({
-              tur: 'butce',
-              etiket: 'Gösterge',
-              kodCol: 8,
-              kod: g.kod,
-              aciklama: 'BÜTÇE',
-              tutar: g.kurumIci ? null : g.tutar,
-              kurumIci: g.kurumIci,
-            })
-          }
-        }
-      }
-
-      return { mudurluk, satirlar }
+      const liste = dallar.filter(d => ppNorm(d.mudurluk) === norm).slice().sort(dalSirala)
+      return { mudurluk, satirlar: satirlariOlustur(liste) }
     })
     .filter(s => s.satirlar.length > 0)
 
-  return { yil, yillar, sekmeler }
+  const belediyeGeneli: PpMudurlukProgramSekme | null = dallar.length
+    ? {
+      mudurluk: PP_MUDURLUK_BELEDIYE_GENELI_ETIKET,
+      satirlar: satirlariOlustur(dallar.slice().sort(dalSirala)),
+    }
+    : null
+
+  return { yil, yillar, sekmeler, belediyeGeneli }
 }

@@ -7,6 +7,15 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-11-30-pp-mudurluk-belediye-geneli',
+    baslik: '30 Kasım 2026 — Müdürlük PP Belediye Geneli ve BÜTÇE',
+    maddeler: [
+      'Müdürlüklerin Performans Programı Tablosu’nda BÜTÇE satırı ilgili göstergenin ödenek teklifini gösterir; Kurum İçi göstergelerde «Kurum İçi» yazılır.',
+      'Gösterge ödeneklerinin 4. düzey kodu Kodu başlığı altında, hesap adı Açıklama’da yer alır (Excel aynı düzen).',
+      'Müdürlük listesine «Belediye Geneli» eklendi: Stratejik Amaç 1’den başlar; amaç içinde program kodu küçükten büyüğe, diğer basamaklar aynı kurala uyar.',
+    ],
+  },
+  {
     id: '2026-11-30-pp-mudurluk-gosterge-butce',
     baslik: '30 Kasım 2026 — Müdürlük PP gösterge BÜTÇE düzeltmesi',
     maddeler: [
