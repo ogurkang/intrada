@@ -26,6 +26,12 @@ export const PP_RAPORLAR: PpRaporKayit[] = [
     hazir: true,
   },
   {
+    slug: 'ekonomik-siniflandirma-program-maliyeti',
+    baslik: 'Ekonomik Sınıflandırma Program Maliyeti',
+    aciklama: 'Ekonomik 1. düzey × tüm program adları; yalnızca t yılı (t_butce).',
+    hazir: true,
+  },
+  {
     slug: 'faaliyetlerden-sorumlu-harcama-birimleri',
     baslik: 'Faaliyetlerden Sorumlu Harcama Birimleri Tablosu',
     aciklama: 'Program başına tablo; faaliyet kodu-adı ve seçilen müdürlük (sorumlu birim).',
@@ -58,7 +64,7 @@ export const PP_RAPORLAR: PpRaporKayit[] = [
   {
     slug: 'program-geneli-ekonomik-siniflandirma',
     baslik: 'Program Geneli Ekonomik Sınıflandırma Tablosu',
-    aciklama: 'Program → gösterge → ödenek kod/ad; yatayda ekonomik 1. düzey tutarları.',
+    aciklama: 'Program → müdürlük → gösterge (kod) → ödenek; yatayda ekonomik 1. düzey.',
     hazir: true,
   },
   {

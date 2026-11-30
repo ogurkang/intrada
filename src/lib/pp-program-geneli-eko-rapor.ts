@@ -1,5 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
+  ppFaaliyetKodu,
+  ppGostergeKodu,
+  ppKodSirala,
+  ppPerformansYol,
+} from '@/lib/pp-iliski'
+import { ppNorm } from '@/lib/pp-erisim'
+import {
   PP_EKONOMIK_1_AD,
   ppEkonomik1Kod,
   ppRaporPara,
@@ -15,7 +22,7 @@ export const PP_PROGRAM_GENELI_EKO_SUTUNLAR = [
 
 export type PpProgramGeneliEkoSutun = (typeof PP_PROGRAM_GENELI_EKO_SUTUNLAR)[number]
 
-export type PpProgramGeneliEkoSatirTur = 'program' | 'gosterge' | 'odenek'
+export type PpProgramGeneliEkoSatirTur = 'program' | 'mudurluk' | 'gosterge' | 'odenek'
 
 export type PpProgramGeneliEkoSatir = {
   tur: PpProgramGeneliEkoSatirTur
@@ -74,6 +81,13 @@ function tutarlariTopla(
   return out
 }
 
+function sayiParcasi(kodu: string | null | undefined, sira: number | null | undefined): string {
+  const son = String(kodu ?? '').split('.').map(s => s.trim()).filter(Boolean).pop() ?? ''
+  const sayiK = son.replace(/sa|sh/gi, '').trim()
+  if (sayiK) return sayiK
+  return sira != null && Number.isFinite(Number(sira)) ? String(sira) : ''
+}
+
 export function ppProgramGeneliEkoSatirToplam(
   t: Record<PpProgramGeneliEkoSutun, PpRaporSayi>,
 ): PpRaporSayi {
@@ -83,7 +97,7 @@ export function ppProgramGeneliEkoSatirToplam(
 export { ppRaporPara, ppRaporVarsayilanYil, PP_EKONOMIK_1_AD }
 
 /**
- * Program → Gösterge → Ödenek (kod/ad) kırılımı;
+ * Program → Müdürlük → Gösterge → Ödenek (kod/ad);
  * yatayda ekonomik sınıflandırma 1. düzey (t_butce).
  */
 export async function ppProgramGeneliEkoRaporYili(
@@ -135,38 +149,72 @@ export async function ppProgramGeneliEkoRaporYili(
   const altIds = altlar.map(a => a.id)
 
   const { data: bagRaw } = altIds.length
-    ? await sb.from('performans_programi_alt_program_hedef').select('id, alt_program_id').in('alt_program_id', altIds)
+    ? await sb
+      .from('performans_programi_alt_program_hedef')
+      .select('id, alt_program_id, alt_hedef_id, secilen_mudurluk')
+      .in('alt_program_id', altIds)
     : { data: [] }
-  const baglar = (bagRaw ?? []) as { id: number; alt_program_id: number }[]
+  const baglar = (bagRaw ?? []) as {
+    id: number
+    alt_program_id: number
+    alt_hedef_id: number
+    secilen_mudurluk: string | null
+  }[]
   const bagById = new Map(baglar.map(b => [b.id, b]))
   const bagIds = baglar.map(b => b.id)
+  const altHedefIds = [...new Set(baglar.map(b => b.alt_hedef_id))]
 
-  const { data: pfAltRaw } = altIds.length
-    ? await sb.from('performans_programi_pf_faaliyet').select('id, bag_id, alt_program_id').in('alt_program_id', altIds)
+  const { data: amacRaw } = await sb
+    .from('stratejik_plan_amac')
+    .select('id, kodu, sira_no')
+    .eq('aktif', true)
+  const amaclar = (amacRaw ?? []) as { id: number; kodu: string | null; sira_no: number | null }[]
+  const amacIds = amaclar.map(a => a.id)
+  const { data: hedefRaw } = amacIds.length
+    ? await sb.from('stratejik_plan_hedef').select('id, amac_id, kodu, sira_no').in('amac_id', amacIds)
     : { data: [] }
-  const { data: pfBagRaw } = bagIds.length
-    ? await sb.from('performans_programi_pf_faaliyet').select('id, bag_id, alt_program_id').in('bag_id', bagIds)
+  const hedefler = (hedefRaw ?? []) as { id: number; amac_id: number; kodu: string | null; sira_no: number | null }[]
+  const spHedefIds = hedefler.map(h => h.id)
+  const { data: altHedefRaw } = altHedefIds.length && spHedefIds.length
+    ? await sb
+      .from('stratejik_plan_alt_hedef')
+      .select('id, hedef_id, kodu, sira_no')
+      .in('id', altHedefIds)
+      .in('hedef_id', spHedefIds)
+      .eq('aktif', true)
     : { data: [] }
-  const pfMap = new Map<number, { id: number; bag_id: number | null; alt_program_id: number | null }>()
-  for (const f of [...(pfAltRaw ?? []), ...(pfBagRaw ?? [])] as {
+  const altHedefler = (altHedefRaw ?? []) as {
     id: number
-    bag_id: number | null
-    alt_program_id: number | null
-  }[]) {
-    pfMap.set(f.id, f)
-  }
-  const pfIds = [...pfMap.keys()]
+    hedef_id: number
+    kodu: string | null
+    sira_no: number | null
+  }[]
+  const altHedefById = new Map(altHedefler.map(h => [h.id, h]))
+  const amacById = new Map(amaclar.map(a => [a.id, a]))
+  const hedefById = new Map(hedefler.map(h => [h.id, h]))
 
-  function programIdOfPf(pfId: number): number | null {
-    const pf = pfMap.get(pfId)
-    if (!pf) return null
-    if (pf.alt_program_id != null) return altById.get(pf.alt_program_id)?.program_id ?? null
-    if (pf.bag_id != null) {
-      const bag = bagById.get(pf.bag_id)
-      if (bag) return altById.get(bag.alt_program_id)?.program_id ?? null
-    }
-    return null
+  function phKodu(h: (typeof altHedefler)[0]): string {
+    const hedef = hedefById.get(h.hedef_id)
+    const amac = hedef ? amacById.get(hedef.amac_id) : undefined
+    const yol = ppPerformansYol(amac?.kodu ?? '', hedef?.kodu ?? '', h.kodu ?? '')
+    if (yol) return yol
+    return [
+      sayiParcasi(amac?.kodu, amac?.sira_no),
+      sayiParcasi(hedef?.kodu, hedef?.sira_no),
+      sayiParcasi(h.kodu, h.sira_no),
+    ].filter(Boolean).join('.')
   }
+
+  const { data: pfBagRaw } = bagIds.length
+    ? await sb
+      .from('performans_programi_pf_faaliyet')
+      .select('id, bag_id, sira_no')
+      .in('bag_id', bagIds)
+      .order('sira_no')
+    : { data: [] }
+  const pfListe = (pfBagRaw ?? []) as { id: number; bag_id: number; sira_no: number | null }[]
+  const pfIds = pfListe.map(f => f.id)
+  const pfById = new Map(pfListe.map(f => [f.id, f]))
 
   const { data: gRaw } = pfIds.length
     ? await sb
@@ -182,6 +230,25 @@ export async function ppProgramGeneliEkoRaporYili(
     gosterge_adi: string
   }[]
   const gostergeById = new Map(gostergeler.map(g => [g.id, g]))
+
+  const gostergeMeta = new Map<number, { kod: string; mudurluk: string; programId: number }>()
+  for (const g of gostergeler) {
+    const pf = pfById.get(g.faaliyet_id)
+    if (!pf) continue
+    const bag = bagById.get(pf.bag_id)
+    if (!bag) continue
+    const alt = altById.get(bag.alt_program_id)
+    if (!alt) continue
+    const h = altHedefById.get(bag.alt_hedef_id)
+    if (!h) continue
+    const fKod = ppFaaliyetKodu(phKodu(h), Number(pf.sira_no ?? 0) || 0)
+    const gs = Number(g.sira_no ?? 0) || 1
+    gostergeMeta.set(g.id, {
+      kod: ppGostergeKodu(fKod, gs),
+      mudurluk: String(bag.secilen_mudurluk ?? '').trim(),
+      programId: alt.program_id,
+    })
+  }
 
   const { data: odenekler } = await ppPfOdenekSatirlariYukle(sb as never, pfIds, 't_butce')
   const odenekSatir = odenekler.filter(o => o.butce_kodu_id != null && o.pf_gosterge_id != null)
@@ -210,47 +277,55 @@ export async function ppProgramGeneliEkoRaporYili(
   }
   type GostergeBlok = {
     id: number
+    kod: string
     ad: string
-    sira: number
     odenekler: OdenekKalem[]
     tutarlar: Record<PpProgramGeneliEkoSutun, PpRaporSayi>
   }
+  type MudBlok = {
+    mudurluk: string
+    gostergeler: Map<number, GostergeBlok>
+  }
 
-  const byProgram = new Map<number, Map<number, GostergeBlok>>()
+  const byProgram = new Map<number, Map<string, MudBlok>>()
 
   for (const o of odenekSatir) {
     const g = gostergeById.get(o.pf_gosterge_id)
     if (!g) continue
-    const programId = programIdOfPf(g.faaliyet_id)
-    if (programId == null) continue
+    const meta = gostergeMeta.get(g.id)
+    if (!meta) continue
     const bk = butceKodById.get(o.butce_kodu_id!)
     const eko1 = ppEkonomik1Kod(bk?.adim_1)
     if (!(PP_PROGRAM_GENELI_EKO_SUTUNLAR as readonly string[]).includes(eko1)) continue
     const tutar = sayi(o.t_butce)
     if (tutar == null) continue
 
-    let gMap = byProgram.get(programId)
-    if (!gMap) {
-      gMap = new Map()
-      byProgram.set(programId, gMap)
+    const mudKey = ppNorm(meta.mudurluk) || '_'
+    let mudMap = byProgram.get(meta.programId)
+    if (!mudMap) {
+      mudMap = new Map()
+      byProgram.set(meta.programId, mudMap)
     }
-    let blok = gMap.get(g.id)
+    let mudBlok = mudMap.get(mudKey)
+    if (!mudBlok) {
+      mudBlok = { mudurluk: meta.mudurluk || '—', gostergeler: new Map() }
+      mudMap.set(mudKey, mudBlok)
+    }
+    let blok = mudBlok.gostergeler.get(g.id)
     if (!blok) {
       blok = {
         id: g.id,
+        kod: meta.kod,
         ad: g.gosterge_adi,
-        sira: Number(g.sira_no ?? 0) || 0,
         odenekler: [],
         tutarlar: bosTutarlar(),
       }
-      gMap.set(g.id, blok)
+      mudBlok.gostergeler.set(g.id, blok)
     }
 
     const ekonomikKod = String(bk?.ekonomik_kod ?? '').trim() || eko1
     const ekonomikAd = String(bk?.hesap_adi ?? '').trim() || (sutunAdlari[eko1] ?? eko1)
-    const mevcut = blok.odenekler.find(
-      x => x.ekonomikKod === ekonomikKod && x.eko1 === eko1,
-    )
+    const mevcut = blok.odenekler.find(x => x.ekonomikKod === ekonomikKod && x.eko1 === eko1)
     if (mevcut) {
       mevcut.tutar = topla(mevcut.tutar, tutar)
     } else {
@@ -266,14 +341,23 @@ export async function ppProgramGeneliEkoRaporYili(
 
   const satirlar: PpProgramGeneliEkoSatir[] = []
   for (const program of programlar) {
-    const gMap = byProgram.get(program.id)
-    if (!gMap || !gMap.size) continue
-    const gListe = [...gMap.values()]
-      .filter(g => g.odenekler.length > 0)
-      .sort((a, b) => a.sira - b.sira || a.ad.localeCompare(b.ad, 'tr'))
-    if (!gListe.length) continue
+    const mudMap = byProgram.get(program.id)
+    if (!mudMap?.size) continue
 
-    const programTutarlar = tutarlariTopla(...gListe.map(g => g.tutarlar))
+    const mudListe = [...mudMap.values()]
+      .map(m => ({
+        ...m,
+        gListe: [...m.gostergeler.values()]
+          .filter(g => g.odenekler.length > 0)
+          .sort((a, b) => ppKodSirala(a.kod, b.kod) || a.ad.localeCompare(b.ad, 'tr')),
+      }))
+      .filter(m => m.gListe.length > 0)
+      .sort((a, b) => a.mudurluk.localeCompare(b.mudurluk, 'tr'))
+    if (!mudListe.length) continue
+
+    const programTutarlar = tutarlariTopla(
+      ...mudListe.flatMap(m => m.gListe.map(g => g.tutarlar)),
+    )
     satirlar.push({
       tur: 'program',
       etiket: 'Program',
@@ -282,28 +366,38 @@ export async function ppProgramGeneliEkoRaporYili(
       tutarlar: programTutarlar,
     })
 
-    for (const g of gListe) {
+    for (const m of mudListe) {
+      const mudTutarlar = tutarlariTopla(...m.gListe.map(g => g.tutarlar))
       satirlar.push({
-        tur: 'gosterge',
-        etiket: 'Gösterge',
+        tur: 'mudurluk',
+        etiket: 'Müdürlük',
         kod: '',
-        ad: g.ad,
-        tutarlar: g.tutarlar,
+        ad: m.mudurluk,
+        tutarlar: mudTutarlar,
       })
-      const odenekSirali = g.odenekler.slice().sort((a, b) =>
-        a.ekonomikKod.localeCompare(b.ekonomikKod, 'tr')
-        || a.ekonomikAd.localeCompare(b.ekonomikAd, 'tr'),
-      )
-      for (const o of odenekSirali) {
-        const tutarlar = bosTutarlar()
-        tutarEkle(tutarlar, o.eko1, o.tutar)
+      for (const g of m.gListe) {
         satirlar.push({
-          tur: 'odenek',
-          etiket: 'Ödenek',
-          kod: o.ekonomikKod,
-          ad: o.ekonomikAd,
-          tutarlar,
+          tur: 'gosterge',
+          etiket: 'Gösterge',
+          kod: g.kod,
+          ad: g.ad,
+          tutarlar: g.tutarlar,
         })
+        const odenekSirali = g.odenekler.slice().sort((a, b) =>
+          a.ekonomikKod.localeCompare(b.ekonomikKod, 'tr')
+          || a.ekonomikAd.localeCompare(b.ekonomikAd, 'tr'),
+        )
+        for (const o of odenekSirali) {
+          const tutarlar = bosTutarlar()
+          tutarEkle(tutarlar, o.eko1, o.tutar)
+          satirlar.push({
+            tur: 'odenek',
+            etiket: 'Ödenek',
+            kod: o.ekonomikKod,
+            ad: o.ekonomikAd,
+            tutarlar,
+          })
+        }
       }
     }
   }

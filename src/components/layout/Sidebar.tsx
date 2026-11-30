@@ -507,6 +507,7 @@ function buildMenuGroups(
               { href: '/stratejik-yonetim/performans-programi/raporlar/idare-performans-bilgisi', label: 'İdare Performans Bilgisi Tablosu' },
               { href: '/stratejik-yonetim/performans-programi/raporlar/faaliyetler-duzeyinde-idare-pp-maliyeti', label: 'Faaliyetler Düzeyinde İdare PP Maliyeti Tablosu' },
               { href: '/stratejik-yonetim/performans-programi/raporlar/ekonomik-siniflandirma-duzeyinde-pp-maliyeti', label: 'Ekonomik Sınıflandırma Düzeyinde PP Maliyeti Tablosu' },
+              { href: '/stratejik-yonetim/performans-programi/raporlar/ekonomik-siniflandirma-program-maliyeti', label: 'Ekonomik Sınıflandırma Program Maliyeti' },
               { href: '/stratejik-yonetim/performans-programi/raporlar/faaliyetlerden-sorumlu-harcama-birimleri', label: 'Faaliyetlerden Sorumlu Harcama Birimleri Tablosu' },
               { href: '/stratejik-yonetim/performans-programi/raporlar/performans-gostergeleri-izleme-birimleri', label: 'PG İzleme ve Takip Sorumlu Birimler Tablosu' },
               { href: '/stratejik-yonetim/performans-programi/raporlar/mudurluklerin-performans-programi', label: 'Müdürlüklerin Performans Programı Tablosu' },

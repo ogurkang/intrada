@@ -9,6 +9,7 @@ const OZEL_SLUG = new Set([
   'idare-performans-bilgisi',
   'faaliyetler-duzeyinde-idare-pp-maliyeti',
   'ekonomik-siniflandirma-duzeyinde-pp-maliyeti',
+  'ekonomik-siniflandirma-program-maliyeti',
   'faaliyetlerden-sorumlu-harcama-birimleri',
   'performans-gostergeleri-izleme-birimleri',
   'mudurluklerin-faaliyet-maliyetleri',

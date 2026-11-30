@@ -22,6 +22,7 @@ const BASLIK = 'border border-slate-300 bg-[#9DC3E6] px-2.5 py-2 text-center tex
 
 function satirSinif(tur: PpProgramGeneliEkoSatir['tur']): string {
   if (tur === 'program') return 'bg-[#C6EFCE] font-bold text-slate-900'
+  if (tur === 'mudurluk') return 'bg-[#BDD7EE] font-semibold text-slate-900'
   if (tur === 'gosterge') return 'bg-[#E2F0D9] font-semibold text-slate-900'
   return 'bg-[#F2F2F2] text-slate-800'
 }
@@ -78,7 +79,7 @@ export default function PpProgramGeneliEkoClient({
             </h1>
             <PpEkranBilgi maddeler={[
               { baslik: 'Yıl', metin: 'Varsayılan olarak bir sonraki takvim yılıdır. Tutarlar seçili yılın t bütçe teklifidir.' },
-              { baslik: 'Dikey', metin: 'Program → Gösterge → Ödenek kodu ve adı kırılımı.' },
+              { baslik: 'Dikey', metin: 'Program → Müdürlük → Gösterge (koduyla) → Ödenek kodu ve adı.' },
               { baslik: 'Yatay', metin: 'Ekonomik sınıflandırma 1. düzey (01–09); her ödenek satırı kendi düzey sütununda yer alır.' },
               { baslik: 'Excel', metin: 'Aynı düzenle indirir.' },
             ]} />

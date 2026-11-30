@@ -28,8 +28,11 @@ function tutarYaz(h: ExcelJS.Cell, v: PpRaporSayi) {
   h.alignment = { horizontal: 'right', vertical: 'middle' }
 }
 
+const MAVI_ACIK = 'FFBDD7EE'
+
 function zemin(tur: PpProgramGeneliEkoSatirTur): string {
   if (tur === 'program') return YESIL
+  if (tur === 'mudurluk') return MAVI_ACIK
   if (tur === 'gosterge') return ARA
   return GRI
 }
