@@ -262,7 +262,7 @@ function faaliyetMaliyetYaz(
     kenarlik9(ws, r)
     r += 1
   }
-  bilgi('İdare Adı', blok.veriKaynagi)
+  bilgi('İdare Adı', tablo.idareAdi || blok.veriKaynagi)
   bilgi('Program Adı', blok.programAdi)
   bilgi('Alt Program Adı', blok.altProgramAdi)
   bilgi('Alt Program Hedefi', blok.hedef)

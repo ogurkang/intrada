@@ -117,6 +117,25 @@ export async function ppFaaliyetMaliyetExcelOlustur(rapor: PpFaaliyetMaliyetRapo
     }
   }
 
+  if (rapor.satirlar.length) {
+    const programlar = rapor.satirlar.filter(s => s.tur === 'program')
+    const topla = (alan: 'yilTutar' | 'sonrakiTutar' | 'sonraki2Tutar'): PpRaporSayi => {
+      const dolu = programlar.map(s => s[alan]).filter((n): n is number => n != null)
+      return dolu.length ? dolu.reduce((a, b) => a + b, 0) : null
+    }
+    const r = damga(SABLON_SATIR.program, SABLON_SATIR.program)
+    yazi(ws.getCell(r, 1), 'TOPLAM')
+    yazi(ws.getCell(r, 3), '')
+    tutarYaz(ws.getCell(r, 7), topla('yilTutar'))
+    tutarYaz(ws.getCell(r, 8), topla('sonrakiTutar'))
+    tutarYaz(ws.getCell(r, 9), topla('sonraki2Tutar'))
+    for (let c = 1; c <= 9; c++) {
+      const h = ws.getCell(r, c)
+      h.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF9DC3E6' } }
+      h.font = { ...(h.font ?? {}), bold: true, name: 'Calibri', size: 11 }
+    }
+  }
+
   const son = Math.max(satir - 1, 2)
   ws.pageSetup.printArea = `A1:I${son}`
 

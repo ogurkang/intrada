@@ -33,7 +33,7 @@ export default function PpFaaliyetMaliyetTabloGorunum({
               FAALİYET MALİYETLERİ TABLOSU
             </td>
           </tr>
-          <Bilgi etiket="İdare Adı" deger={blok.veriKaynagi} />
+          <Bilgi etiket="İdare Adı" deger={tablo.idareAdi || blok.veriKaynagi} />
           <Bilgi etiket="Program Adı" deger={blok.programAdi} />
           <Bilgi etiket="Alt Program Adı" deger={blok.altProgramAdi} />
           <Bilgi etiket="Alt Program Hedefi" deger={blok.hedef} />

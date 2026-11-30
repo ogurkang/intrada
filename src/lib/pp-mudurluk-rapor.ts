@@ -35,6 +35,8 @@ export type PpFaaliyetMaliyetTablo = {
   kod: string
   ad: string
   aciklama: string
+  /** Bu faaliyete bağlı müdürlük(ler); PH birleşiminde tüm birimler değil. */
+  idareAdi: string
   satirlar: PpFaaliyetMaliyetSatir[]
 }
 
@@ -470,6 +472,8 @@ export async function ppPerformansRaporYili(
       .filter(f => ilgiliBagIds.has(f.bag_id))
       .sort((a, b) => (a.sira_no ?? 0) - (b.sira_no ?? 0) || a.faaliyet_adi.localeCompare(b.faaliyet_adi, 'tr'))
 
+    const bagById = new Map(ilgiliBags.map(b => [b.id, b]))
+
     /** Aynı hedefte birden fazla müdürlük bag’i varsa aynı adlı faaliyetleri tek satırda birleştir. */
     type PfGrup = {
       sira: number
@@ -477,16 +481,20 @@ export async function ppPerformansRaporYili(
       kurumIci: boolean
       aciklama: string
       ids: number[]
+      mudurlukler: string[]
     }
     const pfGrupMap = new Map<string, PfGrup>()
     for (const f of pfHam) {
       const sira = Number(f.sira_no ?? 0) || 0
       const key = `${sira}|${ppNorm(f.faaliyet_adi)}`
+      const bag = bagById.get(f.bag_id)
+      const mud = bag ? bagMudurluk(bag).trim() : ''
       const once = pfGrupMap.get(key)
       if (once) {
         once.ids.push(f.id)
         once.kurumIci = once.kurumIci || f.kurum_ici
         if (!once.aciklama) once.aciklama = String(f.aciklama ?? '').trim()
+        if (mud && !once.mudurlukler.some(m => ppNorm(m) === ppNorm(mud))) once.mudurlukler.push(mud)
       } else {
         pfGrupMap.set(key, {
           sira,
@@ -494,6 +502,7 @@ export async function ppPerformansRaporYili(
           kurumIci: f.kurum_ici,
           aciklama: String(f.aciklama ?? '').trim(),
           ids: [f.id],
+          mudurlukler: mud ? [mud] : [],
         })
       }
     }
@@ -591,6 +600,7 @@ export async function ppPerformansRaporYili(
           kod,
           ad: f.ad,
           aciklama: f.aciklama,
+          idareAdi: [...f.mudurlukler].sort((a, b) => a.localeCompare(b, 'tr')).join(', '),
           satirlar,
         }
       })
@@ -808,9 +818,16 @@ function ppIdareBloklariBirlestir(bloklar: PpPerformansBlok[]): PpPerformansBlok
       if (!once) {
         mMap.set(k, {
           ...t,
+          idareAdi: t.idareAdi || b.veriKaynagi,
           satirlar: t.satirlar.map(s => ({ ...s, tutarlar: [...s.tutarlar] })),
         })
       } else {
+        const mudlar = new Set(
+          [...String(once.idareAdi ?? '').split(','), ...String(t.idareAdi || b.veriKaynagi).split(',')]
+            .map(s => s.trim())
+            .filter(Boolean),
+        )
+        once.idareAdi = [...mudlar].sort((a, c) => a.localeCompare(c, 'tr')).join(', ')
         for (const s of t.satirlar) {
           const mevcut = once.satirlar.find(x => x.ekonomikKod === s.ekonomikKod)
           if (!mevcut) {

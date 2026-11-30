@@ -7,6 +7,14 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-11-30-pp-faaliyet-toplam-idare-adi',
+    baslik: '30 Kasım 2026 — Faaliyet maliyet toplamı ve İdare Adı',
+    maddeler: [
+      'Faaliyetler Düzeyinde İdare PP Maliyeti tablosunun altına program toplamları satırı eklendi (Excel’de de aynı).',
+      'İdare Performans Bilgisi → Faaliyet Maliyetleri’nde İdare Adı artık o faaliyete bağlı müdürlüktür; PH birleşiminde diğer birimler listelenmez.',
+    ],
+  },
+  {
     id: '2026-11-30-pp-mudurluk-belediye-geneli',
     baslik: '30 Kasım 2026 — Müdürlük PP Belediye Geneli ve BÜTÇE',
     maddeler: [
