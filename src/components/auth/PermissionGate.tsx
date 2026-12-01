@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { AppAccess } from '@/lib/app-access'
 import { isAdminLike } from '@/lib/app-access'
-import { disDenetciPathAllowed, kullaniciPathAllowed } from '@/lib/menu-yetki'
+import { adabelYoneticiPathAllowed, disDenetciPathAllowed, kullaniciPathAllowed } from '@/lib/menu-yetki'
 import { hayaletPathAllowed, type HayaletProfilDurum } from '@/lib/hayalet-profil'
 
 interface Props {
@@ -75,6 +75,26 @@ export default function PermissionGate({
         <p className="mt-5">
           <Link href="/denetim" className="text-sm font-semibold text-blue-950 underline underline-offset-2">
             Denetim Yönetimi
+          </Link>
+        </p>
+      </div>
+    )
+  }
+
+  if (access.mode === 'adabel_yonetici') {
+    if (adabelYoneticiPathAllowed(pathname)) return <>{children}</>
+    return (
+      <div className="max-w-lg mx-auto mt-16 rounded-xl border border-emerald-300 bg-emerald-50 px-6 py-8 text-center">
+        <p className="text-lg font-bold text-emerald-950">ADABEL yöneticisi erişimi</p>
+        <p className="mt-2 text-sm text-emerald-900/90">
+          Bu profil yalnızca ADABEL Süreç Yönetimi ekranlarını kullanabilir.
+        </p>
+        <p className="mt-5">
+          <Link
+            href="/firma-calisanlar"
+            className="text-sm font-semibold text-emerald-950 underline underline-offset-2"
+          >
+            ADABEL Personeli
           </Link>
         </p>
       </div>

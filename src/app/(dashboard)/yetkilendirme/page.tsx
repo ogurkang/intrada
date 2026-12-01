@@ -115,9 +115,15 @@ export default async function YetkilendirmePage() {
     const p = profilMap.get(m.sicil_no)
     return {
       ...m,
-      profil: p && (p.rol === 'admin' || p.rol === 'kullanici')
-        ? { id: p.id, rol: p.rol, menu_izinleri: p.menu_izinleri, hesap_aktif: p.hesap_aktif }
-        : null,
+      profil:
+        p && (p.rol === 'admin' || p.rol === 'kullanici' || p.rol === 'adabel_yonetici')
+          ? {
+              id: p.id,
+              rol: p.rol as 'admin' | 'kullanici' | 'adabel_yonetici',
+              menu_izinleri: p.menu_izinleri,
+              hesap_aktif: p.hesap_aktif,
+            }
+          : null,
     }
   })
 

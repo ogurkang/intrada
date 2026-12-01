@@ -263,6 +263,37 @@ function buildMenuGroups(
     ],
   },
   {
+    grup: 'ADABEL Süreç Yönetimi',
+    icon: '🏢',
+    accordion: true,
+    items: [
+      {
+        href: '/adabel/islemler',
+        label: 'İşlemler',
+        children: [
+          { href: '/firma-calisanlar', label: 'ADABEL Personeli' },
+          { href: '/hesaplama/personel-maliyeti', label: 'Personel Maliyeti Hesaplama' },
+        ],
+      },
+      {
+        href: '/adabel/raporlar',
+        label: 'Raporlar',
+        children: [
+          { href: '/rapor/adabel-personel-bilgileri-liste', label: 'ADABEL Personel Bilgileri Listesi' },
+        ],
+      },
+      {
+        href: '/adabel/tanimlar',
+        label: 'Tanımlar',
+        children: [
+          { href: '/hesaplama/tanimlar/kalemler', label: 'Kalemler' },
+          { href: '/hesaplama/tanimlar/gorev-gruplari', label: 'Görev Grupları' },
+          { href: '/hesaplama/tanimlar/yasal-oranlar', label: 'Yasal Oranlar' },
+        ],
+      },
+    ],
+  },
+  {
     grup: 'Rapor Yönetimi',
     icon: '📊',
     accordion: true,
@@ -598,9 +629,10 @@ interface SidebarProps {
   performansDegerlendirmeHref?: string
 }
 
-function accessSidebarMode(access: AppAccess): 'full' | 'admin' | 'kullanici' | 'dis_denetci' {
+function accessSidebarMode(access: AppAccess): 'full' | 'admin' | 'kullanici' | 'dis_denetci' | 'adabel_yonetici' {
   if (access.mode === 'full' || access.mode === 'admin') return access.mode
   if (access.mode === 'dis_denetci') return 'dis_denetci'
+  if (access.mode === 'adabel_yonetici') return 'adabel_yonetici'
   if (access.mode === 'blocked') return 'kullanici'
   return 'kullanici'
 }

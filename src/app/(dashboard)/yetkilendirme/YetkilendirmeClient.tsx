@@ -19,6 +19,8 @@ import {
 import { yetkiAuditDiffSatirlari, yetkiAuditDegerGoster } from '@/lib/yetkilendirme-audit'
 import type { Json, Tables } from '@/types/database'
 
+type YetkiRol = 'admin' | 'kullanici' | 'adabel_yonetici'
+
 export type YetkiSatir = {
   sicil_no: string
   ad_soyad: string
@@ -26,18 +28,22 @@ export type YetkiSatir = {
   gorev_mudurlugu: string | null
   profil: {
     id: string
-    rol: 'admin' | 'kullanici'
+    rol: YetkiRol
     menu_izinleri: Json | null
     hesap_aktif: boolean
   } | null
 }
 
 type Draft = {
-  rol: 'admin' | 'kullanici'
+  rol: YetkiRol
   /** Kullanıcı için: sadece true tutulur; admin için hepsi true (görüntü) */
   menu: Partial<Record<MenuModulKey, boolean>>
   hesapAktif: boolean
   authUuid: string
+}
+
+function adabelMenuDraft(): Partial<Record<MenuModulKey, boolean>> {
+  return { adabelYonetimi: true }
 }
 
 function menuDbOku(p: YetkiSatir['profil']): Partial<Record<MenuModulKey, boolean>> {
@@ -47,6 +53,7 @@ function menuDbOku(p: YetkiSatir['profil']): Partial<Record<MenuModulKey, boolea
     for (const x of MENU_YETKILENDIRME_MODULLERI) m[x.key] = true
     return m
   }
+  if (p.rol === 'adabel_yonetici') return adabelMenuDraft()
   const raw = (p.menu_izinleri as Record<string, boolean> | null) ?? {}
   for (const x of MENU_YETKILENDIRME_TABLO_MODULLERI) {
     if (raw[x.key] === true) m[x.key] = true
@@ -67,6 +74,14 @@ function baslangicDraft(p: YetkiSatir['profil']): Draft {
     const menu: Partial<Record<MenuModulKey, boolean>> = {}
     for (const x of MENU_YETKILENDIRME_MODULLERI) menu[x.key] = true
     return { rol: 'admin', menu, hesapAktif: p.hesap_aktif !== false, authUuid: '' }
+  }
+  if (p.rol === 'adabel_yonetici') {
+    return {
+      rol: 'adabel_yonetici',
+      menu: adabelMenuDraft(),
+      hesapAktif: p.hesap_aktif !== false,
+      authUuid: '',
+    }
   }
   return {
     rol: 'kullanici',
@@ -171,12 +186,15 @@ export default function YetkilendirmeClient({
   }, [])
 
   const rolDegistir = useCallback(
-    (sicil: string, rol: 'admin' | 'kullanici') => {
+    (sicil: string, rol: YetkiRol) => {
       guncelleDraft(sicil, d => {
         if (rol === 'admin') {
           const menu: Partial<Record<MenuModulKey, boolean>> = {}
           for (const x of MENU_YETKILENDIRME_MODULLERI) menu[x.key] = true
           return { ...d, rol: 'admin', menu }
+        }
+        if (rol === 'adabel_yonetici') {
+          return { ...d, rol: 'adabel_yonetici', menu: adabelMenuDraft() }
         }
         return { ...d, rol: 'kullanici', menu: {} }
       })
@@ -187,7 +205,7 @@ export default function YetkilendirmeClient({
   const menuToggle = useCallback(
     (sicil: string, key: MenuModulKey, checked: boolean) => {
       guncelleDraft(sicil, d => {
-        if (d.rol === 'admin') return d
+        if (d.rol === 'admin' || d.rol === 'adabel_yonetici') return d
         const menu = { ...d.menu }
         if (checked) menu[key] = true
         else delete menu[key]
@@ -204,7 +222,7 @@ export default function YetkilendirmeClient({
         const next = { ...prev }
         for (const s of filtreliSatirlar) {
           const cur = next[s.sicil_no] ?? baslangicDraft(s.profil)
-          if (cur.rol === 'admin') continue
+          if (cur.rol === 'admin' || cur.rol === 'adabel_yonetici') continue
           const menu = { ...cur.menu }
           if (checked) menu[key] = true
           else delete menu[key]
@@ -217,7 +235,10 @@ export default function YetkilendirmeClient({
   )
 
   const sutunTumuAcik = useMemo(() => {
-    const hedefler = filtreliSatirlar.filter(s => (draft[s.sicil_no]?.rol ?? 'kullanici') !== 'admin')
+    const hedefler = filtreliSatirlar.filter(s => {
+      const rol = draft[s.sicil_no]?.rol ?? 'kullanici'
+      return rol === 'kullanici'
+    })
     const map: Partial<Record<MenuModulKey, boolean>> = {}
     for (const m of MENU_YETKILENDIRME_TABLO_MODULLERI) {
       map[m.key] = hedefler.length > 0 && hedefler.every(s => draft[s.sicil_no]?.menu[m.key] === true)
@@ -495,7 +516,7 @@ export default function YetkilendirmeClient({
               <th className="sticky left-[9.5rem] z-10 bg-slate-50 min-w-[140px] px-2 py-2 text-left font-semibold text-slate-600 border-r border-slate-200">
                 Ad Soyad
               </th>
-              <th className="text-center px-1 py-2 font-semibold text-slate-600 whitespace-nowrap border-r border-slate-100" colSpan={2}>
+              <th className="text-center px-1 py-2 font-semibold text-slate-600 whitespace-nowrap border-r border-slate-100" colSpan={3}>
                 Rol
               </th>
               <th className="text-center px-1 py-2 font-semibold text-slate-600 whitespace-nowrap border-r border-slate-100 min-w-[4rem]">
@@ -523,7 +544,10 @@ export default function YetkilendirmeClient({
             <tr className="bg-slate-50/80 border-b border-slate-200 text-[10px] text-slate-500">
               <th colSpan={4} />
               <th className="text-center px-1 py-0.5 font-normal">Admin</th>
-              <th className="text-center px-1 py-0.5 font-normal border-r border-slate-100">Kullanıcı</th>
+              <th className="text-center px-1 py-0.5 font-normal">Kullanıcı</th>
+              <th className="text-center px-1 py-0.5 font-normal border-r border-slate-100" title="ADABEL Süreç Yönetimi">
+                ADABEL
+              </th>
               <th className="text-center px-1 py-0.5 font-normal border-r border-slate-100">Açık</th>
               {MENU_YETKILENDIRME_TABLO_MODULLERI.map(m => (
                 <th key={m.key} className="text-center px-0.5 py-0.5">
@@ -544,7 +568,8 @@ export default function YetkilendirmeClient({
               const i = (Math.min(Math.max(1, sayfa), toplamSayfa) - 1) * SAYFA_BOYUTU + ri
               const d = draft[s.sicil_no] ?? baslangicDraft(s.profil)
               const adminMi = d.rol === 'admin'
-              const menuSaltOkunur = adminMi
+              const adabelMi = d.rol === 'adabel_yonetici'
+              const menuSaltOkunur = adminMi || adabelMi
               const pid = s.profil?.id
               const degisti = degisenSiciller.has(s.sicil_no)
               const hucreZemin = degisti ? 'bg-amber-50' : 'bg-white'
@@ -580,13 +605,23 @@ export default function YetkilendirmeClient({
                       name={`rol-${s.sicil_no}`}
                     />
                   </td>
+                  <td className="text-center px-1 py-1">
+                    <input
+                      type="radio"
+                      className="accent-slate-800"
+                      checked={d.rol === 'kullanici'}
+                      onChange={() => rolDegistir(s.sicil_no, 'kullanici')}
+                      name={`rol-${s.sicil_no}`}
+                    />
+                  </td>
                   <td className="text-center px-1 py-1 border-r border-slate-100">
                     <input
                       type="radio"
                       className="accent-slate-800"
-                      checked={!adminMi}
-                      onChange={() => rolDegistir(s.sicil_no, 'kullanici')}
+                      checked={adabelMi}
+                      onChange={() => rolDegistir(s.sicil_no, 'adabel_yonetici')}
                       name={`rol-${s.sicil_no}`}
+                      title="ADABEL Süreç Yönetimi"
                     />
                   </td>
                   <td className="text-center px-1 py-1 border-r border-slate-100">
@@ -606,7 +641,13 @@ export default function YetkilendirmeClient({
                         checked={d.menu[m.key] === true}
                         disabled={menuSaltOkunur}
                         onChange={e => menuToggle(s.sicil_no, m.key, e.target.checked)}
-                        title={adminMi ? 'Yönetici: tüm menüler açık' : m.label}
+                        title={
+                          adminMi
+                            ? 'Yönetici: tüm menüler açık'
+                            : adabelMi
+                              ? 'ADABEL yöneticisi: sabit ADABEL erişimi'
+                              : m.label
+                        }
                       />
                     </td>
                   ))}

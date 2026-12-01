@@ -111,7 +111,9 @@ export default function DashboardShell({
           build: {buildMarker ?? 'unknown'}
         </div>
       </div>
-      {!hayaletDurum?.aktif && access.mode !== 'dis_denetci' ? <IntradaAsistanWidget access={access} /> : null}
+      {!hayaletDurum?.aktif && access.mode !== 'dis_denetci' && access.mode !== 'adabel_yonetici' ? (
+        <IntradaAsistanWidget access={access} />
+      ) : null}
       {isAdminLike(access) ? <EpostaGelenBildirim /> : null}
     </div>
   )

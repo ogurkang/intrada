@@ -47,7 +47,7 @@ export async function appProfilGuncelle(
   if (!/^[0-9a-f-]{36}$/i.test(profileId)) return { hata: 'Geçersiz profil.' }
 
   const rol = String(formData.get('rol') ?? '').trim()
-  if (rol !== 'admin' && rol !== 'kullanici') return { hata: 'Geçersiz rol.' }
+  if (rol !== 'admin' && rol !== 'kullanici' && rol !== 'adabel_yonetici') return { hata: 'Geçersiz rol.' }
   const hesap_aktif = formData.get('hesap_aktif') === 'on'
 
   const { data: mevcutProfil } = await r.supabase
@@ -65,10 +65,12 @@ export async function appProfilGuncelle(
   const menu_izinleri =
     rol === 'admin'
       ? {}
-      : {
-          ...formdan,
-          ...(typeof prevMenu.terfi === 'boolean' ? { terfi: prevMenu.terfi } : {}),
-        }
+      : rol === 'adabel_yonetici'
+        ? { adabelYonetimi: true }
+        : {
+            ...formdan,
+            ...(typeof prevMenu.terfi === 'boolean' ? { terfi: prevMenu.terfi } : {}),
+          }
 
   const { error } = await r.supabase
     .from('app_profiles')
@@ -136,7 +138,7 @@ export async function appProfilTopluAdmin(profileIds: string[]): Promise<{ hata?
 
 export interface TopluYetkiKayit {
   profile_id: string
-  rol: 'admin' | 'kullanici'
+  rol: 'admin' | 'kullanici' | 'adabel_yonetici'
   hesap_aktif: boolean
   /** Kullanıcı rolünde açık olan modül anahtarları (Terfi hariç) */
   menu: string[]
@@ -152,7 +154,7 @@ export async function appProfilTopluKaydet(
   const gecerli = (kayitlar ?? []).filter(
     k =>
       /^[0-9a-f-]{36}$/i.test(k?.profile_id ?? '') &&
-      (k.rol === 'admin' || k.rol === 'kullanici'),
+      (k.rol === 'admin' || k.rol === 'kullanici' || k.rol === 'adabel_yonetici'),
   )
   if (!gecerli.length) return { hata: 'Kaydedilecek değişiklik yok.' }
 
@@ -200,10 +202,12 @@ export async function appProfilTopluKaydet(
       const menu_izinleri =
         k.rol === 'admin'
           ? {}
-          : {
-              ...secili,
-              ...(typeof prevMenu.terfi === 'boolean' ? { terfi: prevMenu.terfi } : {}),
-            }
+          : k.rol === 'adabel_yonetici'
+            ? { adabelYonetimi: true }
+            : {
+                ...secili,
+                ...(typeof prevMenu.terfi === 'boolean' ? { terfi: prevMenu.terfi } : {}),
+              }
 
       auditSatirlari.push({
         sicil_no: mevcut.sicil_no ?? null,
@@ -268,7 +272,7 @@ export async function appProfilOlustur(_prev: unknown, formData: FormData): Prom
   const hesap_aktif = formData.get('hesap_aktif') === 'on'
 
   if (!sicil_no) return { hata: 'Sicil numarası eksik.' }
-  if (rol !== 'admin' && rol !== 'kullanici') return { hata: 'Geçersiz rol.' }
+  if (rol !== 'admin' && rol !== 'kullanici' && rol !== 'adabel_yonetici') return { hata: 'Geçersiz rol.' }
 
   let authUserId: string | null = null
   let calisanVarMi = false
@@ -376,7 +380,8 @@ export async function appProfilOlustur(_prev: unknown, formData: FormData): Prom
     }
   }
 
-  const menu_izinleri = rol === 'admin' ? {} : menuFormdanOku(formData)
+  const menu_izinleri =
+    rol === 'admin' ? {} : rol === 'adabel_yonetici' ? { adabelYonetimi: true } : menuFormdanOku(formData)
 
   const { error } = await r.supabase.from('app_profiles').insert({
     id: authUserId!,
@@ -405,7 +410,7 @@ export async function appProfilOlustur(_prev: unknown, formData: FormData): Prom
 
 export interface TopluOlusturKayit {
   sicil_no: string
-  rol: 'admin' | 'kullanici'
+  rol: 'admin' | 'kullanici' | 'adabel_yonetici'
   hesap_aktif: boolean
   /** Kullanıcı rolünde açık olan modül anahtarları (Terfi hariç) */
   menu: string[]
@@ -442,7 +447,7 @@ export async function appProfilTopluOlustur(
   for (const k of kayitlar ?? []) {
     const sicil = String(k?.sicil_no ?? '').trim()
     if (!sicil || god.has(sicil)) continue
-    if (k.rol !== 'admin' && k.rol !== 'kullanici') continue
+    if (k.rol !== 'admin' && k.rol !== 'kullanici' && k.rol !== 'adabel_yonetici') continue
     if (!istekler.has(sicil)) istekler.set(sicil, { ...k, sicil_no: sicil })
   }
   if (!istekler.size) return { hata: 'Profil açılacak sicil bulunamadı.' }
@@ -577,7 +582,7 @@ export async function appProfilTopluOlustur(
   const eklenecekler: {
     id: string
     sicil_no: string
-    rol: 'admin' | 'kullanici'
+    rol: 'admin' | 'kullanici' | 'adabel_yonetici'
     hesap_aktif: boolean
     menu_izinleri: Record<string, boolean>
     ilk_giris_tamam: boolean
@@ -602,7 +607,9 @@ export async function appProfilTopluOlustur(
     kullanilanAuthId.add(authUserId)
 
     const menu_izinleri: Record<string, boolean> = {}
-    if (h.kayit.rol !== 'admin') {
+    if (h.kayit.rol === 'adabel_yonetici') {
+      menu_izinleri.adabelYonetimi = true
+    } else if (h.kayit.rol !== 'admin') {
       for (const key of h.kayit.menu) {
         if (MENU_KEYS.includes(key as (typeof MENU_KEYS)[number])) menu_izinleri[key] = true
       }

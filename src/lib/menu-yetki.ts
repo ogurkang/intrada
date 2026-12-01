@@ -8,6 +8,7 @@
 
 export type MenuModulKey =
   | 'personel'
+  | 'adabelYonetimi'
   | 'rapor'
   | 'terfi'
   | 'izin'
@@ -37,6 +38,17 @@ export const MENU_MODUL_TANIMLARI: {
   terfiOzel?: true
 }[] = [
   { key: 'personel', labelKisa: 'Personel', label: 'Personel', pathPrefixes: ['/personel', '/firma-calisanlar', '/kadro', '/personel-hareketleri'] },
+  {
+    key: 'adabelYonetimi',
+    labelKisa: 'ADABEL',
+    label: 'ADABEL Süreç Yönetimi',
+    pathPrefixes: [
+      '/firma-calisanlar',
+      '/hesaplama/personel-maliyeti',
+      '/hesaplama/tanimlar',
+      '/rapor/adabel-personel-bilgileri-liste',
+    ],
+  },
   { key: 'rapor', labelKisa: 'Rapor', label: 'Rapor Yönetimi', pathPrefixes: ['/rapor'] },
   { key: 'terfi', labelKisa: 'Terfi', label: 'Terfi', pathPrefixes: [], terfiOzel: true },
   { key: 'izin', labelKisa: 'İzin', label: 'İzin Yönetimi', pathPrefixes: ['/izin'] },
@@ -113,6 +125,22 @@ export function kullaniciPathAllowed(
 
   const sn = sicilNo.trim()
   const t = (terfiMenuHref || '/terfi').trim()
+
+  // —— ADABEL Süreç Yönetimi (mevcut URL’ler; personel/hesaplama/rapor’dan önce)
+  if (adabelIcerikPathMi(path)) {
+    if (menuModulAcik('adabelYonetimi', menuIzinleri)) return true
+    /** Hesaplama modülü açıkken maliyet / tanımlar eski gibi erişilir */
+    if (
+      menuModulAcik('hesaplamaYonetimi', menuIzinleri) &&
+      (path === '/hesaplama/personel-maliyeti' ||
+        path.startsWith('/hesaplama/personel-maliyeti/') ||
+        path === '/hesaplama/tanimlar' ||
+        path.startsWith('/hesaplama/tanimlar/'))
+    ) {
+      return true
+    }
+    return false
+  }
 
   // —— Personel: kendi kartı her kullanıcıda açık (modül kutusu kapalı olsa da)
   if (path === `/personel/${sn}`) {
@@ -232,6 +260,20 @@ export function kullaniciPathAllowed(
   return false
 }
 
+/** ADABEL Süreç Yönetimi’nin kullandığı mevcut URL’ler */
+export function adabelIcerikPathMi(path: string): boolean {
+  return (
+    path === '/firma-calisanlar' ||
+    path.startsWith('/firma-calisanlar/') ||
+    path === '/hesaplama/personel-maliyeti' ||
+    path.startsWith('/hesaplama/personel-maliyeti/') ||
+    path === '/hesaplama/tanimlar' ||
+    path.startsWith('/hesaplama/tanimlar/') ||
+    path === '/rapor/adabel-personel-bilgileri-liste' ||
+    path.startsWith('/rapor/adabel-personel-bilgileri-liste/')
+  )
+}
+
 /** Dış denetçi yalnızca Denetim ve kendi şifre ekranını kullanabilir. */
 export function disDenetciPathAllowed(pathname: string): boolean {
   const path = (pathname.split('?')[0] || pathname).replace(/\/$/, '') || '/'
@@ -243,13 +285,26 @@ export function disDenetciPathAllowed(pathname: string): boolean {
   )
 }
 
+/** ADABEL yöneticisi yalnızca ADABEL süreç ekranları ve şifre. */
+export function adabelYoneticiPathAllowed(pathname: string): boolean {
+  const path = (pathname.split('?')[0] || pathname).replace(/\/$/, '') || '/'
+  if (path === '/' || path === '') return true
+  if (path === '/mihenk-taslari') return true
+  if (path === '/hesap/ilk-kurulum' || path.startsWith('/hesap/ilk-kurulum/')) return true
+  if (path === '/hesap/sifre' || path.startsWith('/hesap/sifre/')) return true
+  return adabelIcerikPathMi(path)
+}
+
+export type SidebarAccessMode = 'full' | 'admin' | 'kullanici' | 'dis_denetci' | 'adabel_yonetici'
+
 export function sidebarGrupGoster(
   grupEtiket: string,
-  accessMode: 'full' | 'admin' | 'kullanici' | 'dis_denetci',
+  accessMode: SidebarAccessMode,
   menuIzinleri: Record<string, boolean | undefined>,
 ): boolean {
   if (accessMode === 'full' || accessMode === 'admin') return true
   if (accessMode === 'dis_denetci') return grupEtiket === 'Denetim Yönetimi'
+  if (accessMode === 'adabel_yonetici') return grupEtiket === 'ADABEL Süreç Yönetimi'
   /** Kullanıcıda «Personel Kartım» her zaman menüde (tek link veya tam grup). */
   if (accessMode === 'kullanici' && grupEtiket === 'Personel Yönetimi') return true
   /** Kullanıcı: eğitim / tanımlar sol menüde yok; yetkilendirme yalnızca hayalet profil yetkisi varsa */
@@ -265,6 +320,7 @@ export function sidebarGrupGoster(
 
   const map: Record<string, MenuModulKey> = {
     'Personel Yönetimi': 'personel',
+    'ADABEL Süreç Yönetimi': 'adabelYonetimi',
     'Rapor Yönetimi': 'rapor',
     'İzin Yönetimi': 'izin',
     'Bildirim Yönetimi': 'bildirim',
@@ -288,10 +344,10 @@ export function sidebarGrupGoster(
 }
 
 export function sidebarTerfiGoster(
-  accessMode: 'full' | 'admin' | 'kullanici' | 'dis_denetci',
+  accessMode: SidebarAccessMode,
   menuIzinleri: Record<string, boolean | undefined>,
 ): boolean {
-  if (accessMode === 'dis_denetci') return false
+  if (accessMode === 'dis_denetci' || accessMode === 'adabel_yonetici') return false
   if (accessMode === 'full' || accessMode === 'admin') return true
   /** Kullanıcı rolü: Terfi menüde gösterilmez */
   if (accessMode === 'kullanici') return false

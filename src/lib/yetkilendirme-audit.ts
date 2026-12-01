@@ -14,6 +14,7 @@ const MENU_ETIKET: Record<string, string> = Object.fromEntries(
 
 export function menuIzinleriOzet(rol: string, menu: unknown): string {
   if (rol === 'admin') return 'Tüm modüller (Yönetici)'
+  if (rol === 'adabel_yonetici') return 'ADABEL Süreç Yönetimi'
   const raw = (menu && typeof menu === 'object' ? menu : {}) as Record<string, boolean>
   const acik = Object.entries(raw)
     .filter(([, v]) => v === true)
@@ -37,7 +38,11 @@ export function yetkiAuditSnapshot(row: {
 export function yetkiAuditDegerGoster(alan: string, deger: unknown): string {
   if (deger == null || deger === '') return '—'
   if (alan === 'hesap_aktif') return deger ? 'Açık' : 'Kapalı'
-  if (alan === 'rol') return deger === 'admin' ? 'Yönetici' : 'Kullanıcı'
+  if (alan === 'rol') {
+    if (deger === 'admin') return 'Yönetici'
+    if (deger === 'adabel_yonetici') return 'ADABEL Yöneticisi'
+    return 'Kullanıcı'
+  }
   return String(deger)
 }
 

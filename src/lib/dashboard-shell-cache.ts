@@ -59,11 +59,20 @@ async function fetchUserShell(userId: string): Promise<DashboardUserShell> {
   let kullaniciKarsilamaAd: string | null = null
   if (access.mode === 'dis_denetci') {
     kullaniciKarsilamaAd = (access.adSoyad || profil?.ad_soyad || '').trim() || null
-  } else if (access.mode === 'kullanici') {
+  } else if (access.mode === 'kullanici' || access.mode === 'adabel_yonetici') {
     const sn = access.sicilNo.trim()
     if (sn) {
       const { data: cal } = await supabase.from('calisan').select('ad_soyad').eq('sicil_no', sn).maybeSingle()
-      kullaniciKarsilamaAd = (cal?.ad_soyad ?? '').trim() || null
+      if (cal?.ad_soyad) {
+        kullaniciKarsilamaAd = String(cal.ad_soyad).trim() || null
+      } else {
+        const { data: firma } = await supabase
+          .from('firma_calisanlar')
+          .select('ad_soyad')
+          .eq('sicil_no', sn)
+          .maybeSingle()
+        kullaniciKarsilamaAd = (firma?.ad_soyad ?? '').trim() || null
+      }
     }
   }
 

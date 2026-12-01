@@ -7,6 +7,16 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-01-adabel-surec-yonetimi',
+    baslik: '1 Aralık 2026 — ADABEL Süreç Yönetimi',
+    maddeler: [
+      'Sol menüye «ADABEL Süreç Yönetimi» eklendi: İşlemler (ADABEL Personeli, Personel Maliyeti), Raporlar ve Tanımlar (Kalemler, Görev Grupları, Yasal Oranlar). Mevcut URL’ler aynı kaldı.',
+      'Personel Yönetimi altındaki «ADABEL Personeli» duruyor; iki yerden aynı kayda gidilebilir, kişi detayındaki log kaydı korunur.',
+      'Yetkilendirme’de «ADABEL» rolü (adabel_yonetici) seçilebilir; bu rol yalnızca ADABEL süreç ekranlarını görür. Kullanıcı rolünde «ADABEL» menü kutusu da açılabilir.',
+      'Canlıya almadan önce Supabase’de migration 20261201140000_adabel_yonetici_rol.sql çalıştırılmalıdır.',
+    ],
+  },
+  {
     id: '2026-12-01-sms-aktif-telefon-adabel',
     baslik: '1 Aralık 2026 — SMS İşlemleri personel listesi',
     maddeler: [

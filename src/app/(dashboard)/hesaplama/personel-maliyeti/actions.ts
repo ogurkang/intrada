@@ -15,9 +15,10 @@ async function oturum() {
   if (!user) return { hata: 'Oturum bulunamadı. Tekrar giriş yapın.' as const }
   const access = await getAppAccess(supabase, user.id)
   if (isAdminLike(access)) return { supabase }
+  if (access.mode === 'adabel_yonetici') return { supabase }
   if (
     access.mode === 'kullanici' &&
-    kullaniciPathAllowed('/hesaplama', access.sicilNo, access.menuIzinleri)
+    kullaniciPathAllowed('/hesaplama/personel-maliyeti', access.sicilNo, access.menuIzinleri)
   ) {
     return { supabase }
   }

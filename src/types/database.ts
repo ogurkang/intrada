@@ -1799,7 +1799,7 @@ export interface Database {
         Row: {
           id: string
           sicil_no: string | null
-          rol: 'admin' | 'kullanici' | 'dis_denetci'
+          rol: 'admin' | 'kullanici' | 'dis_denetci' | 'adabel_yonetici'
           hesap_aktif: boolean
           menu_izinleri: Json
           updated_at: string
@@ -1814,7 +1814,7 @@ export interface Database {
         Insert: {
           id: string
           sicil_no?: string | null
-          rol?: 'admin' | 'kullanici' | 'dis_denetci'
+          rol?: 'admin' | 'kullanici' | 'dis_denetci' | 'adabel_yonetici'
           hesap_aktif?: boolean
           menu_izinleri?: Json
           updated_at?: string
@@ -1829,7 +1829,7 @@ export interface Database {
         Update: {
           id?: string
           sicil_no?: string | null
-          rol?: 'admin' | 'kullanici' | 'dis_denetci'
+          rol?: 'admin' | 'kullanici' | 'dis_denetci' | 'adabel_yonetici'
           hesap_aktif?: boolean
           menu_izinleri?: Json
           updated_at?: string

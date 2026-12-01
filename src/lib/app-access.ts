@@ -5,6 +5,7 @@ export type AppAccess =
   | { mode: 'full' }
   | { mode: 'admin'; kullaniciAdi?: string | null; kurtarmaHash?: unknown }
   | { mode: 'kullanici'; sicilNo: string; menuIzinleri: Record<string, boolean>; kullaniciAdi?: string | null; kurtarmaHash?: unknown }
+  | { mode: 'adabel_yonetici'; sicilNo: string; kullaniciAdi?: string | null; kurtarmaHash?: unknown }
   | { mode: 'dis_denetci'; kullaniciAdi: string; adSoyad: string; kurumAdi: string }
   | { mode: 'blocked'; sicilNo: string | null }
 
@@ -72,6 +73,14 @@ export async function getAppAccess(
       kurumAdi: data.kurum_adi ?? '',
     }
   }
+  if (rolNorm === 'adabel_yonetici') {
+    return {
+      mode: 'adabel_yonetici',
+      sicilNo: data.sicil_no ?? '',
+      kullaniciAdi: data.kullanici_adi,
+      kurtarmaHash: data.kurtarma_hash,
+    }
+  }
 
   return {
     mode: 'kullanici',
@@ -84,6 +93,10 @@ export async function getAppAccess(
 
 export function isAdminLike(a: AppAccess): boolean {
   return a.mode === 'admin' || a.mode === 'full'
+}
+
+export function isAdabelYonetici(a: AppAccess): boolean {
+  return a.mode === 'adabel_yonetici'
 }
 
 export async function isCurrentDisDenetci(supabase: SupabaseClient): Promise<boolean> {
