@@ -105,12 +105,39 @@ export async function smsGonderAction(input: SmsGonderInput): Promise<SmsGonderA
 
   const sicilNolar = [...new Set((input.sicilNolar ?? []).map(s => String(s).trim()).filter(Boolean))]
   if (sicilNolar.length) {
-    const { data: calisanRaw, error } = await supabase
-      .from('calisan')
-      .select('sicil_no, ad_soyad, telefon, dogum_tarihi')
-      .in('sicil_no', sicilNolar)
+    const [{ data: calisanRaw, error }, { data: firmaRaw, error: firmaErr }] = await Promise.all([
+      supabase.from('calisan').select('sicil_no, ad_soyad, telefon, dogum_tarihi').in('sicil_no', sicilNolar),
+      supabase
+        .from('firma_calisanlar')
+        .select('sicil_no, ad_soyad, telefon, dogum_tarihi, ayrilis_tarihi')
+        .in('sicil_no', sicilNolar)
+        .is('ayrilis_tarihi', null),
+    ])
     if (error) return { hata: error.message }
+    if (firmaErr) return { hata: firmaErr.message }
+
+    type Kisi = { sicil_no: string; ad_soyad: string | null; telefon: string | null; dogum_tarihi: string | null }
+    const kisiBySicil = new Map<string, Kisi>()
     for (const c of calisanRaw ?? []) {
+      kisiBySicil.set(c.sicil_no, c)
+    }
+    for (const f of firmaRaw ?? []) {
+      const sicil = String(f.sicil_no ?? '').trim()
+      if (!sicil || kisiBySicil.has(sicil)) continue
+      kisiBySicil.set(sicil, {
+        sicil_no: sicil,
+        ad_soyad: f.ad_soyad,
+        telefon: f.telefon,
+        dogum_tarihi: f.dogum_tarihi,
+      })
+    }
+
+    for (const sicil of sicilNolar) {
+      const c = kisiBySicil.get(sicil)
+      if (!c) {
+        gecersiz.push(`${sicil} (kayıt bulunamadı)`)
+        continue
+      }
       const gsm = gsmNormalize(c.telefon)
       if (!gsm) {
         gecersiz.push(`${c.ad_soyad ?? c.sicil_no} (telefon geçersiz/eksik)`)

@@ -7,10 +7,10 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
-    id: '2026-12-01-sms-aktif-telefon',
+    id: '2026-12-01-sms-aktif-telefon-adabel',
     baslik: '1 Aralık 2026 — SMS İşlemleri personel listesi',
     maddeler: [
-      'İletişim Yönetimi → SMS İşlemleri’nde aktif ve geçerli telefon numarası olan tüm personel listelenir (eksik kalan kayıtlar giderildi).',
+      'İletişim Yönetimi → SMS İşlemleri’nde aktif ve geçerli telefonu olan belediye personeli ile ADABEL Personeli birlikte listelenir.',
     ],
   },
   {

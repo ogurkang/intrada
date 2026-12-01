@@ -1,7 +1,9 @@
-import { fetchAllCalisan, fetchAllKadroHareketleri, fetchAllPaged } from '@/lib/supabase-sayfala'
+import { fetchAllCalisan, fetchAllFirmaCalisanlar, fetchAllKadroHareketleri, fetchAllPaged } from '@/lib/supabase-sayfala'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { filterOutGodmodeCalisan } from '@/lib/godmode-calisan'
+import { filterOutGodmodeCalisan, godmodeSicilSet } from '@/lib/godmode-calisan'
 import { personelAktifMi, sonAyrilisHaritasiOlustur } from '@/lib/personel-ayrilis'
+import { isFirmaCalisanAktif } from '@/lib/firma-calisan-durum'
+import { FIRMA_STATU_ETIKET } from '@/lib/firma-statu-etiket'
 import {
   kadroBaslangic,
   kadroSatirAktifMi,
@@ -32,6 +34,7 @@ export async function fetchSmsIslemleriVeri(supabase: SupabaseClient): Promise<S
 
   const [
     { data: calisanRaw },
+    { data: firmaRaw },
     { data: kadroRaw },
     { data: phRaw },
     { data: statuRaw },
@@ -45,6 +48,14 @@ export async function fetchSmsIslemleriVeri(supabase: SupabaseClient): Promise<S
       telefon: string | null
       dogum_tarihi: string | null
     }>(supabase, 'sicil_no, ad_soyad, telefon, dogum_tarihi'),
+    fetchAllFirmaCalisanlar<{
+      sicil_no: string | null
+      ad_soyad: string
+      telefon: string | null
+      dogum_tarihi: string | null
+      gorev_mudurlugu: string | null
+      ayrilis_tarihi: string | null
+    }>(supabase, 'sicil_no, ad_soyad, telefon, dogum_tarihi, gorev_mudurlugu, ayrilis_tarihi'),
     fetchAllKadroHareketleri(
       supabase,
       'asil, statu, gorev_mudurlugu, kadro_mudurlugu, kuruma_giris_tarihi, memuriyet_tarihi, ayrilis_tarihi, durumu',
@@ -90,8 +101,8 @@ export async function fetchSmsIslemleriVeri(supabase: SupabaseClient): Promise<S
     kadroBilgi.set(sicil, { statu, mudurluk })
   }
 
-  // Aktif + geçerli telefonu olan tüm personel (PostgREST 1000 sınırı aşılır)
-  const personeller: SmsPersonelSatir[] = filterOutGodmodeCalisan(calisanRaw ?? [])
+  // Aktif + geçerli telefonu olan belediye personeli
+  const belediye: SmsPersonelSatir[] = filterOutGodmodeCalisan(calisanRaw ?? [])
     .filter(c => personelAktifMi(sonAyrilis.get(c.sicil_no), D))
     .map(c => {
       const k = kadroBilgi.get(c.sicil_no)
@@ -108,7 +119,33 @@ export async function fetchSmsIslemleriVeri(supabase: SupabaseClient): Promise<S
       }
     })
     .filter((p): p is SmsPersonelSatir => p != null)
-    .sort((a, b) => a.ad_soyad.localeCompare(b.ad_soyad, 'tr'))
+
+  const belediyeSicil = new Set(belediye.map(p => p.sicil_no))
+  const god = godmodeSicilSet()
+
+  // Aktif + telefonu olan ADABEL personeli (belediyede aynı sicil varsa atlanır)
+  const adabel: SmsPersonelSatir[] = (firmaRaw ?? [])
+    .map(f => {
+      const sicil = String(f.sicil_no ?? '').trim()
+      if (!sicil || god.has(sicil) || belediyeSicil.has(sicil)) return null
+      if (!isFirmaCalisanAktif(f.ayrilis_tarihi, D)) return null
+      const gsm = gsmNormalize(f.telefon)
+      if (!gsm) return null
+      return {
+        sicil_no: sicil,
+        ad_soyad: f.ad_soyad,
+        telefon: gsm,
+        telefon_gecerli: true,
+        mudurluk: String(f.gorev_mudurlugu ?? '').trim(),
+        statu: FIRMA_STATU_ETIKET,
+        dogum_tarihi: f.dogum_tarihi ? String(f.dogum_tarihi).slice(0, 10) : null,
+      }
+    })
+    .filter((p): p is SmsPersonelSatir => p != null)
+
+  const personeller: SmsPersonelSatir[] = [...belediye, ...adabel].sort((a, b) =>
+    a.ad_soyad.localeCompare(b.ad_soyad, 'tr'),
+  )
 
   const personelById = new Map(personeller.map(p => [p.sicil_no, p]))
   const bebekler: SmsBebekSatir[] = []
