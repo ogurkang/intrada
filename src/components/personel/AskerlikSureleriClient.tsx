@@ -37,6 +37,19 @@ function toForm(p: AskerlikSureSatir): FormDeger {
   }
 }
 
+/** Toplu kayıtta yalnızca tamamlanmış satırlar yazılır. */
+function kayitTamamMi(v: FormDeger): boolean {
+  const durum = v.askerlik_durumu.trim()
+  if (!durum || durum === '—') return false
+  if (askerlikTarihGoster(durum)) {
+    const bas = v.askerlik_baslama_tarihi.trim().slice(0, 10)
+    const ter = v.askerlik_terhis_tarihi.trim().slice(0, 10)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(bas) || !/^\d{4}-\d{2}-\d{2}$/.test(ter)) return false
+    if (ter < bas) return false
+  }
+  return true
+}
+
 /** Modül düzeyinde: her render’da yeniden tanımlanınca imleç/focus kayboluyordu. */
 function AskerlikAlanlar({
   p,
@@ -185,7 +198,20 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
   function topluKaydet() {
     setTopluHata(null)
     setTopluBasari(null)
-    const satirlar = data.filter(topluSatirDegisti).map(p => {
+    const degisen = data.filter(topluSatirDegisti)
+    const tamamlanan = degisen.filter(p => kayitTamamMi(deger(p, 'toplu')))
+    const eksikSayisi = degisen.length - tamamlanan.length
+
+    if (!tamamlanan.length) {
+      setTopluHata(
+        degisen.length
+          ? 'Kaydedilecek tamamlanmış satır yok. Durum ve gerekli BT/TT doldurulmuş satırlar kaydedilir; diğerleri olduğu gibi kalır.'
+          : 'Değişiklik yok.',
+      )
+      return
+    }
+
+    const satirlar = tamamlanan.map(p => {
       const v = deger(p, 'toplu')
       return {
         sicil_no: p.sicil_no,
@@ -194,16 +220,23 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
         askerlik_terhis_tarihi: v.askerlik_terhis_tarihi || null,
       }
     })
-    if (!satirlar.length) {
-      setTopluHata('Değişiklik yok.')
-      return
-    }
+
     startTransition(async () => {
       const res = await onTopluKaydet(satirlar)
       if (res.hata) setTopluHata(res.hata)
       else {
-        setTopluBasari(`${res.kaydedilen ?? satirlar.length} kayıt güncellendi.`)
-        setToplu({})
+        const kaydedilenSiciller = new Set(satirlar.map(s => s.sicil_no))
+        // Yalnızca kaydedilenleri taslaktan düş; diğer satırlardaki girişler kalsın
+        setToplu(prev => {
+          const next = { ...prev }
+          for (const sicil of kaydedilenSiciller) delete next[sicil]
+          return next
+        })
+        let msg = `${res.kaydedilen ?? satirlar.length} kayıt kaydedildi; listeden düştü.`
+        if (eksikSayisi > 0) {
+          msg += ` ${eksikSayisi} satır eksik olduğu için atlandı (girdiğiniz değerler duruyor).`
+        }
+        setTopluBasari(msg)
         router.refresh()
       }
     })
@@ -353,7 +386,9 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
       ) : (
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-slate-600">Değişen satırlar kaydedilir; tamamlananlar listeden düşer.</p>
+            <p className="text-sm text-slate-600">
+              Yalnızca tamamladığınız satırlar kaydedilir. Eksik bıraktıklarınız aynı kalır; kaydedilenler listeden düşer.
+            </p>
             <button
               type="button"
               disabled={isPending}

@@ -186,8 +186,13 @@ export default function KadroDereceSureClient({
         if (res.atlanan && res.atlanan > 0) {
           msg += ` (${res.atlanan} satır Aylıksız İzin nedeniyle atlandı.)`
         }
+        const kaydedilenSiciller = new Set(satirlar.map(s => s.sicil_no))
+        setTopluVeri(prev => {
+          const next = { ...prev }
+          for (const sicil of kaydedilenSiciller) delete next[sicil]
+          return next
+        })
         setTopluBasari(msg)
-        setTopluVeri({})
         router.refresh()
       }
     })

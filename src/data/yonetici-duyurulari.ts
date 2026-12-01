@@ -7,6 +7,14 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-01-askerlik-toplu-kismi-kaydet',
+    baslik: '1 Aralık 2026 — Askerlik Süreleri kısmi toplu kayıt',
+    maddeler: [
+      'Toplu Güncelle’de yalnızca tamamladığınız satırlar kaydedilir; diğer satırlardaki girişler silinmez.',
+      'Kaydedilen personel listeden düşer; liste bitince menü kaybolur.',
+    ],
+  },
+  {
     id: '2026-12-01-askerlik-tarih-standart',
     baslik: '1 Aralık 2026 — Askerlik tarihleri standart type=date',
     maddeler: [

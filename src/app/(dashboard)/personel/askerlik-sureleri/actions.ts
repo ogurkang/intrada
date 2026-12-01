@@ -113,22 +113,28 @@ export async function askerlikSureleriSatirKaydet(
 
 export async function askerlikSureleriTopluKaydet(
   satirlar: AskerlikSureKayit[],
-): Promise<{ hata?: string; kaydedilen?: number }> {
-  if (!satirlar.length) return { kaydedilen: 0 }
+): Promise<{ hata?: string; kaydedilen?: number; atlanan?: number }> {
+  if (!satirlar.length) return { kaydedilen: 0, atlanan: 0 }
   const supabase = await createClient()
   let kaydedilen = 0
+  let atlanan = 0
+  const basarili: string[] = []
 
   for (const s of satirlar) {
     const hata = dogrulaKayit(s)
-    if (hata) return { hata: `${s.sicil_no}: ${hata}` }
+    if (hata) {
+      atlanan++
+      continue
+    }
     const temel = payload(s)
     const { error } = await supabase.from('calisan').update(temel).eq('sicil_no', s.sicil_no)
-    if (error) return { hata: error.message }
+    if (error) return { hata: error.message, kaydedilen, atlanan }
+    basarili.push(s.sicil_no)
     kaydedilen++
   }
 
-  for (const s of satirlar) {
-    await revalidateAskerlik(s.sicil_no)
+  for (const sicil of basarili) {
+    await revalidateAskerlik(sicil)
   }
-  return { kaydedilen }
+  return { kaydedilen, atlanan }
 }
