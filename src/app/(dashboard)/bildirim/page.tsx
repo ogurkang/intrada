@@ -124,6 +124,24 @@ export default async function BildirimHubPage() {
       ),
     },
     {
+      key: 'gorevlendirme',
+      baslik: 'Görevlendirme Bildirimi',
+      aciklama: 'Görev yeri, görev türü ve hizmet (68/B) bilgileri',
+      href: '/bildirim/gorevlendirme',
+      refTable: 'calisan' as const,
+      sayi: 0,
+      birim: 'personel',
+      renk: 'border-indigo-200 bg-indigo-50',
+      ikonRenk: 'bg-indigo-100 text-indigo-600',
+      auditTip: 'yetkinlik' as ModulHubAuditTip,
+      ikon: (
+        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+        </svg>
+      ),
+    },
+    {
       key: 'tasinir-gorev',
       baslik: 'Taşınır Görev Bildirimi',
       aciklama: 'Taşınır kayıt ve kontrol yetkilisi görevlendirmeleri',

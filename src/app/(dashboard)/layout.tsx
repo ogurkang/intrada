@@ -13,6 +13,8 @@ import { loadDenetimSidebarAgac } from '@/lib/denetim-menu'
 import { loadKysSidebarAgac } from '@/lib/kys-menu'
 import { tasinirGorevlendirmeMenuAcikMi } from '@/lib/uygulama-ayar'
 import { thHizmetYiliMenuAcikMi } from '@/lib/th-hizmet-yili-data'
+import { askerlikSureleriMenuAcikMi } from '@/lib/askerlik-sureleri-data'
+import { kadroDereceSureMenuAcikMi } from '@/lib/kadro-derece-sure-data'
 import {
   loadDashboardUserShell,
   loadPerformansDegerlendirmeHrefCached,
@@ -105,14 +107,23 @@ export default async function DashboardLayout({
     process.env.GIT_COMMIT_SHA?.slice(0, 7) ??
     'local-dev'
 
-  const [denetimAgac, kysAgac, tasinirGorevlendirmeMenuAcik, thHizmetYiliMenuAcik, performansDegerlendirmeHref] =
-    await Promise.all([
-      loadDenetimSidebarAgac(),
-      loadKysSidebarAgac(),
-      tasinirGorevlendirmeMenuAcikMi(supabase),
-      thHizmetYiliMenuAcikMi(),
-      loadPerformansDegerlendirmeHrefCached(access, Boolean(hayaletDurum?.aktif)),
-    ])
+  const [
+    denetimAgac,
+    kysAgac,
+    tasinirGorevlendirmeMenuAcik,
+    thHizmetYiliMenuAcik,
+    askerlikSureleriMenuAcik,
+    kadroDereceSureMenuAcik,
+    performansDegerlendirmeHref,
+  ] = await Promise.all([
+    loadDenetimSidebarAgac(),
+    loadKysSidebarAgac(),
+    tasinirGorevlendirmeMenuAcikMi(supabase),
+    thHizmetYiliMenuAcikMi(),
+    askerlikSureleriMenuAcikMi(),
+    kadroDereceSureMenuAcikMi(),
+    loadPerformansDegerlendirmeHrefCached(access, Boolean(hayaletDurum?.aktif)),
+  ])
 
   let girisDuyurusu: 'degisti' | 'ipucu' | null = null
   let girisDuyuruAdi = ''
@@ -143,6 +154,8 @@ export default async function DashboardLayout({
         kysAgac={kysAgac}
         tasinirGorevlendirmeMenuAcik={tasinirGorevlendirmeMenuAcik}
         thHizmetYiliMenuAcik={thHizmetYiliMenuAcik}
+        askerlikSureleriMenuAcik={askerlikSureleriMenuAcik}
+        kadroDereceSureMenuAcik={kadroDereceSureMenuAcik}
         performansDegerlendirmeHref={performansDegerlendirmeHref}
       >
         {children}

@@ -27,6 +27,8 @@ interface DashboardShellProps {
   kysAgac?: import('@/lib/kys-menu').KysSidebarMenu[]
   tasinirGorevlendirmeMenuAcik?: boolean
   thHizmetYiliMenuAcik?: boolean
+  askerlikSureleriMenuAcik?: boolean
+  kadroDereceSureMenuAcik?: boolean
   /** Amir/hayalet için güncel dönem URL’si; admin için dönem listesi. */
   performansDegerlendirmeHref?: string
 }
@@ -43,6 +45,8 @@ export default function DashboardShell({
   kysAgac,
   tasinirGorevlendirmeMenuAcik = false,
   thHizmetYiliMenuAcik = false,
+  askerlikSureleriMenuAcik = false,
+  kadroDereceSureMenuAcik = false,
   performansDegerlendirmeHref = '/performans/degerlendirme',
 }: DashboardShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -78,6 +82,8 @@ export default function DashboardShell({
           kysAgac={kysAgac}
           tasinirGorevlendirmeMenuAcik={tasinirGorevlendirmeMenuAcik}
           thHizmetYiliMenuAcik={thHizmetYiliMenuAcik}
+          askerlikSureleriMenuAcik={askerlikSureleriMenuAcik}
+          kadroDereceSureMenuAcik={kadroDereceSureMenuAcik}
           performansDegerlendirmeHref={performansDegerlendirmeHref}
         />
       </aside>

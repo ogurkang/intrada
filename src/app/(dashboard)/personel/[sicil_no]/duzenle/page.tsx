@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { getAppAccess } from '@/lib/app-access'
 import Link from 'next/link'
 import PersonelKisiselDuzenleClient from '@/components/personel/PersonelKisiselDuzenleClient'
@@ -47,12 +47,14 @@ export default async function PersonelDuzenlePage({ params, searchParams }: Prop
   const sp = await searchParams?.catch(() => ({} as { kaynak?: string; sekme?: string }))
   const kaynak = sp?.kaynak ?? ''
   const sekmeRaw = String(sp?.sekme ?? '').trim().toLocaleLowerCase('tr-TR')
-  const modu = sekmeRaw === 'gorevlendirme' || sekmeRaw === 'gorev' ? 'gorevlendirme' as const : 'kisisel' as const
+  if (sekmeRaw === 'gorevlendirme' || sekmeRaw === 'gorev') {
+    redirect(`/bildirim/gorevlendirme/${encodeURIComponent(sicil_no)}`)
+  }
+  const modu = 'kisisel' as const
 
   const c = calisan as Tables<'calisan'>
   const detayHref = personelDetayHref(c, {
     ...(kaynak ? { kaynak } : {}),
-    ...(modu === 'gorevlendirme' ? { sekme: 'gorevlendirme' } : {}),
   })
 
   const { data: kadroRows } = await supabase

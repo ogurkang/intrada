@@ -19,6 +19,7 @@ import { terfiAuditDiffSatirlari, terfiAuditDegerGoster } from '@/lib/terfi-audi
 import { izinAuditDiffSatirlari, izinAuditDegerGoster } from '@/lib/izin-audit'
 import { thHizmetSuresiEtiket, thHizmetAlaniGosterMi } from '@/lib/th-hizmet-yili'
 import { toGgAayyyy } from '@/lib/tarih'
+import { askerlikDurumuGoster } from '@/lib/askerlik-suresi'
 
 type Calisan   = Tables<'calisan'>
 type KH        = Tables<'kadro_hareketleri'>
@@ -141,7 +142,14 @@ function KisiselTab({ calisan }: { calisan: Calisan }) {
           <Alan etiket="Doğum Yeri"      deger={calisan.dogum_yeri} />
           <Alan etiket="Cinsiyet"        deger={calisan.cinsiyet} />
           <Alan etiket="Kan Grubu"       deger={calisan.kan_grubu} />
-          <Alan etiket="Askerlik"        deger={calisan.askerlik_durumu} />
+          <Alan
+            etiket="Askerlik"
+            deger={askerlikDurumuGoster(
+              calisan.askerlik_durumu,
+              (calisan as Calisan & { askerlik_baslama_tarihi?: string | null }).askerlik_baslama_tarihi,
+              (calisan as Calisan & { askerlik_terhis_tarihi?: string | null }).askerlik_terhis_tarihi,
+            ) || calisan.askerlik_durumu}
+          />
           <Alan etiket="Anne Adı"        deger={calisan.anne_adi} />
           <Alan etiket="Baba Adı"        deger={calisan.baba_adi} />
         </div>
@@ -268,7 +276,7 @@ function GorevlendirmeTab({
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
           <Alan etiket="Memuriyete giriş" deger={tarihFormatla(memuriyetGoster)} />
           <Alan etiket="Kuruma giriş" deger={tarihFormatla(kurumaGoster)} />
-          <Alan etiket="Hizmet süresi (360 gün esası)" deger={hizmetSuresiEtiket360(hy, ha, hg)} />
+          <Alan etiket="Kadro Derecesine Sayılan Süre (68/B)" deger={hizmetSuresiEtiket360(hy, ha, hg)} />
           {thHizmetAlaniGosterMi(asilKadroTh, calisan.th_hizmet_baslangic) && (
             <Alan
               etiket="Teknik Hizmet Yılı"
@@ -1659,11 +1667,18 @@ export default function PersonelDetayClient({
           <p className="text-sm text-slate-600 font-medium">{calisan.ad_soyad}</p>
         </div>
         <div className="flex items-center gap-2">
-          {((aktif === 'Kişisel Bilgiler' || aktif === 'Görevlendirme Bilgileri' || kaynak === 'ayrilanlar') && onKisiselGuncelle && !saltOkunur) && (
+          {((aktif === 'Kişisel Bilgiler' || kaynak === 'ayrilanlar') && onKisiselGuncelle && !saltOkunur) && (
             <Link
-              href={`/personel/${duzenleSegment}/duzenle${kaynak ? `?kaynak=${kaynak}` : ''}${aktif === 'Görevlendirme Bilgileri' ? `${kaynak ? '&' : '?'}sekme=gorevlendirme` : ''}`}
+              href={`/personel/${duzenleSegment}/duzenle${kaynak ? `?kaynak=${kaynak}` : ''}`}
               className="flex items-center gap-2 border border-slate-300 text-slate-700 text-sm px-4 py-2 rounded-lg hover:bg-slate-50 transition-colors">
               Değiştir
+            </Link>
+          )}
+          {aktif === 'Görevlendirme Bilgileri' && !saltOkunur && (
+            <Link
+              href={`/bildirim/gorevlendirme/${encodeURIComponent(calisan.sicil_no)}`}
+              className="flex items-center gap-2 border border-slate-300 text-slate-700 text-sm px-4 py-2 rounded-lg hover:bg-slate-50 transition-colors">
+              Görevlendirme Bildirimi
             </Link>
           )}
           {saltOkunur ? (

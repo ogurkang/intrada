@@ -216,6 +216,8 @@ function buildMenuGroups(
   kysAgac: KysSidebarMenu[],
   tasinirGorevlendirmeMenuAcik = false,
   thHizmetYiliMenuAcik = false,
+  askerlikSureleriMenuAcik = false,
+  kadroDereceSureMenuAcik = false,
 ): MenuGroup[] {
   const geciciAlt: MenuItem[] = [{ href: '/personel', label: 'Personel Listesi' }]
   if (tasinirGorevlendirmeMenuAcik) {
@@ -223,6 +225,12 @@ function buildMenuGroups(
   }
   if (thHizmetYiliMenuAcik) {
     geciciAlt.push({ href: '/personel/teknik-hizmet-yili', label: 'Teknik Hizmet Yılı' })
+  }
+  if (askerlikSureleriMenuAcik) {
+    geciciAlt.push({ href: '/personel/askerlik-sureleri', label: 'Askerlik Süreleri' })
+  }
+  if (kadroDereceSureMenuAcik) {
+    geciciAlt.push({ href: '/personel/kadro-derece-suresi', label: 'Kadro Derecesine Sayılan Süre' })
   }
 
   const calisanlarItem: MenuItem =
@@ -314,6 +322,7 @@ function buildMenuGroups(
     items: [
       { href: '/bildirim',         label: 'Genel Bakış'      },
       { href: '/bildirim/ogrenim', label: 'Öğrenim Bildirimi'},
+      { href: '/bildirim/gorevlendirme', label: 'Görevlendirme Bildirimi'},
       { href: '/bildirim/tasinir-gorev', label: 'Taşınır Görev Bildirimi'},
       { href: '/bildirim/yetkinlik', label: 'Yetkinlik Bildirimi'},
       { href: '/bildirim/sendika', label: 'Sendika Bildirimi'},
@@ -581,6 +590,10 @@ interface SidebarProps {
   tasinirGorevlendirmeMenuAcik?: boolean
   /** Geçici: Teknik Hizmet Yılı alt menüsü */
   thHizmetYiliMenuAcik?: boolean
+  /** Geçici: Askerlik Süreleri alt menüsü */
+  askerlikSureleriMenuAcik?: boolean
+  /** Geçici: Kadro Derecesine Sayılan Süre alt menüsü */
+  kadroDereceSureMenuAcik?: boolean
   /** Amir/hayalet: güncel dönem; admin: dönem listesi */
   performansDegerlendirmeHref?: string
 }
@@ -601,6 +614,8 @@ export default function Sidebar({
   kysAgac = [],
   tasinirGorevlendirmeMenuAcik = false,
   thHizmetYiliMenuAcik = false,
+  askerlikSureleriMenuAcik = false,
+  kadroDereceSureMenuAcik = false,
   performansDegerlendirmeHref = '/performans/degerlendirme',
 }: SidebarProps) {
   const pathname = usePathname()
@@ -615,8 +630,27 @@ export default function Sidebar({
   }, [access, hayaletDurum, performansDegerlendirmeHref])
 
   const menuGroups = useMemo(
-    () => buildMenuGroups(terfiMenuHref, calisanlarHref, denetimAgac, kysAgac, tasinirGorevlendirmeMenuAcik, thHizmetYiliMenuAcik),
-    [terfiMenuHref, calisanlarHref, denetimAgac, kysAgac, tasinirGorevlendirmeMenuAcik, thHizmetYiliMenuAcik],
+    () =>
+      buildMenuGroups(
+        terfiMenuHref,
+        calisanlarHref,
+        denetimAgac,
+        kysAgac,
+        tasinirGorevlendirmeMenuAcik,
+        thHizmetYiliMenuAcik,
+        askerlikSureleriMenuAcik,
+        kadroDereceSureMenuAcik,
+      ),
+    [
+      terfiMenuHref,
+      calisanlarHref,
+      denetimAgac,
+      kysAgac,
+      tasinirGorevlendirmeMenuAcik,
+      thHizmetYiliMenuAcik,
+      askerlikSureleriMenuAcik,
+      kadroDereceSureMenuAcik,
+    ],
   )
 
   const menuIzinleri = access.mode === 'kullanici' ? access.menuIzinleri : {}

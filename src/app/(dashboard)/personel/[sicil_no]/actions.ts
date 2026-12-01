@@ -1,7 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, revalidateTag } from 'next/cache'
 import { ggAayyyyToIso, isoBugunYerel, isoTarihGunEkle } from '@/lib/tarih'
 import { revalidatePersonelDetayPaths } from '@/lib/revalidate-personel'
 import { dogrulaAyrilisAlanlari, personelPasifMi } from '@/lib/personel-ayrilis'
@@ -66,9 +66,10 @@ const CALISAN_ALAN_ETIKETLERI: Record<string, string> = {
   tasinir_gorevi:          'Taşınır Görevi',
   yuruttugu_unvan_id:      'Yürüttüğü Unvan',
   th_hizmet_baslangic:     'Teknik Hizmet Yılı',
-  hizmet_suresi_yil:       'Hizmet Süresi (Yıl)',
-  hizmet_suresi_ay:        'Hizmet Süresi (Ay)',
-  hizmet_suresi_gun:       'Hizmet Süresi (Gün)',
+  hizmet_suresi_yil:       'Kadro Derecesine Sayılan Süre (Yıl)',
+  hizmet_suresi_ay:        'Kadro Derecesine Sayılan Süre (Ay)',
+  hizmet_suresi_gun:       'Kadro Derecesine Sayılan Süre (Gün)',
+  hizmet_suresi_giris_tamam: 'Kadro derece süre girişi tamam',
 }
 
 export async function calisanGuncelle(
@@ -190,6 +191,7 @@ export async function calisanGuncelle(
       temel.hizmet_suresi_yil = hs.yil
       temel.hizmet_suresi_ay = hs.ay
       temel.hizmet_suresi_gun = hs.gun
+      temel.hizmet_suresi_giris_tamam = true
     }
     auditModul = 'görevlendirme bilgileri'
     auditOzet = 'Görevlendirme bilgileri güncellendi'
@@ -307,7 +309,11 @@ export async function calisanGuncelle(
   await revalidatePersonelDetayPaths(sicil_no)
   revalidatePath('/personel')
   revalidatePath('/personel/teknik-hizmet-yili')
+  revalidatePath('/personel/kadro-derece-suresi')
+  revalidatePath('/bildirim/gorevlendirme')
+  revalidatePath(`/bildirim/gorevlendirme/${encodeURIComponent(sicil_no)}`)
   revalidatePath('/', 'layout')
+  if (gorevlendirmeModu) revalidateTag('kadro-derece-sure', { expire: 0 })
   return {}
 }
 

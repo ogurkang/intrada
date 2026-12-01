@@ -7,6 +7,15 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-01-askerlik-kadro-gorevlendirme',
+    baslik: '1 Aralık 2026 — Askerlik / Kadro Derecesi süreleri ve Görevlendirme Bildirimi',
+    maddeler: [
+      'Çalışanlar altına geçici «Askerlik Süreleri» ve «Kadro Derecesine Sayılan Süre» menüleri eklendi; kaydedilen personel listeden düşer, liste bitince menü kaybolur.',
+      'Kişisel Bilgiler’de Askerlik artık BT/TT ve süre ile gösterilir; Görevlendirme → Hizmet Bilgileri’nde süre «Kadro Derecesine Sayılan Süre (68/B)» adıyla yer alır.',
+      'Görevlendirme bilgileri personel kartından değil, Bildirim Yönetimi → Görevlendirme Bildirimi üzerinden güncellenir.',
+    ],
+  },
+  {
     id: '2026-12-01-ph-excel-ogrenim-askerlik',
     baslik: '1 Aralık 2026 — Personel Hareketleri Excel düzeni',
     maddeler: [

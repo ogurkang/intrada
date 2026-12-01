@@ -50,6 +50,8 @@ interface Props {
   mahalleKayitlari?: MahalleTanimSatir[]
   asilKadroTh?: boolean
   unvanSecenekleri?: { id: number; unvan_adi: string }[]
+  /** İptal / kayıt sonrası dönüş (Görevlendirme Bildirimi) */
+  iptalHref?: string
 }
 
 export default function PersonelKisiselDuzenleClient({
@@ -63,6 +65,7 @@ export default function PersonelKisiselDuzenleClient({
   mahalleKayitlari = [],
   asilKadroTh = false,
   unvanSecenekleri = [],
+  iptalHref,
 }: Props) {
   const router = useRouter()
   const [hata, setHata] = useState<string | null>(null)
@@ -82,10 +85,11 @@ export default function PersonelKisiselDuzenleClient({
   const thHizmetGoster = thHizmetAlaniGosterMi(asilKadroTh, calisan.th_hizmet_baslangic)
 
   const gorevlendirmeModu = modu === 'gorevlendirme'
-  const detayLink = personelDetayHref(calisan, {
-    ...(kaynak ? { kaynak } : {}),
-    ...(gorevlendirmeModu ? { sekme: 'gorevlendirme' } : {}),
-  })
+  const detayLink = iptalHref
+    ?? personelDetayHref(calisan, {
+      ...(kaynak ? { kaynak } : {}),
+      ...(gorevlendirmeModu ? { sekme: 'gorevlendirme' } : {}),
+    })
   const hizmetKilitli = gorevTuru === 'Aylıksız İzin'
   const gorevTarihGoster = gorevTuruBitisGoster(gorevTuru)
   const gorevTarihZorunlu = gorevTuruTarihZorunlu(gorevTuru)
@@ -446,7 +450,7 @@ export default function PersonelKisiselDuzenleClient({
                 />
               </div>
             </div>
-            <p className="text-xs font-medium text-slate-600 mb-2">Hizmet süresi</p>
+            <p className="text-xs font-medium text-slate-600 mb-2">Kadro Derecesine Sayılan Süre (68/B)</p>
             <div className="grid grid-cols-3 gap-3 max-w-lg">
               <div>
                 <label className="block text-xs text-slate-600 mb-1">Yıl</label>
