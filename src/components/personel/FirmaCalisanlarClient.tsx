@@ -8,12 +8,14 @@ import GorevYeriListeGuncellendiModal from '@/components/rapor/GorevYeriListeGun
 import type { Tables } from '@/types/database'
 import { firmaCalisanDetayHref } from '@/lib/firma-calisan-link'
 import { isFirmaCalisanAktif } from '@/lib/firma-calisan-durum'
+import { adabelGorevSecenekleri } from '@/lib/adabel-gorev-secenek'
 
 type FC = Tables<'firma_calisanlar'>
 
 interface Props {
   kayitlar:   FC[]
   mudurluler: string[]
+  gorevTanimlari: string[]
   onEkle:     (fd: FormData) => Promise<{ hata?: string; gorev_yeri_liste_guncellendi?: boolean }>
   onGuncelle: (id: number, fd: FormData) => Promise<{ hata?: string }>
   onSil:      (id: number) => Promise<{ hata?: string }>
@@ -99,7 +101,14 @@ function SortIkon({ aktif, yon }: { aktif: boolean; yon: SortYon }) {
 
 const SAYFA_BOYUTU = 10
 
-export default function FirmaCalisanlarClient({ kayitlar, mudurluler, onEkle, onGuncelle, onSil }: Props) {
+export default function FirmaCalisanlarClient({
+  kayitlar,
+  mudurluler,
+  gorevTanimlari,
+  onEkle,
+  onGuncelle,
+  onSil,
+}: Props) {
   const router = useRouter()
   const [arama, setArama]             = useState('')
   const [sekme, setSekme]             = useState<'calisanlar' | 'ayrilanlar'>('calisanlar')
@@ -429,17 +438,72 @@ export default function FirmaCalisanlarClient({ kayitlar, mudurluler, onEkle, on
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Görev Müdürlüğü</label>
-              <input name="gorev_mudurlugu" list="mud-list" defaultValue={k?.gorev_mudurlugu ?? ''}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
-              <datalist id="mud-list">
-                {mudurluler.map(m => <option key={m} value={m} />)}
-              </datalist>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">Görev yeri</label>
+              {mudurluler.length ? (
+                <select
+                  name="gorev_mudurlugu"
+                  defaultValue={k?.gorev_mudurlugu ?? ''}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white"
+                >
+                  <option value="">— Seçin —</option>
+                  {mudurluler.map(m => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  name="gorev_mudurlugu"
+                  defaultValue={k?.gorev_mudurlugu ?? ''}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
+                />
+              )}
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">Hakediş Müdürlüğü</label>
+              {(() => {
+                const opts = adabelGorevSecenekleri(mudurluler, k?.hakedis_mudurlugu)
+                return opts.length ? (
+                  <select
+                    name="hakedis_mudurlugu"
+                    defaultValue={k?.hakedis_mudurlugu ?? ''}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white"
+                  >
+                    <option value="">— Seçin —</option>
+                    {opts.map(m => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    name="hakedis_mudurlugu"
+                    defaultValue={k?.hakedis_mudurlugu ?? ''}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
+                  />
+                )
+              })()}
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Görevi</label>
-              <input name="gorevi" defaultValue={k?.gorevi ?? ''}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+              {(() => {
+                const opts = adabelGorevSecenekleri(gorevTanimlari, k?.gorevi)
+                return opts.length ? (
+                  <select
+                    name="gorevi"
+                    defaultValue={k?.gorevi ?? ''}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white"
+                  >
+                    <option value="">— Seçin —</option>
+                    {opts.map(g => (
+                      <option key={g} value={g}>{g}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <p className="text-sm text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                    Görev Tanımları’ndan ekleyin.
+                    <input type="hidden" name="gorevi" value="" />
+                  </p>
+                )
+              })()}
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Mesleği</label>

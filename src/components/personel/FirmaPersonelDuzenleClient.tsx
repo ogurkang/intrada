@@ -18,12 +18,14 @@ import {
   gorevTuruTarihZorunlu,
   gorevTuruYemekHakkiGoster,
 } from '@/lib/gorev-bilgileri'
+import { adabelGorevSecenekleri } from '@/lib/adabel-gorev-secenek'
 
 type FC = Tables<'firma_calisanlar'>
 
 interface Props {
   kayit: FC
   mudurluler: string[]
+  gorevTanimlari: string[]
   ogrenimler: string[]
   ayrilisNedenleri: string[]
   yerleskeHarita: Record<string, YerleskeSecenek[]>
@@ -35,6 +37,7 @@ interface Props {
 export default function FirmaPersonelDuzenleClient({
   kayit,
   mudurluler,
+  gorevTanimlari,
   ogrenimler,
   ayrilisNedenleri,
   yerleskeHarita,
@@ -59,6 +62,11 @@ export default function FirmaPersonelDuzenleClient({
   const yerleskeSecenekleri = useMemo(
     () => yerleskeSecenekleriKaynak(mudMap, sirketMap, 'firma', gorevMud, gorevMud),
     [mudMap, sirketMap, gorevMud],
+  )
+
+  const gorevSecenekleri = useMemo(
+    () => adabelGorevSecenekleri(gorevTanimlari, k.gorevi),
+    [gorevTanimlari, k.gorevi],
   )
 
   const gorevTarihGoster = gorevTuruBitisGoster(gorevTuru)
@@ -163,8 +171,23 @@ export default function FirmaPersonelDuzenleClient({
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">Görevi</label>
-                <input name="gorevi" defaultValue={k.gorevi ?? ''}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+                {gorevSecenekleri.length ? (
+                  <select
+                    name="gorevi"
+                    defaultValue={k.gorevi ?? ''}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white"
+                  >
+                    <option value="">— Seçin —</option>
+                    {gorevSecenekleri.map(g => (
+                      <option key={g} value={g}>{g}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <p className="text-sm text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                    Önce ADABEL Süreç Yönetimi → Tanımlar → Görev Tanımları’ndan ekleyin.
+                    <input type="hidden" name="gorevi" value="" />
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">Mesleği</label>
@@ -196,6 +219,31 @@ export default function FirmaPersonelDuzenleClient({
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
                     placeholder="Tanımlar > Müdürlükler'den ekleyin" />
                 )}
+              </div>
+              <div className="col-span-2">
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Hakediş Müdürlüğü</label>
+                {(() => {
+                  const hakedisSecenek = adabelGorevSecenekleri(mudurluler, k.hakedis_mudurlugu)
+                  return hakedisSecenek.length ? (
+                    <select
+                      name="hakedis_mudurlugu"
+                      defaultValue={k.hakedis_mudurlugu ?? ''}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white"
+                    >
+                      <option value="">— Seçin —</option>
+                      {hakedisSecenek.map(m => (
+                        <option key={m} value={m}>{m}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      name="hakedis_mudurlugu"
+                      defaultValue={k.hakedis_mudurlugu ?? ''}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
+                      placeholder="Tanımlar > Müdürlükler'den ekleyin"
+                    />
+                  )
+                })()}
               </div>
               <div className="col-span-2">
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">Yerleşke adresi</label>

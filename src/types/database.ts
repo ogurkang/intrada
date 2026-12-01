@@ -22,6 +22,12 @@ export interface Database {
         Update: { id?: number; isim?: string; aktif?: boolean; created_at?: string }
         Relationships: []
       }
+      tanim_adabel_gorev: {
+        Row:    { id: number; isim: string; aktif: boolean; created_at: string }
+        Insert: { id?: number; isim: string; aktif?: boolean; created_at?: string }
+        Update: { id?: number; isim?: string; aktif?: boolean; created_at?: string }
+        Relationships: []
+      }
       tanim_gosterge: {
         Row: {
           id: number
@@ -2014,6 +2020,7 @@ export interface Database {
           ad_soyad: string; cinsiyet: string | null; dogum_tarihi: string | null
           ogrenim: string | null; telefon: string | null; e_posta: string | null; kuruma_giris_tarihi: string | null
           gorev_mudurlugu: string | null; gorevi: string | null; meslegi: string | null
+          hakedis_mudurlugu: string | null
           ayrilis_tarihi: string | null; ayrilis_nedeni: string | null; kayit_zamani: string
           yerleske_adresi_id: number | null
           gorev_turu: string
@@ -2028,6 +2035,7 @@ export interface Database {
           ad_soyad: string; cinsiyet?: string | null; dogum_tarihi?: string | null
           ogrenim?: string | null; telefon?: string | null; e_posta?: string | null; kuruma_giris_tarihi?: string | null
           gorev_mudurlugu?: string | null; gorevi?: string | null; meslegi?: string | null
+          hakedis_mudurlugu?: string | null
           ayrilis_tarihi?: string | null; ayrilis_nedeni?: string | null; kayit_zamani?: string
           yerleske_adresi_id?: number | null
           gorev_turu?: string
@@ -2042,6 +2050,7 @@ export interface Database {
           ad_soyad?: string; cinsiyet?: string | null; dogum_tarihi?: string | null
           ogrenim?: string | null; telefon?: string | null; e_posta?: string | null; kuruma_giris_tarihi?: string | null
           gorev_mudurlugu?: string | null; gorevi?: string | null; meslegi?: string | null
+          hakedis_mudurlugu?: string | null
           ayrilis_tarihi?: string | null; ayrilis_nedeni?: string | null; kayit_zamani?: string
           yerleske_adresi_id?: number | null
           gorev_turu?: string

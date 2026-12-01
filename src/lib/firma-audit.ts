@@ -15,6 +15,7 @@ export const FIRMA_ALAN_ETIKETLERI: Record<string, string> = {
   gorev_mudurlugu: 'Görev Yeri',
   gorevi: 'Görevi',
   meslegi: 'Mesleği',
+  hakedis_mudurlugu: 'Hakediş Müdürlüğü',
   ayrilis_tarihi: 'Ayrılış Tarihi',
   ayrilis_nedeni: 'Ayrılış Nedeni',
   yerleske_adresi_id: 'Yerleşke Adresi',
@@ -27,7 +28,7 @@ export const FIRMA_ALAN_ETIKETLERI: Record<string, string> = {
 }
 
 export const FIRMA_AUDIT_SELECT =
-  'sira_no, sicil_no, ad_soyad, tckn, cinsiyet, dogum_tarihi, ogrenim, telefon, e_posta, kuruma_giris_tarihi, gorev_mudurlugu, gorevi, meslegi, ayrilis_tarihi, ayrilis_nedeni, yerleske_adresi_id, gorev_turu, gorev_turu_tarihi, gorev_turu_bitis_tarihi, gorev_turu_aciklama, gorev_turu_yemek_hakki, gorev_durumu'
+  'sira_no, sicil_no, ad_soyad, tckn, cinsiyet, dogum_tarihi, ogrenim, telefon, e_posta, kuruma_giris_tarihi, gorev_mudurlugu, gorevi, meslegi, hakedis_mudurlugu, ayrilis_tarihi, ayrilis_nedeni, yerleske_adresi_id, gorev_turu, gorev_turu_tarihi, gorev_turu_bitis_tarihi, gorev_turu_aciklama, gorev_turu_yemek_hakki, gorev_durumu'
 
 export function firmaAuditSnapshot(row: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {}

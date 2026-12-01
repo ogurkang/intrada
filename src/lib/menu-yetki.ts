@@ -44,6 +44,7 @@ export const MENU_MODUL_TANIMLARI: {
     label: 'ADABEL Süreç Yönetimi',
     pathPrefixes: [
       '/firma-calisanlar',
+      '/adabel',
       '/hesaplama/personel-maliyeti',
       '/hesaplama/tanimlar',
       '/rapor/adabel-personel-bilgileri-liste',
@@ -265,6 +266,8 @@ export function adabelIcerikPathMi(path: string): boolean {
   return (
     path === '/firma-calisanlar' ||
     path.startsWith('/firma-calisanlar/') ||
+    path === '/adabel' ||
+    path.startsWith('/adabel/') ||
     path === '/hesaplama/personel-maliyeti' ||
     path.startsWith('/hesaplama/personel-maliyeti/') ||
     path === '/hesaplama/tanimlar' ||

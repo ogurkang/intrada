@@ -7,6 +7,15 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-01-adabel-gorev-tanim-hakedis',
+    baslik: '1 Aralık 2026 — ADABEL Görev Tanımları ve Hakediş Müdürlüğü',
+    maddeler: [
+      'ADABEL Süreç Yönetimi → Tanımlar altına «Görev Tanımları» eklendi; ADABEL personelinde «Görevi» artık bu listeden seçilir (ekle / düzenle / liste formu).',
+      'Personel detay ve düzenleme ekranına «Hakediş Müdürlüğü» eklendi; seçenekler Görev yeri ile aynı müdürlük/şirket listesidir.',
+      'Supabase’de 20261201160000_adabel_gorev_tanim_hakedis.sql çalıştırılmalıdır (mevcut görev metinleri tanıma aktarılır).',
+    ],
+  },
+  {
     id: '2026-12-01-adabel-surec-yonetimi',
     baslik: '1 Aralık 2026 — ADABEL Süreç Yönetimi',
     maddeler: [

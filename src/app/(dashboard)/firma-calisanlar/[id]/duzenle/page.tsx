@@ -41,6 +41,7 @@ export default async function FirmaPersonelDuzenlePage({
     { data: tanimMud },
     { data: tanimSirket },
     { data: tanimOgr },
+    { data: tanimGorev },
     { data: fcAyrilis },
     { data: khAyrilis },
     tanimSatirlar,
@@ -50,6 +51,7 @@ export default async function FirmaPersonelDuzenlePage({
     supabase.from('tanim_mudurluk').select('mudurluk_adi').eq('aktif', true).order('mudurluk_adi'),
     sb.from('tanim_sirket').select('sirket_adi').eq('aktif', true).order('sirket_adi'),
     supabase.from('tanim_ogrenim').select('isim').eq('aktif', true),
+    sb.from('tanim_adabel_gorev').select('isim').eq('aktif', true).order('isim'),
     fetchAllFirmaCalisanlar(supabase, 'ayrilis_nedeni', q => q.not('ayrilis_nedeni', 'is', null)),
     fetchAllKadroHareketleri(supabase, 'ayrilis_nedeni', q => q.not('ayrilis_nedeni', 'is', null)),
     fetchMudurlukYerleskeTanimSatirlari(supabase),
@@ -61,6 +63,10 @@ export default async function FirmaPersonelDuzenlePage({
   const fcMudList = (kayitlar ?? []).map(k => k.gorev_mudurlugu ?? '').filter(Boolean)
   const mevcutMud = (row as { gorev_mudurlugu?: string | null }).gorev_mudurlugu ?? ''
   const mudurluler = [...new Set([...tanimMudList, ...tanimSirketList, ...fcMudList, mevcutMud].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'))
+
+  const gorevTanimlari = ((tanimGorev ?? []) as { isim: string }[])
+    .map(g => g.isim)
+    .filter(Boolean)
 
   const ogrenimler = sortOgrenimIsimListesi((tanimOgr ?? []).map(o => o.isim))
 
@@ -104,6 +110,7 @@ export default async function FirmaPersonelDuzenlePage({
       <FirmaPersonelDuzenleClient
         kayit={k}
         mudurluler={mudurluler}
+        gorevTanimlari={gorevTanimlari}
         ogrenimler={ogrenimler}
         ayrilisNedenleri={ayrilisNedenleri as string[]}
         yerleskeHarita={yerleskeHaritaKayit}

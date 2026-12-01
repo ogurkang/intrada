@@ -121,6 +121,7 @@ export default function FirmaCalisanDetayView({
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3">Görev Bilgileri</p>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               <Alan etiket="Görev yeri" deger={row.gorev_mudurlugu} />
+              <Alan etiket="Hakediş Müdürlüğü" deger={row.hakedis_mudurlugu} />
               <Alan etiket="Yerleşke adresi" deger={yerleskeAdi} />
               <Alan etiket="Konum" deger={konumMetni} />
               <Alan etiket="Görev türü" deger={gorevTuru} />

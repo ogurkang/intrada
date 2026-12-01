@@ -15,11 +15,13 @@ export default async function FirmaPersonelYeniPage() {
     { data: tanimMud },
     { data: tanimSirket },
     { data: tanimOgr },
+    { data: tanimGorev },
   ] = await Promise.all([
     fetchAllFirmaCalisanlar(supabase, 'gorev_mudurlugu'),
     supabase.from('tanim_mudurluk').select('mudurluk_adi').eq('aktif', true).order('mudurluk_adi'),
     sb.from('tanim_sirket').select('sirket_adi').eq('aktif', true).order('sirket_adi'),
     supabase.from('tanim_ogrenim').select('isim').eq('aktif', true),
+    sb.from('tanim_adabel_gorev').select('isim').eq('aktif', true).order('isim'),
   ])
 
   const tanimMudList = (tanimMud ?? []).map(m => m.mudurluk_adi)
@@ -27,11 +29,16 @@ export default async function FirmaPersonelYeniPage() {
   const fcMudList = (kayitlar ?? []).map(k => k.gorev_mudurlugu ?? '').filter(Boolean)
   const mudurluler = [...new Set([...tanimMudList, ...tanimSirketList, ...fcMudList])].sort((a, b) => a.localeCompare(b, 'tr'))
 
+  const gorevTanimlari = ((tanimGorev ?? []) as { isim: string }[])
+    .map(g => g.isim)
+    .filter(Boolean)
+
   const ogrenimler = sortOgrenimIsimListesi((tanimOgr ?? []).map(o => o.isim).filter(Boolean))
 
   return (
     <FirmaPersonelYeniClient
       mudurluler={mudurluler}
+      gorevTanimlari={gorevTanimlari}
       ogrenimler={ogrenimler}
       onEkle={firmaEkle}
     />

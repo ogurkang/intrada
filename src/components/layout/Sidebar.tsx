@@ -286,6 +286,7 @@ function buildMenuGroups(
         href: '/adabel/tanimlar',
         label: 'Tanımlar',
         children: [
+          { href: '/adabel/tanimlar/gorev', label: 'Görev Tanımları' },
           { href: '/hesaplama/tanimlar/kalemler', label: 'Kalemler' },
           { href: '/hesaplama/tanimlar/gorev-gruplari', label: 'Görev Grupları' },
           { href: '/hesaplama/tanimlar/yasal-oranlar', label: 'Yasal Oranlar' },

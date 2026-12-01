@@ -13,19 +13,23 @@ import {
   gorevTuruTarihZorunlu,
   gorevTuruYemekHakkiGoster,
 } from '@/lib/gorev-bilgileri'
+import { adabelGorevSecenekleri } from '@/lib/adabel-gorev-secenek'
 
 interface Props {
   mudurluler: string[]
+  gorevTanimlari: string[]
   ogrenimler: string[]
   onEkle: (fd: FormData) => Promise<{ hata?: string; id?: number; public_id?: string; gorev_yeri_liste_guncellendi?: boolean }>
 }
 
-export default function FirmaPersonelYeniClient({ mudurluler, ogrenimler, onEkle }: Props) {
+export default function FirmaPersonelYeniClient({ mudurluler, gorevTanimlari, ogrenimler, onEkle }: Props) {
   const router = useRouter()
   const [hata, setHata] = useState<string | null>(null)
   const [isPending, setIsPending] = useState(false)
   const [gorevListeModal, setGorevListeModal] = useState(false)
   const [gorevTuru, setGorevTuru] = useState('Çalışan')
+
+  const gorevSecenekleri = adabelGorevSecenekleri(gorevTanimlari)
 
   const gorevTarihGoster = gorevTuruBitisGoster(gorevTuru)
   const gorevTarihZorunlu = gorevTuruTarihZorunlu(gorevTuru)
@@ -140,8 +144,22 @@ export default function FirmaPersonelYeniClient({ mudurluler, ogrenimler, onEkle
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">Görevi</label>
-                <input name="gorevi"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+                {gorevSecenekleri.length ? (
+                  <select
+                    name="gorevi"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white"
+                  >
+                    <option value="">— Seçin —</option>
+                    {gorevSecenekleri.map(g => (
+                      <option key={g} value={g}>{g}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <p className="text-sm text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                    Önce ADABEL Süreç Yönetimi → Tanımlar → Görev Tanımları’ndan ekleyin.
+                    <input type="hidden" name="gorevi" value="" />
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">Mesleği</label>
@@ -165,6 +183,25 @@ export default function FirmaPersonelYeniClient({ mudurluler, ogrenimler, onEkle
                 ) : (
                   <input name="gorev_mudurlugu"
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+                )}
+              </div>
+              <div className="col-span-2">
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Hakediş Müdürlüğü</label>
+                {mudurluler.length ? (
+                  <select
+                    name="hakedis_mudurlugu"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white"
+                  >
+                    <option value="">— Seçin —</option>
+                    {mudurluler.map(m => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    name="hakedis_mudurlugu"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
+                  />
                 )}
               </div>
               <div>
