@@ -1,9 +1,9 @@
 /** Askerlik süresi hesap ve görünüm yardımcıları. */
 
-export const ASKERLIK_DURUMU_OPTIONS = ['Yapıldı', 'Tecilli', 'Muaf', 'Yapılmadı', '—'] as const
+export const ASKERLIK_DURUMU_OPTIONS = ['Yapıldı', 'Tecilli', 'Bedelli', 'Muaf', 'Yapılmadı', '—'] as const
 export type AskerlikDurumu = (typeof ASKERLIK_DURUMU_OPTIONS)[number]
 
-/** Tarih alanları Muaf / Yapılmadı / boş dışında gösterilir. */
+/** Tarih alanları Muaf / Yapılmadı / boş dışında gösterilir (Bedelli dahil). */
 export function askerlikTarihGoster(durum: string | null | undefined): boolean {
   const d = String(durum ?? '').trim()
   if (!d || d === '—' || d === 'Muaf' || d === 'Yapılmadı') return false

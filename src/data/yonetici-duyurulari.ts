@@ -7,6 +7,14 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-01-askerlik-bedelli-tarih',
+    baslik: '1 Aralık 2026 — Askerlik Bedelli ve tarih girişi',
+    maddeler: [
+      'Askerlik durumuna «Bedelli» eklendi (Askerlik Süreleri, yeni personel ve kişisel bilgiler düzenleme).',
+      'Askerlik BT/TT tarih alanlarında yıl yazarken kesilme sorunu giderildi.',
+    ],
+  },
+  {
     id: '2026-12-01-gorev-ekle-ic-kaydirma',
     baslik: '1 Aralık 2026 — Görev Ekle iç kaydırma kaldırıldı',
     maddeler: [

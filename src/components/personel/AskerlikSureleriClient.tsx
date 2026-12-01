@@ -10,6 +10,7 @@ import {
   askerlikSuresiMetni,
   askerlikTarihGoster,
 } from '@/lib/askerlik-suresi'
+import IsoDateInput from '@/components/ui/IsoDateInput'
 import type { AskerlikSureSatir } from '@/lib/askerlik-sureleri-data'
 import type { AskerlikSureKayit } from '@/app/(dashboard)/personel/askerlik-sureleri/actions'
 
@@ -172,21 +173,19 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
           <>
             <label className="text-xs text-slate-600">
               BT
-              <input
-                type="date"
+              <IsoDateInput
                 value={v.askerlik_baslama_tarihi}
                 disabled={disabled}
-                onChange={e => setDeger(p.sicil_no, kaynak, { askerlik_baslama_tarihi: e.target.value })}
+                onChange={iso => setDeger(p.sicil_no, kaynak, { askerlik_baslama_tarihi: iso })}
                 className="mt-1 block w-36 px-2 py-1.5 border border-slate-300 rounded text-sm disabled:bg-slate-50"
               />
             </label>
             <label className="text-xs text-slate-600">
               TT
-              <input
-                type="date"
+              <IsoDateInput
                 value={v.askerlik_terhis_tarihi}
                 disabled={disabled}
-                onChange={e => setDeger(p.sicil_no, kaynak, { askerlik_terhis_tarihi: e.target.value })}
+                onChange={iso => setDeger(p.sicil_no, kaynak, { askerlik_terhis_tarihi: iso })}
                 className="mt-1 block w-36 px-2 py-1.5 border border-slate-300 rounded text-sm disabled:bg-slate-50"
               />
             </label>
