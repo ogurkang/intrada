@@ -1,6 +1,7 @@
-import { fetchAllKadroHareketleri } from '@/lib/supabase-sayfala'
+import { fetchAllCalisan, fetchAllKadroHareketleri, fetchAllPaged } from '@/lib/supabase-sayfala'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { filterOutGodmodeCalisan } from '@/lib/godmode-calisan'
+import { personelAktifMi, sonAyrilisHaritasiOlustur } from '@/lib/personel-ayrilis'
 import {
   kadroBaslangic,
   kadroSatirAktifMi,
@@ -38,22 +39,33 @@ export async function fetchSmsIslemleriVeri(supabase: SupabaseClient): Promise<S
     ayar,
     sablonlar,
   ] = await Promise.all([
-    supabase.from('calisan').select('sicil_no, ad_soyad, telefon, dogum_tarihi'),
-    fetchAllKadroHareketleri(supabase, 'asil, statu, gorev_mudurlugu, kadro_mudurlugu, kuruma_giris_tarihi, memuriyet_tarihi, ayrilis_tarihi, durumu', q => q.not('asil', 'is', null)),
-    supabase
-      .from('personel_hareketleri')
-      .select('sicil_no, ayrilis_tarihi')
-      .order('yururluk_tarihi', { ascending: false }),
+    fetchAllCalisan<{
+      sicil_no: string
+      ad_soyad: string
+      telefon: string | null
+      dogum_tarihi: string | null
+    }>(supabase, 'sicil_no, ad_soyad, telefon, dogum_tarihi'),
+    fetchAllKadroHareketleri(
+      supabase,
+      'asil, statu, gorev_mudurlugu, kadro_mudurlugu, kuruma_giris_tarihi, memuriyet_tarihi, ayrilis_tarihi, durumu',
+      q => q.not('asil', 'is', null),
+    ),
+    fetchAllPaged<{ sicil_no: string; ayrilis_tarihi: string | null; ayrilis_nedeni: string | null }>((from, to) =>
+      supabase
+        .from('personel_hareketleri')
+        .select('sicil_no, ayrilis_tarihi, ayrilis_nedeni')
+        .order('yururluk_tarihi', { ascending: false })
+        .range(from, to),
+    ),
     supabase.from('tanim_statu').select('statu_adi, sira_no'),
-    supabase.from('aile_bildirimi').select('sicil_no, cocuklar_json'),
+    fetchAllPaged<{ sicil_no: string; cocuklar_json: unknown }>((from, to) =>
+      supabase.from('aile_bildirimi').select('sicil_no, cocuklar_json').range(from, to),
+    ),
     fetchSmsAyar(supabase),
     fetchSmsSablonlari(supabase),
   ])
 
-  const sonAyrilis = new Map<string, string | null>()
-  for (const r of phRaw ?? []) {
-    if (!sonAyrilis.has(r.sicil_no)) sonAyrilis.set(r.sicil_no, r.ayrilis_tarihi)
-  }
+  const sonAyrilis = sonAyrilisHaritasiOlustur(phRaw ?? [])
 
   const etiketler = new Set(
     [...(statuRaw ?? [])]
@@ -78,26 +90,24 @@ export async function fetchSmsIslemleriVeri(supabase: SupabaseClient): Promise<S
     kadroBilgi.set(sicil, { statu, mudurluk })
   }
 
-  const calisanFiltreli = filterOutGodmodeCalisan(calisanRaw ?? [])
-  const aktifCalisanlar = calisanFiltreli.filter(c => {
-    const ay = sonAyrilis.get(c.sicil_no)
-    return !ay || ay > D
-  })
-
-  const personeller: SmsPersonelSatir[] = aktifCalisanlar
+  // Aktif + geçerli telefonu olan tüm personel (PostgREST 1000 sınırı aşılır)
+  const personeller: SmsPersonelSatir[] = filterOutGodmodeCalisan(calisanRaw ?? [])
+    .filter(c => personelAktifMi(sonAyrilis.get(c.sicil_no), D))
     .map(c => {
       const k = kadroBilgi.get(c.sicil_no)
       const gsm = gsmNormalize(c.telefon)
+      if (!gsm) return null
       return {
         sicil_no: c.sicil_no,
         ad_soyad: c.ad_soyad,
-        telefon: gsm ?? String(c.telefon ?? '').trim(),
-        telefon_gecerli: Boolean(gsm),
+        telefon: gsm,
+        telefon_gecerli: true,
         mudurluk: k?.mudurluk ?? '',
         statu: k?.statu ?? '',
         dogum_tarihi: c.dogum_tarihi ? String(c.dogum_tarihi).slice(0, 10) : null,
       }
     })
+    .filter((p): p is SmsPersonelSatir => p != null)
     .sort((a, b) => a.ad_soyad.localeCompare(b.ad_soyad, 'tr'))
 
   const personelById = new Map(personeller.map(p => [p.sicil_no, p]))
