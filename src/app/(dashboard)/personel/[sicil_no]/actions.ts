@@ -8,7 +8,10 @@ import { dogrulaAyrilisAlanlari, personelPasifMi } from '@/lib/personel-ayrilis'
 import { kadroPasifeAlPersonelIcin } from '@/lib/kadro-ayrilis-personel'
 import { writeKadroBosaltmaAuditLoglari } from '@/lib/kadro-audit'
 import { anaKadroSec } from '@/lib/kadro-ana-sicil'
-import { formdanHizmetSureBilesenleri } from '@/lib/hizmet-suresi-360'
+import {
+  formdanHizmetSureBilesenleri,
+  formdanKadroDereceSureBilesenleri,
+} from '@/lib/hizmet-suresi-360'
 import { ayliksizIzinDonemiMi, gorevTuruTarihZorunlu } from '@/lib/gorev-bilgileri'
 import { personelAdresFormdan } from '@/lib/personel-adres'
 import {
@@ -66,10 +69,14 @@ const CALISAN_ALAN_ETIKETLERI: Record<string, string> = {
   tasinir_gorevi:          'Taşınır Görevi',
   yuruttugu_unvan_id:      'Yürüttüğü Unvan',
   th_hizmet_baslangic:     'Teknik Hizmet Yılı',
-  hizmet_suresi_yil:       'Kadro Derecesine Sayılan Süre (Yıl)',
-  hizmet_suresi_ay:        'Kadro Derecesine Sayılan Süre (Ay)',
-  hizmet_suresi_gun:       'Kadro Derecesine Sayılan Süre (Gün)',
-  hizmet_suresi_giris_tamam: 'Kadro derece süre girişi tamam',
+  hizmet_suresi_yil:       'Hizmet süresi (Yıl)',
+  hizmet_suresi_ay:        'Hizmet süresi (Ay)',
+  hizmet_suresi_gun:       'Hizmet süresi (Gün)',
+  hizmet_suresi_giris_tamam: 'Hizmet süresi girişi tamam',
+  kadro_derece_suresi_yil: 'Kadro Derecesine Sayılan Süre (Yıl)',
+  kadro_derece_suresi_ay:  'Kadro Derecesine Sayılan Süre (Ay)',
+  kadro_derece_suresi_gun: 'Kadro Derecesine Sayılan Süre (Gün)',
+  kadro_derece_suresi_giris_tamam: 'Kadro derece süre girişi tamam',
 }
 
 export async function calisanGuncelle(
@@ -127,6 +134,7 @@ export async function calisanGuncelle(
     }
 
     const hs = formdanHizmetSureBilesenleri(formData)
+    const kd = formdanKadroDereceSureBilesenleri(formData)
     const hizmetDondur = gorev_turu === 'Aylıksız İzin'
 
     const yerleskeRaw = str(formData, 'yerleske_adresi_id')
@@ -193,6 +201,10 @@ export async function calisanGuncelle(
       temel.hizmet_suresi_gun = hs.gun
       temel.hizmet_suresi_giris_tamam = true
     }
+    temel.kadro_derece_suresi_yil = kd.yil
+    temel.kadro_derece_suresi_ay = kd.ay
+    temel.kadro_derece_suresi_gun = kd.gun
+    temel.kadro_derece_suresi_giris_tamam = true
     auditModul = 'görevlendirme bilgileri'
     auditOzet = 'Görevlendirme bilgileri güncellendi'
   } else {

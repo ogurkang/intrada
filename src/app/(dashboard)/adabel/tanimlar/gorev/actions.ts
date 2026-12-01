@@ -64,6 +64,7 @@ export async function adabelGorevTopluEkle(
   }
 
   revalidatePath(SAYFA)
+  revalidatePath(`${SAYFA}/ekle`)
   revalidatePath('/firma-calisanlar')
   return { eklenen: eklenecek.length, atlanan }
 }

@@ -85,9 +85,9 @@ export default function KadroDereceSureClient({
     setDuzenlenenSicil(p.sicil_no)
     setInlineVeri({
       [p.sicil_no]: {
-        yil: hizmetStr(p.hizmet_suresi_yil),
-        ay: hizmetStr(p.hizmet_suresi_ay),
-        gun: hizmetStr(p.hizmet_suresi_gun),
+        yil: hizmetStr(p.kadro_derece_suresi_yil),
+        ay: hizmetStr(p.kadro_derece_suresi_ay),
+        gun: hizmetStr(p.kadro_derece_suresi_gun),
       },
     })
   }
@@ -95,9 +95,9 @@ export default function KadroDereceSureClient({
   function inlineDeger(p: HizmetSureListeSatir, key: 'yil' | 'ay' | 'gun'): string {
     const v = inlineVeri[p.sicil_no]
     if (v && key in v) return v[key] ?? ''
-    if (key === 'yil') return hizmetStr(p.hizmet_suresi_yil)
-    if (key === 'ay') return hizmetStr(p.hizmet_suresi_ay)
-    return hizmetStr(p.hizmet_suresi_gun)
+    if (key === 'yil') return hizmetStr(p.kadro_derece_suresi_yil)
+    if (key === 'ay') return hizmetStr(p.kadro_derece_suresi_ay)
+    return hizmetStr(p.kadro_derece_suresi_gun)
   }
 
   function inlineGuncelle(p: HizmetSureListeSatir, key: 'yil' | 'ay' | 'gun', deger: string) {
@@ -105,9 +105,9 @@ export default function KadroDereceSureClient({
       ...prev,
       [p.sicil_no]: {
         ...(prev[p.sicil_no] ?? {
-          yil: hizmetStr(p.hizmet_suresi_yil),
-          ay: hizmetStr(p.hizmet_suresi_ay),
-          gun: hizmetStr(p.hizmet_suresi_gun),
+          yil: hizmetStr(p.kadro_derece_suresi_yil),
+          ay: hizmetStr(p.kadro_derece_suresi_ay),
+          gun: hizmetStr(p.kadro_derece_suresi_gun),
         }),
         [key]: deger,
       },
@@ -119,9 +119,9 @@ export default function KadroDereceSureClient({
     if (!v) return
     setHata(null)
     const fd = new FormData()
-    fd.set('hizmet_suresi_yil', String(parseHizmetInt(v.yil)))
-    fd.set('hizmet_suresi_ay', String(parseHizmetInt(v.ay)))
-    fd.set('hizmet_suresi_gun', String(parseHizmetInt(v.gun)))
+    fd.set('kadro_derece_suresi_yil', String(parseHizmetInt(v.yil)))
+    fd.set('kadro_derece_suresi_ay', String(parseHizmetInt(v.ay)))
+    fd.set('kadro_derece_suresi_gun', String(parseHizmetInt(v.gun)))
     startTransition(async () => {
       const res = await onSatirKaydet(p.sicil_no, fd)
       if (res.hata) setHata(res.hata)
@@ -143,21 +143,21 @@ export default function KadroDereceSureClient({
   function topluDegerAl(p: HizmetSureListeSatir, key: 'yil' | 'ay' | 'gun'): string {
     const l = topluVeri[p.sicil_no]
     if (l && l[key] !== undefined) return l[key] ?? ''
-    if (key === 'yil') return hizmetStr(p.hizmet_suresi_yil)
-    if (key === 'ay') return hizmetStr(p.hizmet_suresi_ay)
-    return hizmetStr(p.hizmet_suresi_gun)
+    if (key === 'yil') return hizmetStr(p.kadro_derece_suresi_yil)
+    if (key === 'ay') return hizmetStr(p.kadro_derece_suresi_ay)
+    return hizmetStr(p.kadro_derece_suresi_gun)
   }
 
   function topluSatirDegisti(p: HizmetSureListeSatir): boolean {
     const l = topluVeri[p.sicil_no]
     if (!l || Object.keys(l).length === 0) return false
-    const yil = parseHizmetInt(l.yil !== undefined ? l.yil! : hizmetStr(p.hizmet_suresi_yil))
-    const ay = parseHizmetInt(l.ay !== undefined ? l.ay! : hizmetStr(p.hizmet_suresi_ay))
-    const gun = parseHizmetInt(l.gun !== undefined ? l.gun! : hizmetStr(p.hizmet_suresi_gun))
+    const yil = parseHizmetInt(l.yil !== undefined ? l.yil! : hizmetStr(p.kadro_derece_suresi_yil))
+    const ay = parseHizmetInt(l.ay !== undefined ? l.ay! : hizmetStr(p.kadro_derece_suresi_ay))
+    const gun = parseHizmetInt(l.gun !== undefined ? l.gun! : hizmetStr(p.kadro_derece_suresi_gun))
     return (
-      yil !== (p.hizmet_suresi_yil ?? 0) ||
-      ay !== (p.hizmet_suresi_ay ?? 0) ||
-      gun !== (p.hizmet_suresi_gun ?? 0)
+      yil !== (p.kadro_derece_suresi_yil ?? 0) ||
+      ay !== (p.kadro_derece_suresi_ay ?? 0) ||
+      gun !== (p.kadro_derece_suresi_gun ?? 0)
     )
   }
 
@@ -173,9 +173,9 @@ export default function KadroDereceSureClient({
       const l = topluVeri[p.sicil_no] ?? {}
       return {
         sicil_no: p.sicil_no,
-        hizmet_suresi_yil: parseHizmetInt(l.yil !== undefined ? l.yil! : hizmetStr(p.hizmet_suresi_yil)),
-        hizmet_suresi_ay: parseHizmetInt(l.ay !== undefined ? l.ay! : hizmetStr(p.hizmet_suresi_ay)),
-        hizmet_suresi_gun: parseHizmetInt(l.gun !== undefined ? l.gun! : hizmetStr(p.hizmet_suresi_gun)),
+        kadro_derece_suresi_yil: parseHizmetInt(l.yil !== undefined ? l.yil! : hizmetStr(p.kadro_derece_suresi_yil)),
+        kadro_derece_suresi_ay: parseHizmetInt(l.ay !== undefined ? l.ay! : hizmetStr(p.kadro_derece_suresi_ay)),
+        kadro_derece_suresi_gun: parseHizmetInt(l.gun !== undefined ? l.gun! : hizmetStr(p.kadro_derece_suresi_gun)),
       }
     })
     startTransition(async () => {
@@ -337,7 +337,7 @@ export default function KadroDereceSureClient({
                               className="w-16 px-2 py-1 border border-slate-300 rounded text-sm text-center tabular-nums"
                             />
                           ) : (
-                            <span className="tabular-nums text-slate-700">{hizmetStr(p.hizmet_suresi_yil)}</span>
+                            <span className="tabular-nums text-slate-700">{hizmetStr(p.kadro_derece_suresi_yil)}</span>
                           )}
                         </td>
                         <td className="px-2 py-2.5 text-center">
@@ -350,7 +350,7 @@ export default function KadroDereceSureClient({
                               className="w-14 px-2 py-1 border border-slate-300 rounded text-sm text-center tabular-nums"
                             />
                           ) : (
-                            <span className="tabular-nums text-slate-700">{hizmetStr(p.hizmet_suresi_ay)}</span>
+                            <span className="tabular-nums text-slate-700">{hizmetStr(p.kadro_derece_suresi_ay)}</span>
                           )}
                         </td>
                         <td className="px-2 py-2.5 text-center">
@@ -363,7 +363,7 @@ export default function KadroDereceSureClient({
                               className="w-14 px-2 py-1 border border-slate-300 rounded text-sm text-center tabular-nums"
                             />
                           ) : (
-                            <span className="tabular-nums text-slate-700">{hizmetStr(p.hizmet_suresi_gun)}</span>
+                            <span className="tabular-nums text-slate-700">{hizmetStr(p.kadro_derece_suresi_gun)}</span>
                           )}
                         </td>
                         <td className="px-4 py-2.5 text-right">

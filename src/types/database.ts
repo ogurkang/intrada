@@ -1111,6 +1111,8 @@ export interface Database {
           memuriyet_tarihi: string | null; kuruma_giris_tarihi: string | null
           hizmet_suresi_yil: number; hizmet_suresi_ay: number; hizmet_suresi_gun: number
           hizmet_suresi_giris_tamam: boolean
+          kadro_derece_suresi_yil: number; kadro_derece_suresi_ay: number; kadro_derece_suresi_gun: number
+          kadro_derece_suresi_giris_tamam: boolean
           gorev_yeri: string | null; gorev_turu: string; gorev_turu_tarihi: string | null; gorev_turu_bitis_tarihi: string | null; gorev_turu_yemek_hakki: boolean | null; gorev_turu_aciklama: string | null; gorev_durumu: string | null
           engelli_oran: number | null; engelli_baslangic: string | null; engelli_bitis: string | null
           yerleske_adresi_id: number | null
@@ -1131,6 +1133,8 @@ export interface Database {
           memuriyet_tarihi?: string | null; kuruma_giris_tarihi?: string | null
           hizmet_suresi_yil?: number; hizmet_suresi_ay?: number; hizmet_suresi_gun?: number
           hizmet_suresi_giris_tamam?: boolean
+          kadro_derece_suresi_yil?: number; kadro_derece_suresi_ay?: number; kadro_derece_suresi_gun?: number
+          kadro_derece_suresi_giris_tamam?: boolean
           gorev_yeri?: string | null; gorev_turu?: string; gorev_turu_tarihi?: string | null; gorev_turu_bitis_tarihi?: string | null; gorev_turu_yemek_hakki?: boolean | null; gorev_turu_aciklama?: string | null; gorev_durumu?: string | null
           engelli_oran?: number | null; engelli_baslangic?: string | null; engelli_bitis?: string | null
           yerleske_adresi_id?: number | null
@@ -1151,6 +1155,8 @@ export interface Database {
           memuriyet_tarihi?: string | null; kuruma_giris_tarihi?: string | null
           hizmet_suresi_yil?: number; hizmet_suresi_ay?: number; hizmet_suresi_gun?: number
           hizmet_suresi_giris_tamam?: boolean
+          kadro_derece_suresi_yil?: number; kadro_derece_suresi_ay?: number; kadro_derece_suresi_gun?: number
+          kadro_derece_suresi_giris_tamam?: boolean
           gorev_yeri?: string | null; gorev_turu?: string; gorev_turu_tarihi?: string | null; gorev_turu_bitis_tarihi?: string | null; gorev_turu_yemek_hakki?: boolean | null; gorev_turu_aciklama?: string | null; gorev_durumu?: string | null
           engelli_oran?: number | null; engelli_baslangic?: string | null; engelli_bitis?: string | null
           yerleske_adresi_id?: number | null

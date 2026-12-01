@@ -7,6 +7,16 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-01-gorev-ekle-kadro-derece-ayri',
+    baslik: '1 Aralık 2026 — Görev Ekle, kadro derece süresi ve Askerlik TCKN',
+    maddeler: [
+      'ADABEL Görev Tanımları, Yerleşke Adresi gibi liste + «Görev Ekle» satırlı toplu ekleme sayfasına döndü.',
+      'Askerlik Süreleri listesinde Ad Soyad’dan sonra TC Kimlik No sütunu var.',
+      'Kadro Derecesine Sayılan Süre artık hizmet süresinden ayrı alan; geçici menü tüm memurları listeler. Görevlendirmede «Hizmet süresi» adı geri geldi; personel detayındaki «Görevlendirme Bildirimi» düğmesi kaldırıldı.',
+      'Supabase’de 20261201180000_kadro_derece_suresi_ayri_alan.sql çalıştırılmalıdır.',
+    ],
+  },
+  {
     id: '2026-12-01-adabel-gorev-toplu-ekle',
     baslik: '1 Aralık 2026 — ADABEL Görev Tanımları toplu ekleme',
     maddeler: [

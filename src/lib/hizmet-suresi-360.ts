@@ -15,13 +15,35 @@ export function hizmetSuresiEtiket360(yil: number, ay: number, gun: number): str
   return `${y} yıl ${a} ay ${g} gün (360 gün esasına göre toplam ${toplam} gün)`
 }
 
-/** Form alanlarından 0 veya pozitif tamsayı; boş geçersiz sayılır. */
-export function formdanHizmetSureBilesenleri(fd: FormData): { yil: number; ay: number; gun: number } {
+function formdanSureBilesenleri(
+  fd: FormData,
+  yilKey: string,
+  ayKey: string,
+  gunKey: string,
+): { yil: number; ay: number; gun: number } {
   const p = (k: string) => {
     const v = String(fd.get(k) ?? '').trim()
     if (v === '') return 0
     const n = parseInt(v, 10)
     return Number.isFinite(n) && n >= 0 ? n : 0
   }
-  return { yil: p('hizmet_suresi_yil'), ay: p('hizmet_suresi_ay'), gun: p('hizmet_suresi_gun') }
+  return { yil: p(yilKey), ay: p(ayKey), gun: p(gunKey) }
+}
+
+/** Form alanlarından 0 veya pozitif tamsayı; boş geçersiz sayılır. */
+export function formdanHizmetSureBilesenleri(fd: FormData): { yil: number; ay: number; gun: number } {
+  return formdanSureBilesenleri(fd, 'hizmet_suresi_yil', 'hizmet_suresi_ay', 'hizmet_suresi_gun')
+}
+
+export function formdanKadroDereceSureBilesenleri(fd: FormData): {
+  yil: number
+  ay: number
+  gun: number
+} {
+  return formdanSureBilesenleri(
+    fd,
+    'kadro_derece_suresi_yil',
+    'kadro_derece_suresi_ay',
+    'kadro_derece_suresi_gun',
+  )
 }

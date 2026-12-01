@@ -16,9 +16,9 @@ export type KadroDereceSureSatir = {
   ad_soyad: string
   tckn: string | null
   gorev_turu: string | null
-  hizmet_suresi_yil: number
-  hizmet_suresi_ay: number
-  hizmet_suresi_gun: number
+  kadro_derece_suresi_yil: number
+  kadro_derece_suresi_ay: number
+  kadro_derece_suresi_gun: number
   statuEtiket: string
 }
 
@@ -26,6 +26,15 @@ function chunk<T>(arr: T[], size: number): T[][] {
   const out: T[][] = []
   for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size))
   return out
+}
+
+function memurMu(rawStatu: string | null | undefined, etiket: string): boolean {
+  const raw = String(rawStatu ?? '')
+    .trim()
+    .toLocaleLowerCase('tr-TR')
+  if (raw === 'memur') return true
+  const e = etiket.trim().toLocaleLowerCase('tr-TR')
+  return e === 'memur'
 }
 
 export async function yukleKadroDereceSureBekleyenler(
@@ -39,13 +48,13 @@ export async function yukleKadroDereceSureBekleyenler(
       ad_soyad: string
       tckn: string | null
       gorev_turu: string | null
-      hizmet_suresi_yil: number
-      hizmet_suresi_ay: number
-      hizmet_suresi_gun: number
-      hizmet_suresi_giris_tamam: boolean | null
+      kadro_derece_suresi_yil: number
+      kadro_derece_suresi_ay: number
+      kadro_derece_suresi_gun: number
+      kadro_derece_suresi_giris_tamam: boolean | null
     }>(
       supabase,
-      'sicil_no, public_id, ad_soyad, tckn, gorev_turu, hizmet_suresi_yil, hizmet_suresi_ay, hizmet_suresi_gun, hizmet_suresi_giris_tamam',
+      'sicil_no, public_id, ad_soyad, tckn, gorev_turu, kadro_derece_suresi_yil, kadro_derece_suresi_ay, kadro_derece_suresi_gun, kadro_derece_suresi_giris_tamam',
     ),
     fetchAllPaged<{ sicil_no: string; ayrilis_tarihi: string | null; ayrilis_nedeni: string | null }>((from, to) =>
       supabase
@@ -61,7 +70,7 @@ export async function yukleKadroDereceSureBekleyenler(
   const { statuSirali, etiketler } = hazirlaStatuSirali(tanimStatuRaw ?? [])
 
   const aday = filterOutGodmodeCalisan(calisanRaw ?? []).filter(
-    c => personelAktifMi(sonAyrilis.get(c.sicil_no)) && !c.hizmet_suresi_giris_tamam,
+    c => personelAktifMi(sonAyrilis.get(c.sicil_no)) && !c.kadro_derece_suresi_giris_tamam,
   )
 
   const kadroByAsil = new Map<string, KadroRaporRow[]>()
@@ -86,15 +95,16 @@ export async function yukleKadroDereceSureBekleyenler(
       if (!sec) return null
       const raw = sec.statu
       const statuEtiket = etiketAnahtari(etiketler, raw) || TANIMSIZ_STATU_ETIKET
+      if (!memurMu(raw, statuEtiket)) return null
       return {
         sicil_no: c.sicil_no,
         public_id: c.public_id,
         ad_soyad: c.ad_soyad,
         tckn: c.tckn ?? null,
         gorev_turu: c.gorev_turu ?? null,
-        hizmet_suresi_yil: c.hizmet_suresi_yil ?? 0,
-        hizmet_suresi_ay: c.hizmet_suresi_ay ?? 0,
-        hizmet_suresi_gun: c.hizmet_suresi_gun ?? 0,
+        kadro_derece_suresi_yil: c.kadro_derece_suresi_yil ?? 0,
+        kadro_derece_suresi_ay: c.kadro_derece_suresi_ay ?? 0,
+        kadro_derece_suresi_gun: c.kadro_derece_suresi_gun ?? 0,
         statuEtiket,
       }
     })

@@ -68,6 +68,9 @@ export default async function PersonelDuzenlePage({ params, searchParams }: Prop
     hizmet_suresi_yil: c.hizmet_suresi_yil ?? 0,
     hizmet_suresi_ay: c.hizmet_suresi_ay ?? 0,
     hizmet_suresi_gun: c.hizmet_suresi_gun ?? 0,
+    kadro_derece_suresi_yil: c.kadro_derece_suresi_yil ?? 0,
+    kadro_derece_suresi_ay: c.kadro_derece_suresi_ay ?? 0,
+    kadro_derece_suresi_gun: c.kadro_derece_suresi_gun ?? 0,
   }
 
   const gorevMudurlugu = String(anaKadro?.gorev_mudurlugu ?? anaKadro?.kadro_mudurlugu ?? '').trim()

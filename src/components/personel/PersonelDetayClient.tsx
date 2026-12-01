@@ -191,6 +191,9 @@ function GorevlendirmeTab({
   const hy = calisan.hizmet_suresi_yil ?? 0
   const ha = calisan.hizmet_suresi_ay ?? 0
   const hg = calisan.hizmet_suresi_gun ?? 0
+  const kdy = calisan.kadro_derece_suresi_yil ?? 0
+  const kda = calisan.kadro_derece_suresi_ay ?? 0
+  const kdg = calisan.kadro_derece_suresi_gun ?? 0
   const tasinirGorevi = (calisan as Calisan & { tasinir_gorevi?: string | null }).tasinir_gorevi ?? null
 
   const [donuModalAcik, setDonuModalAcik] = useState(false)
@@ -276,7 +279,8 @@ function GorevlendirmeTab({
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
           <Alan etiket="Memuriyete giriş" deger={tarihFormatla(memuriyetGoster)} />
           <Alan etiket="Kuruma giriş" deger={tarihFormatla(kurumaGoster)} />
-          <Alan etiket="Kadro Derecesine Sayılan Süre (68/B)" deger={hizmetSuresiEtiket360(hy, ha, hg)} />
+          <Alan etiket="Hizmet süresi" deger={hizmetSuresiEtiket360(hy, ha, hg)} />
+          <Alan etiket="Kadro Derecesine Sayılan Süre (68/B)" deger={hizmetSuresiEtiket360(kdy, kda, kdg)} />
           {thHizmetAlaniGosterMi(asilKadroTh, calisan.th_hizmet_baslangic) && (
             <Alan
               etiket="Teknik Hizmet Yılı"
@@ -1672,13 +1676,6 @@ export default function PersonelDetayClient({
               href={`/personel/${duzenleSegment}/duzenle${kaynak ? `?kaynak=${kaynak}` : ''}`}
               className="flex items-center gap-2 border border-slate-300 text-slate-700 text-sm px-4 py-2 rounded-lg hover:bg-slate-50 transition-colors">
               Değiştir
-            </Link>
-          )}
-          {aktif === 'Görevlendirme Bilgileri' && !saltOkunur && (
-            <Link
-              href={`/bildirim/gorevlendirme/${encodeURIComponent(calisan.sicil_no)}`}
-              className="flex items-center gap-2 border border-slate-300 text-slate-700 text-sm px-4 py-2 rounded-lg hover:bg-slate-50 transition-colors">
-              Görevlendirme Bildirimi
             </Link>
           )}
           {saltOkunur ? (

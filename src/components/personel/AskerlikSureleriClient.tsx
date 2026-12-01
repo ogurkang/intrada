@@ -246,6 +246,7 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
                 <tr className="bg-slate-50 border-b border-slate-200">
                   <th className="text-left px-4 py-3 font-semibold text-slate-600">Sicil</th>
                   <th className="text-left px-4 py-3 font-semibold text-slate-600">Adı Soyadı</th>
+                  <th className="text-left px-4 py-3 font-semibold text-slate-600">TC Kimlik No</th>
                   <th className="text-left px-4 py-3 font-semibold text-slate-600">Askerlik</th>
                   <th className="text-right px-4 py-3 font-semibold text-slate-600">İşlem</th>
                 </tr>
@@ -263,6 +264,9 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
                         >
                           {p.ad_soyad}
                         </Link>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs text-slate-600 tabular-nums">
+                        {p.tckn != null && p.tckn !== '' ? String(p.tckn) : '—'}
                       </td>
                       <td className="px-4 py-3">
                         {duz ? (
@@ -323,7 +327,7 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
                 })}
                 {filtreli.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="px-4 py-8 text-center text-slate-400">Kayıt yok.</td>
+                    <td colSpan={5} className="px-4 py-8 text-center text-slate-400">Kayıt yok.</td>
                   </tr>
                 )}
               </tbody>
@@ -351,6 +355,7 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
                 <tr className="bg-slate-50 border-b border-slate-200">
                   <th className="text-left px-4 py-2 font-semibold text-slate-600">Sicil</th>
                   <th className="text-left px-4 py-2 font-semibold text-slate-600">Adı Soyadı</th>
+                  <th className="text-left px-4 py-2 font-semibold text-slate-600">TC Kimlik No</th>
                   <th className="text-left px-4 py-2 font-semibold text-slate-600">Askerlik</th>
                 </tr>
               </thead>
@@ -359,6 +364,9 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
                   <tr key={p.sicil_no} className={topluSatirDegisti(p) ? 'bg-blue-50' : 'hover:bg-slate-50'}>
                     <td className="px-4 py-3 font-mono text-slate-700">{p.sicil_no}</td>
                     <td className="px-4 py-3 text-slate-800">{p.ad_soyad}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-slate-600 tabular-nums">
+                      {p.tckn != null && p.tckn !== '' ? String(p.tckn) : '—'}
+                    </td>
                     <td className="px-4 py-3">
                       <Alanlar p={p} kaynak="toplu" />
                     </td>

@@ -43,6 +43,9 @@ interface Props {
     hizmet_suresi_yil: number
     hizmet_suresi_ay: number
     hizmet_suresi_gun: number
+    kadro_derece_suresi_yil: number
+    kadro_derece_suresi_ay: number
+    kadro_derece_suresi_gun: number
   }
   onGuncelle: (sicil_no: string, fd: FormData) => Promise<{ hata?: string }>
   yerleskeSecenekleri?: { id: number; ad: string }[]
@@ -450,7 +453,7 @@ export default function PersonelKisiselDuzenleClient({
                 />
               </div>
             </div>
-            <p className="text-xs font-medium text-slate-600 mb-2">Kadro Derecesine Sayılan Süre (68/B)</p>
+            <p className="text-xs font-medium text-slate-600 mb-2">Hizmet süresi</p>
             <div className="grid grid-cols-3 gap-3 max-w-lg">
               <div>
                 <label className="block text-xs text-slate-600 mb-1">Yıl</label>
@@ -460,7 +463,8 @@ export default function PersonelKisiselDuzenleClient({
                   min={0}
                   step={1}
                   defaultValue={hk.hizmet_suresi_yil}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
+                  disabled={hizmetKilitli}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 disabled:bg-slate-100"
                 />
               </div>
               <div>
@@ -485,6 +489,42 @@ export default function PersonelKisiselDuzenleClient({
                   defaultValue={hk.hizmet_suresi_gun}
                   disabled={hizmetKilitli}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 disabled:bg-slate-100"
+                />
+              </div>
+            </div>
+            <p className="text-xs font-medium text-slate-600 mb-2 mt-4">Kadro Derecesine Sayılan Süre (68/B)</p>
+            <div className="grid grid-cols-3 gap-3 max-w-lg">
+              <div>
+                <label className="block text-xs text-slate-600 mb-1">Yıl</label>
+                <input
+                  name="kadro_derece_suresi_yil"
+                  type="number"
+                  min={0}
+                  step={1}
+                  defaultValue={hk.kadro_derece_suresi_yil}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-slate-600 mb-1">Ay</label>
+                <input
+                  name="kadro_derece_suresi_ay"
+                  type="number"
+                  min={0}
+                  step={1}
+                  defaultValue={hk.kadro_derece_suresi_ay}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-slate-600 mb-1">Gün</label>
+                <input
+                  name="kadro_derece_suresi_gun"
+                  type="number"
+                  min={0}
+                  step={1}
+                  defaultValue={hk.kadro_derece_suresi_gun}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
                 />
               </div>
             </div>

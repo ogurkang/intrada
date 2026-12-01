@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import AdabelGorevTanimClient from '@/components/tanimlar/AdabelGorevTanimClient'
-import { adabelGorevGuncelle, adabelGorevToggleAktif, adabelGorevTopluEkle } from './actions'
 
 type GorevTanim = { id: number; isim: string; aktif: boolean; created_at?: string }
 
@@ -50,12 +49,7 @@ export default async function AdabelGorevTanimPage() {
         </Link>
       </p>
 
-      <AdabelGorevTanimClient
-        data={kayitlar}
-        onTopluEkle={adabelGorevTopluEkle}
-        onGuncelle={adabelGorevGuncelle}
-        onToggle={adabelGorevToggleAktif}
-      />
+      <AdabelGorevTanimClient data={kayitlar} />
     </div>
   )
 }

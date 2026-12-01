@@ -12,9 +12,9 @@ import {
 
 export type KadroDereceSureKayit = {
   sicil_no: string
-  hizmet_suresi_yil: number
-  hizmet_suresi_ay: number
-  hizmet_suresi_gun: number
+  kadro_derece_suresi_yil: number
+  kadro_derece_suresi_ay: number
+  kadro_derece_suresi_gun: number
 }
 
 function parseNonNegInt(v: unknown): number {
@@ -39,7 +39,9 @@ export async function kadroDereceSureSatirKaydet(
   const supabase = await createClient()
   const { data: row, error: selErr } = await supabase
     .from('calisan')
-    .select('gorev_turu, hizmet_suresi_yil, hizmet_suresi_ay, hizmet_suresi_gun, hizmet_suresi_giris_tamam')
+    .select(
+      'gorev_turu, kadro_derece_suresi_yil, kadro_derece_suresi_ay, kadro_derece_suresi_gun, kadro_derece_suresi_giris_tamam',
+    )
     .eq('sicil_no', sicil_no)
     .maybeSingle()
   if (selErr) return { hata: selErr.message }
@@ -48,10 +50,10 @@ export async function kadroDereceSureSatirKaydet(
   }
 
   const temel = {
-    hizmet_suresi_yil: parseNonNegInt(fd.get('hizmet_suresi_yil')),
-    hizmet_suresi_ay: parseNonNegInt(fd.get('hizmet_suresi_ay')),
-    hizmet_suresi_gun: parseNonNegInt(fd.get('hizmet_suresi_gun')),
-    hizmet_suresi_giris_tamam: true,
+    kadro_derece_suresi_yil: parseNonNegInt(fd.get('kadro_derece_suresi_yil')),
+    kadro_derece_suresi_ay: parseNonNegInt(fd.get('kadro_derece_suresi_ay')),
+    kadro_derece_suresi_gun: parseNonNegInt(fd.get('kadro_derece_suresi_gun')),
+    kadro_derece_suresi_giris_tamam: true,
   }
 
   const { error } = await supabase.from('calisan').update(temel).eq('sicil_no', sicil_no)
@@ -61,10 +63,10 @@ export async function kadroDereceSureSatirKaydet(
     (row ?? null) as Record<string, unknown> | null,
     temel,
     {
-      hizmet_suresi_yil: 'Kadro derece süre yıl',
-      hizmet_suresi_ay: 'Kadro derece süre ay',
-      hizmet_suresi_gun: 'Kadro derece süre gün',
-      hizmet_suresi_giris_tamam: 'Süre girişi tamam',
+      kadro_derece_suresi_yil: 'Kadro derece süre yıl',
+      kadro_derece_suresi_ay: 'Kadro derece süre ay',
+      kadro_derece_suresi_gun: 'Kadro derece süre gün',
+      kadro_derece_suresi_giris_tamam: 'Süre girişi tamam',
     },
   )
   if (degisiklikler.length > 0) {
@@ -107,10 +109,10 @@ export async function kadroDereceSureTopluKaydet(
     const { error } = await supabase
       .from('calisan')
       .update({
-        hizmet_suresi_yil: Math.max(0, Math.floor(s.hizmet_suresi_yil)),
-        hizmet_suresi_ay: Math.max(0, Math.floor(s.hizmet_suresi_ay)),
-        hizmet_suresi_gun: Math.max(0, Math.floor(s.hizmet_suresi_gun)),
-        hizmet_suresi_giris_tamam: true,
+        kadro_derece_suresi_yil: Math.max(0, Math.floor(s.kadro_derece_suresi_yil)),
+        kadro_derece_suresi_ay: Math.max(0, Math.floor(s.kadro_derece_suresi_ay)),
+        kadro_derece_suresi_gun: Math.max(0, Math.floor(s.kadro_derece_suresi_gun)),
+        kadro_derece_suresi_giris_tamam: true,
       })
       .eq('sicil_no', s.sicil_no)
     if (error) return { hata: error.message }
