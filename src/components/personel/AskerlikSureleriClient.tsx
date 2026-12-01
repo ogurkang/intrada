@@ -12,6 +12,7 @@ import {
 } from '@/lib/askerlik-suresi'
 import type { AskerlikSureSatir } from '@/lib/askerlik-sureleri-data'
 import type { AskerlikSureKayit } from '@/app/(dashboard)/personel/askerlik-sureleri/actions'
+import IsoDateInput from '@/components/ui/IsoDateInput'
 
 type FormDeger = {
   askerlik_durumu: string
@@ -25,12 +26,83 @@ interface Props {
   onTopluKaydet: (satirlar: AskerlikSureKayit[]) => Promise<{ hata?: string; kaydedilen?: number }>
 }
 
+/** Kişisel bilgiler düzenleme ile aynı tarih input sınıfları */
+const tarihInputCls =
+  'w-full min-w-[12rem] px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 disabled:bg-slate-50'
+
 function toForm(p: AskerlikSureSatir): FormDeger {
   return {
     askerlik_durumu: p.askerlik_durumu ?? '',
     askerlik_baslama_tarihi: (p.askerlik_baslama_tarihi ?? '').toString().slice(0, 10),
     askerlik_terhis_tarihi: (p.askerlik_terhis_tarihi ?? '').toString().slice(0, 10),
   }
+}
+
+/** Modül düzeyinde: her render’da yeniden tanımlanınca imleç/focus kayboluyordu. */
+function AskerlikAlanlar({
+  p,
+  v,
+  disabled,
+  onPatch,
+}: {
+  p: AskerlikSureSatir
+  v: FormDeger
+  disabled?: boolean
+  onPatch: (patch: Partial<FormDeger>) => void
+}) {
+  const secenekler = askerlikSecenekleriCinsiyet(p.cinsiyet)
+  const tarihAcik = askerlikTarihGoster(v.askerlik_durumu)
+  const sure = tarihAcik ? askerlikSuresiMetni(v.askerlik_baslama_tarihi, v.askerlik_terhis_tarihi) : ''
+
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="text-xs text-slate-600">
+        Durum
+        <select
+          value={v.askerlik_durumu}
+          disabled={disabled}
+          onChange={e => {
+            const d = e.target.value
+            const patch: Partial<FormDeger> = { askerlik_durumu: d }
+            if (!askerlikTarihGoster(d)) {
+              patch.askerlik_baslama_tarihi = ''
+              patch.askerlik_terhis_tarihi = ''
+            }
+            onPatch(patch)
+          }}
+          className="mt-1 block w-40 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-500 disabled:bg-slate-50"
+        >
+          <option value="">Seçiniz</option>
+          {secenekler.map(o => (
+            <option key={o} value={o}>{o}</option>
+          ))}
+        </select>
+      </label>
+      {tarihAcik && (
+        <>
+          <label className="text-xs text-slate-600 min-w-[12rem]">
+            BT
+            <IsoDateInput
+              value={v.askerlik_baslama_tarihi}
+              disabled={disabled}
+              onChange={iso => onPatch({ askerlik_baslama_tarihi: iso })}
+              className={`mt-1 ${tarihInputCls}`}
+            />
+          </label>
+          <label className="text-xs text-slate-600 min-w-[12rem]">
+            TT
+            <IsoDateInput
+              value={v.askerlik_terhis_tarihi}
+              disabled={disabled}
+              onChange={iso => onPatch({ askerlik_terhis_tarihi: iso })}
+              className={`mt-1 ${tarihInputCls}`}
+            />
+          </label>
+          <span className="text-xs text-slate-500 pb-2.5">{sure || '—'}</span>
+        </>
+      )}
+    </div>
+  )
 }
 
 export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKaydet }: Props) {
@@ -63,7 +135,10 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
 
   function setDeger(sicil: string, kaynak: 'inline' | 'toplu', patch: Partial<FormDeger>) {
     if (kaynak === 'inline') {
-      setInline(prev => ({ ...prev, [sicil]: { ...(prev[sicil] ?? toForm(data.find(d => d.sicil_no === sicil)!)), ...patch } }))
+      setInline(prev => ({
+        ...prev,
+        [sicil]: { ...(prev[sicil] ?? toForm(data.find(d => d.sicil_no === sicil)!)), ...patch },
+      }))
     } else {
       setToplu(prev => {
         const base = prev[sicil] ?? toForm(data.find(d => d.sicil_no === sicil)!)
@@ -129,74 +204,6 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
         router.refresh()
       }
     })
-  }
-
-  function Alanlar({
-    p,
-    kaynak,
-    disabled,
-  }: {
-    p: AskerlikSureSatir
-    kaynak: 'inline' | 'toplu'
-    disabled?: boolean
-  }) {
-    const v = deger(p, kaynak)
-    const secenekler = askerlikSecenekleriCinsiyet(p.cinsiyet)
-    const tarihAcik = askerlikTarihGoster(v.askerlik_durumu)
-    const sure = tarihAcik ? askerlikSuresiMetni(v.askerlik_baslama_tarihi, v.askerlik_terhis_tarihi) : ''
-    return (
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="text-xs text-slate-600">
-          Durum
-          <select
-            value={v.askerlik_durumu}
-            disabled={disabled}
-            onChange={e => {
-              const d = e.target.value
-              const patch: Partial<FormDeger> = { askerlik_durumu: d }
-              if (!askerlikTarihGoster(d)) {
-                patch.askerlik_baslama_tarihi = ''
-                patch.askerlik_terhis_tarihi = ''
-              }
-              setDeger(p.sicil_no, kaynak, patch)
-            }}
-            className="mt-1 block w-36 px-2 py-1.5 border border-slate-300 rounded text-sm bg-white disabled:bg-slate-50"
-          >
-            <option value="">Seçiniz</option>
-            {secenekler.map(o => (
-              <option key={o} value={o}>{o}</option>
-            ))}
-          </select>
-        </label>
-        {tarihAcik && (
-          <>
-            <label className="text-xs text-slate-600">
-              BT
-              <input
-                key={`${p.sicil_no}-${kaynak}-bt-${v.askerlik_durumu}`}
-                type="date"
-                defaultValue={v.askerlik_baslama_tarihi || ''}
-                disabled={disabled}
-                onChange={e => setDeger(p.sicil_no, kaynak, { askerlik_baslama_tarihi: e.target.value })}
-                className="mt-1 block w-40 px-2 py-1.5 border border-slate-300 rounded text-sm disabled:bg-slate-50"
-              />
-            </label>
-            <label className="text-xs text-slate-600">
-              TT
-              <input
-                key={`${p.sicil_no}-${kaynak}-tt-${v.askerlik_durumu}`}
-                type="date"
-                defaultValue={v.askerlik_terhis_tarihi || ''}
-                disabled={disabled}
-                onChange={e => setDeger(p.sicil_no, kaynak, { askerlik_terhis_tarihi: e.target.value })}
-                className="mt-1 block w-40 px-2 py-1.5 border border-slate-300 rounded text-sm disabled:bg-slate-50"
-              />
-            </label>
-            <span className="text-xs text-slate-500 pb-2">{sure || '—'}</span>
-          </>
-        )}
-      </div>
-    )
   }
 
   return (
@@ -272,7 +279,11 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
                       </td>
                       <td className="px-4 py-3">
                         {duz ? (
-                          <Alanlar p={p} kaynak="inline" />
+                          <AskerlikAlanlar
+                            p={p}
+                            v={deger(p, 'inline')}
+                            onPatch={patch => setDeger(p.sicil_no, 'inline', patch)}
+                          />
                         ) : (
                           <span className="text-slate-600">
                             {p.askerlik_durumu || '—'}
@@ -370,7 +381,11 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
                       {p.tckn != null && p.tckn !== '' ? String(p.tckn) : '—'}
                     </td>
                     <td className="px-4 py-3">
-                      <Alanlar p={p} kaynak="toplu" />
+                      <AskerlikAlanlar
+                        p={p}
+                        v={deger(p, 'toplu')}
+                        onPatch={patch => setDeger(p.sicil_no, 'toplu', patch)}
+                      />
                     </td>
                   </tr>
                 ))}

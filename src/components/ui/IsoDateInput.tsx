@@ -14,8 +14,8 @@ type Props = {
 
 /**
  * Chrome/Edge’de kontrollü type="date" yıl yazılırken ara değerde value="" gelince
- * React alanı sıfırlıyor. Bu bileşen DOM’u odakliyken dışarıdan ezmez; yalnızca
- * tam ISO tarih veya kullanıcı temizlemesinde state günceller.
+ * React alanı sıfırlıyor / imleç kayboluyor. Odakliyken DOM ezilmez; yalnızca tam
+ * ISO tarih state’e yazılır, boşaltma blur’da işlenir.
  */
 export default function IsoDateInput({
   value,
@@ -28,6 +28,7 @@ export default function IsoDateInput({
 }: Props) {
   const ref = useRef<HTMLInputElement>(null)
   const lastDisari = useRef(value || '')
+  const odakli = useRef(false)
 
   useEffect(() => {
     const next = value || ''
@@ -35,7 +36,7 @@ export default function IsoDateInput({
     lastDisari.current = next
     const el = ref.current
     if (!el) return
-    if (document.activeElement === el) return
+    if (odakli.current || document.activeElement === el) return
     if (el.value !== next) el.value = next
   }, [value])
 
@@ -49,16 +50,22 @@ export default function IsoDateInput({
       disabled={disabled}
       required={required}
       defaultValue={value || ''}
+      onFocus={() => {
+        odakli.current = true
+      }}
       onChange={e => {
         const v = e.target.value
-        // Ara yazımda tarayıcı sıkça "" döner; bunu state’e yazma (yıl “2” silinmesin)
-        if (v !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return
+        // Ara yazımda tarayıcı "" döner; state’e yazma (yıl “2” / imleç kaybolmasın)
+        if (v === '') return
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return
         lastDisari.current = v
         onChange(v)
       }}
       onBlur={e => {
+        odakli.current = false
         const v = e.target.value
-        if (v !== lastDisari.current && (v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v))) {
+        if (v === lastDisari.current) return
+        if (v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v)) {
           lastDisari.current = v
           onChange(v)
         }
