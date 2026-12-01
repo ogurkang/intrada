@@ -7,6 +7,14 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-01-form-layout-maliyet-tanim-buton',
+    baslik: '1 Aralık 2026 — Form düzeni ve maliyet tanım düğmeleri',
+    maddeler: [
+      'ADABEL Personeli ekleme ve Görev Ekle ekranları sayfa genişliğine yayıldı (çok sütunlu düzen).',
+      'Personel Maliyeti tanımlarında «Tanımlar» geri dönüşü çerçeveli «< Tanımlar» oldu; Kalem Ekle / Grup Ekle Kaydet’in sağına alındı.',
+    ],
+  },
+  {
     id: '2026-12-01-gorev-ekle-kadro-derece-ayri',
     baslik: '1 Aralık 2026 — Görev Ekle, kadro derece süresi ve Askerlik TCKN',
     maddeler: [

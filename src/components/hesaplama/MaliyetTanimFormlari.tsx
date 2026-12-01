@@ -25,6 +25,7 @@ function Cubuk({
   mesaj,
   baslik,
   aciklama,
+  ekleDugmesi,
   children,
 }: {
   kaydet: () => void
@@ -32,24 +33,33 @@ function Cubuk({
   mesaj: string | null
   baslik: string
   aciklama: string
+  ekleDugmesi?: ReactNode
   children: ReactNode
 }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <Link href="/hesaplama/tanimlar" className="text-sm text-slate-500 hover:text-slate-800">← Tanımlar</Link>
-          <h1 className="mt-1 text-2xl font-bold text-slate-800">{baslik}</h1>
+          <Link
+            href="/hesaplama/tanimlar"
+            className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 border border-slate-300 px-3 py-1.5 rounded-lg hover:bg-slate-50 transition-colors"
+          >
+            &lt; Tanımlar
+          </Link>
+          <h1 className="mt-3 text-2xl font-bold text-slate-800">{baslik}</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-600">{aciklama}</p>
         </div>
-        <button
-          type="button"
-          onClick={kaydet}
-          disabled={pending}
-          className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
-        >
-          {pending ? 'Kaydediliyor…' : 'Kaydet'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={kaydet}
+            disabled={pending}
+            className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
+          >
+            {pending ? 'Kaydediliyor…' : 'Kaydet'}
+          </button>
+          {ekleDugmesi}
+        </div>
       </div>
       {mesaj && <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">{mesaj}</p>}
       {children}
@@ -80,7 +90,22 @@ export function GorevGrupTanimClient({ sunucuBelge, tabloYok }: { sunucuBelge: P
   const { belge, hazir, mesaj, guncelle, kaydet, pending } = useMaliyetBelge(sunucuBelge, tabloYok)
   if (!hazir) return null
   return (
-    <Cubuk kaydet={kaydet} pending={pending} mesaj={mesaj} baslik="Görev grupları" aciklama="Pazarlık hesabının personel sayısı ve fiili günü. Sorumluluk tutarı kalem tanımında, gruba göre girilir.">
+    <Cubuk
+      kaydet={kaydet}
+      pending={pending}
+      mesaj={mesaj}
+      baslik="Görev grupları"
+      aciklama="Pazarlık hesabının personel sayısı ve fiili günü. Sorumluluk tutarı kalem tanımında, gruba göre girilir."
+      ekleDugmesi={
+        <button
+          type="button"
+          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          onClick={() => guncelle({ ...belge, gruplar: [...belge.gruplar, { id: yeniId('g'), ad: 'Yeni görev grubu', adet: 0, fiili_gun: 22 }] })}
+        >
+          Grup Ekle
+        </button>
+      }
+    >
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table className="min-w-full text-sm">
           <thead className="bg-slate-50 text-left text-slate-600">
@@ -111,13 +136,6 @@ export function GorevGrupTanimClient({ sunucuBelge, tabloYok }: { sunucuBelge: P
           </tbody>
         </table>
       </div>
-      <button
-        type="button"
-        className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50"
-        onClick={() => guncelle({ ...belge, gruplar: [...belge.gruplar, { id: yeniId('g'), ad: 'Yeni görev grubu', adet: 0, fiili_gun: 22 }] })}
-      >
-        Grup ekle
-      </button>
     </Cubuk>
   )
 }
@@ -131,7 +149,31 @@ export function KalemTanimClient({ sunucuBelge, tabloYok }: { sunucuBelge: Perso
   }
 
   return (
-    <Cubuk kaydet={kaydet} pending={pending} mesaj={mesaj} baslik="Kalemler" aciklama="Yevmiye ve sosyal hakların bugünkü taban tutarı. Artış oranı hesaplama ekranında artı ve eksi ile verilir.">
+    <Cubuk
+      kaydet={kaydet}
+      pending={pending}
+      mesaj={mesaj}
+      baslik="Kalemler"
+      aciklama="Yevmiye ve sosyal hakların bugünkü taban tutarı. Artış oranı hesaplama ekranında artı ve eksi ile verilir."
+      ekleDugmesi={
+        <button
+          type="button"
+          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          onClick={() => {
+            const id = yeniId('k')
+            guncelle({
+              ...belge,
+              oranlar: { ...belge.oranlar, [id]: { yil1: 0, yil2: 0 } },
+              kalemler: [...belge.kalemler, {
+                id, ad: 'Yeni kalem', birim: 'ay', prime_esas: true, grup_idler: null, grup_ozel: false, taban: 0, olay_adet: 0, grup_taban: {},
+              }],
+            })
+          }}
+        >
+          Kalem Ekle
+        </button>
+      }
+    >
       <div className="space-y-3">
         {belge.kalemler.map(kalem => (
           <article key={kalem.id} className="rounded-xl border border-slate-200 bg-white p-4">
@@ -218,22 +260,6 @@ export function KalemTanimClient({ sunucuBelge, tabloYok }: { sunucuBelge: Perso
           </article>
         ))}
       </div>
-      <button
-        type="button"
-        className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50"
-        onClick={() => {
-          const id = yeniId('k')
-          guncelle({
-            ...belge,
-            oranlar: { ...belge.oranlar, [id]: { yil1: 0, yil2: 0 } },
-            kalemler: [...belge.kalemler, {
-              id, ad: 'Yeni kalem', birim: 'ay', prime_esas: true, grup_idler: null, grup_ozel: false, taban: 0, olay_adet: 0, grup_taban: {},
-            }],
-          })
-        }}
-      >
-        Kalem ekle
-      </button>
     </Cubuk>
   )
 }

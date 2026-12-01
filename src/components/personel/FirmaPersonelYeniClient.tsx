@@ -79,12 +79,12 @@ export default function FirmaPersonelYeniClient({ mudurluler, gorevTanimlari, og
         <h1 className="text-2xl font-bold text-slate-800">Yeni ADABEL Personeli</h1>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 p-6 max-w-2xl">
+      <div className="bg-white rounded-xl border border-slate-200 p-6">
         <form onSubmit={handleSubmit} className="space-y-6">
           <div>
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3">Kimlik</p>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="col-span-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">Ad Soyad *</label>
                 <input name="ad_soyad" required
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
@@ -136,7 +136,7 @@ export default function FirmaPersonelYeniClient({ mudurluler, gorevTanimlari, og
 
           <div className="border-t border-slate-100 pt-5">
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3">İş Bilgileri</p>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">Kuruma Giriş Tarihi</label>
                 <input name="kuruma_giris_tarihi" type="date"
@@ -171,8 +171,8 @@ export default function FirmaPersonelYeniClient({ mudurluler, gorevTanimlari, og
 
           <div className="border-t border-slate-100 pt-5">
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3">Görev Bilgileri</p>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="col-span-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">Görev yeri</label>
                 {mudurluler.length ? (
                   <select name="gorev_mudurlugu"
@@ -185,7 +185,7 @@ export default function FirmaPersonelYeniClient({ mudurluler, gorevTanimlari, og
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
                 )}
               </div>
-              <div className="col-span-2">
+              <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">Hakediş Müdürlüğü</label>
                 {mudurluler.length ? (
                   <select
@@ -249,7 +249,7 @@ export default function FirmaPersonelYeniClient({ mudurluler, gorevTanimlari, og
                   </p>
                 )}
               </div>
-              <div className="col-span-2">
+              <div className="md:col-span-2 lg:col-span-3">
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">Görevlendirme açıklaması</label>
                 {!gorevAciklamaGoster && <input type="hidden" name="gorev_turu_aciklama" value="" />}
                 {gorevAciklamaGoster ? (

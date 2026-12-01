@@ -24,7 +24,7 @@ export default function AdabelGorevTopluEkleForm({
   const router = useRouter()
   const [sunucuHata, setSunucuHata] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
-  const [ekleSatirlar, setEkleSatirlar] = useState<BosSatir[]>([bosSatir()])
+  const [ekleSatirlar, setEkleSatirlar] = useState<BosSatir[]>([bosSatir(), bosSatir()])
 
   function satirEkle() {
     setEkleSatirlar(s => [...s, bosSatir()])
@@ -43,11 +43,12 @@ export default function AdabelGorevTopluEkleForm({
     const isimler: string[] = []
     for (const r of ekleSatirlar) {
       const isim = r.isim.trim()
-      if (!isim) {
-        setSunucuHata('Tüm satırlarda görev adı girilmelidir.')
-        return
-      }
+      if (!isim) continue
       isimler.push(isim)
+    }
+    if (!isimler.length) {
+      setSunucuHata('En az bir görev adı girilmelidir.')
+      return
     }
     startTransition(async () => {
       const res = await adabelGorevTopluEkle(isimler)
@@ -55,7 +56,7 @@ export default function AdabelGorevTopluEkleForm({
       else {
         onBasarili?.()
         if (redirectTo) router.push(redirectTo)
-        else setEkleSatirlar([bosSatir()])
+        else setEkleSatirlar([bosSatir(), bosSatir()])
       }
     })
   }
@@ -67,7 +68,7 @@ export default function AdabelGorevTopluEkleForm({
           {sunucuHata}
         </div>
       )}
-      <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[70vh] overflow-y-auto pr-1">
         {ekleSatirlar.map((satir, idx) => (
           <div
             key={idx}
