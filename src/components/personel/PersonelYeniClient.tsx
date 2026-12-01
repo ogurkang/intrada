@@ -20,7 +20,6 @@ import {
   askerlikSuresiMetni,
   askerlikTarihGoster,
 } from '@/lib/askerlik-suresi'
-import IsoDateInput from '@/components/ui/IsoDateInput'
 
 const CINSIYET = ['Erkek', 'Kadın']
 const KAN_GRUBU = ['A Rh+', 'A Rh-', 'B Rh+', 'B Rh-', 'AB Rh+', 'AB Rh-', '0 Rh+', '0 Rh-']
@@ -196,20 +195,24 @@ export default function PersonelYeniClient({ mahalleKayitlari }: { mahalleKayitl
               <>
                 <div>
                   <label className={labelCls}>Askerlik Başlama Tarihi</label>
-                  <IsoDateInput
+                  <input
+                    key={`askerlik-baslama-${askerlikDurumu}`}
                     name="askerlik_baslama_tarihi"
+                    type="date"
                     className={inputCls}
-                    value={askerlikBaslama}
-                    onChange={setAskerlikBaslama}
+                    defaultValue={askerlikBaslama}
+                    onChange={e => setAskerlikBaslama(e.target.value)}
                   />
                 </div>
                 <div>
                   <label className={labelCls}>Askerlik Terhis Tarihi</label>
-                  <IsoDateInput
+                  <input
+                    key={`askerlik-terhis-${askerlikDurumu}`}
                     name="askerlik_terhis_tarihi"
+                    type="date"
                     className={inputCls}
-                    value={askerlikTerhis}
-                    onChange={setAskerlikTerhis}
+                    defaultValue={askerlikTerhis}
+                    onChange={e => setAskerlikTerhis(e.target.value)}
                   />
                 </div>
                 <div className="col-span-2 lg:col-span-4">

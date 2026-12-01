@@ -20,7 +20,6 @@ import {
   askerlikSuresiMetni,
   askerlikTarihGoster,
 } from '@/lib/askerlik-suresi'
-import IsoDateInput from '@/components/ui/IsoDateInput'
 import { TASINIR_GOREVI_OPTIONS } from '@/lib/tasinir-gorevi'
 import { thHizmetAlaniGosterMi } from '@/lib/th-hizmet-yili'
 
@@ -215,19 +214,23 @@ export default function PersonelKisiselDuzenleClient({
               <>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">Askerlik Başlama</label>
-                  <IsoDateInput
+                  <input
+                    key={`askerlik-baslama-${askerlikDurumu}`}
                     name="askerlik_baslama_tarihi"
-                    value={askerlikBaslama}
-                    onChange={setAskerlikBaslama}
+                    type="date"
+                    defaultValue={askerlikBaslama}
+                    onChange={e => setAskerlikBaslama(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
                   />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">Askerlik Terhis</label>
-                  <IsoDateInput
+                  <input
+                    key={`askerlik-terhis-${askerlikDurumu}`}
                     name="askerlik_terhis_tarihi"
-                    value={askerlikTerhis}
-                    onChange={setAskerlikTerhis}
+                    type="date"
+                    defaultValue={askerlikTerhis}
+                    onChange={e => setAskerlikTerhis(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
                   />
                 </div>

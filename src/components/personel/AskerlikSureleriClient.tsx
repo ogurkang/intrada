@@ -12,7 +12,6 @@ import {
 } from '@/lib/askerlik-suresi'
 import type { AskerlikSureSatir } from '@/lib/askerlik-sureleri-data'
 import type { AskerlikSureKayit } from '@/app/(dashboard)/personel/askerlik-sureleri/actions'
-import IsoDateInput from '@/components/ui/IsoDateInput'
 
 type FormDeger = {
   askerlik_durumu: string
@@ -26,7 +25,7 @@ interface Props {
   onTopluKaydet: (satirlar: AskerlikSureKayit[]) => Promise<{ hata?: string; kaydedilen?: number }>
 }
 
-/** Kişisel bilgiler düzenleme ile aynı tarih input sınıfları */
+/** Doğum tarihi / kişisel düzenleme ile aynı uncontrolled type="date" sınıfları */
 const tarihInputCls =
   'w-full min-w-[12rem] px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 disabled:bg-slate-50'
 
@@ -82,19 +81,23 @@ function AskerlikAlanlar({
         <>
           <label className="text-xs text-slate-600 min-w-[12rem]">
             BT
-            <IsoDateInput
-              value={v.askerlik_baslama_tarihi}
+            <input
+              key={`${p.sicil_no}-bt-${v.askerlik_durumu}`}
+              type="date"
+              defaultValue={v.askerlik_baslama_tarihi || ''}
               disabled={disabled}
-              onChange={iso => onPatch({ askerlik_baslama_tarihi: iso })}
+              onChange={e => onPatch({ askerlik_baslama_tarihi: e.target.value })}
               className={`mt-1 ${tarihInputCls}`}
             />
           </label>
           <label className="text-xs text-slate-600 min-w-[12rem]">
             TT
-            <IsoDateInput
-              value={v.askerlik_terhis_tarihi}
+            <input
+              key={`${p.sicil_no}-tt-${v.askerlik_durumu}`}
+              type="date"
+              defaultValue={v.askerlik_terhis_tarihi || ''}
               disabled={disabled}
-              onChange={iso => onPatch({ askerlik_terhis_tarihi: iso })}
+              onChange={e => onPatch({ askerlik_terhis_tarihi: e.target.value })}
               className={`mt-1 ${tarihInputCls}`}
             />
           </label>
