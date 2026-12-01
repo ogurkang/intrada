@@ -7,6 +7,13 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-01-gorev-ekle-ic-kaydirma',
+    baslik: '1 Aralık 2026 — Görev Ekle iç kaydırma kaldırıldı',
+    maddeler: [
+      'ADABEL Görev Ekle ekranındaki iç kaydırma çubuğu kaldırıldı; yalnızca sayfa kaydırıcısı kullanılır.',
+    ],
+  },
+  {
     id: '2026-12-01-form-layout-maliyet-tanim-buton',
     baslik: '1 Aralık 2026 — Form düzeni ve maliyet tanım düğmeleri',
     maddeler: [

@@ -68,7 +68,7 @@ export default function AdabelGorevTopluEkleForm({
           {sunucuHata}
         </div>
       )}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[70vh] overflow-y-auto pr-1">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {ekleSatirlar.map((satir, idx) => (
           <div
             key={idx}
