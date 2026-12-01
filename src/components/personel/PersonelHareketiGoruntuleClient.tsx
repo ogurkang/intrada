@@ -60,14 +60,8 @@ export default function PersonelHareketiGoruntuleClient({
   async function handleExcelIndir() {
     try {
       const belge = await import('@/lib/personel-hareket-belge')
-      const { askerlikDurumuGoster } = await import('@/lib/askerlik-suresi')
-      const askerlik =
-        askerlikMetni
-        || askerlikDurumuGoster(
-          personel.askerlik_durumu,
-          personel.askerlik_baslama_tarihi,
-          personel.askerlik_terhis_tarihi,
-        )
+      const { personelHareketAskerlikMetni } = await import('@/lib/personel-hareket-yan-alanlar')
+      const askerlik = askerlikMetni || personelHareketAskerlikMetni(personel)
       const veri = belge.personelHareketFormVerisiKayittan({
         personel,
         hareket,
@@ -147,11 +141,7 @@ export default function PersonelHareketiGoruntuleClient({
             <AlanGoster etiket="7. Öğrenim Durumu" deger={ogrenimDurumu ?? ''} />
             <AlanGoster
               etiket="8. Askerlik Durumu"
-              deger={
-                askerlikMetni
-                || personel.askerlik_durumu
-                || ''
-              }
+              deger={askerlikMetni || personel.askerlik_durumu || ''}
             />
           </div>
         </div>

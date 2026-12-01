@@ -1,8 +1,12 @@
 import type { Tables } from '@/types/database'
 import { yukleGidisAyrilisNedenleri } from '@/lib/hareket-tanim-gidis'
 import { terfiKaydiBul } from '@/lib/terfi-kadro-esleme'
-import { askerlikDurumuGoster } from '@/lib/askerlik-suresi'
-import { toGgAayyyy } from '@/lib/tarih'
+import {
+  personelHareketAskerlikMetni,
+  personelHareketOgrenimDurumuMetni,
+  yuklePersonelHareketImzaAdlari,
+  type PersonelHareketOgrenimSatir,
+} from '@/lib/personel-hareket-yan-alanlar'
 
 type KH = Tables<'kadro_hareketleri'>
 type TH = Tables<'terfi_hareketleri'>
@@ -203,80 +207,13 @@ export async function yuklePersonelHareketDegistirVeri(
     adMap[c.sicil_no] = c.ad_soyad ?? c.sicil_no
   })
 
-  const ogrenim = (ogrenimRes.data ?? [])[0] as {
-    ogrenim_turu?: string | null
-    okul_adi?: string | null
-    bolum?: string | null
-    meslegi?: string | null
-    mezuniyet_tarihi?: string | null
-    mezuniyet_yili?: number | null
-    varsayilan?: boolean | null
-  } | undefined
-  const ogrenimParcalar: string[] = []
-  if (ogrenim?.ogrenim_turu) ogrenimParcalar.push(String(ogrenim.ogrenim_turu))
-  if (ogrenim?.okul_adi) ogrenimParcalar.push(String(ogrenim.okul_adi))
-  if (ogrenim?.bolum) ogrenimParcalar.push(String(ogrenim.bolum))
-  if (ogrenim?.meslegi) ogrenimParcalar.push(String(ogrenim.meslegi))
-  const mezuniyet =
-    ogrenim?.mezuniyet_tarihi
-      ? toGgAayyyy(ogrenim.mezuniyet_tarihi)
-      : ogrenim?.mezuniyet_yili
-        ? `01.01.${ogrenim.mezuniyet_yili}`
-        : ''
-  if (mezuniyet) ogrenimParcalar.push(`Mezuniyet: ${mezuniyet}`)
-  if (ogrenim?.varsayilan) ogrenimParcalar.push('(Varsayılan Öğrenim)')
-  const ogrenimDurumu = ogrenimParcalar.length ? ogrenimParcalar.join(' — ') : null
+  const ogrenimDurumu = personelHareketOgrenimDurumuMetni(
+    (ogrenimRes.data ?? [])[0] as PersonelHareketOgrenimSatir | undefined,
+  )
 
   const ayrilisNedenleri = await yukleGidisAyrilisNedenleri(supabase)
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  let islemYapanAd = ''
-  if (user?.id) {
-    const { data: profil } = await supabase
-      .from('app_profiles')
-      .select('ad_soyad, sicil_no')
-      .eq('id', user.id)
-      .maybeSingle()
-    islemYapanAd = String(profil?.ad_soyad ?? '').trim()
-    if (!islemYapanAd && profil?.sicil_no) {
-      const { data: c } = await supabase
-        .from('calisan')
-        .select('ad_soyad')
-        .eq('sicil_no', profil.sicil_no)
-        .maybeSingle()
-      islemYapanAd = String(c?.ad_soyad ?? '').trim()
-    }
-  }
-
-  const { data: ikMudurKadro } = await supabase
-    .from('kadro_hareketleri')
-    .select('asil, gorev_unvani, kadro_unvani')
-    .is('ayrilis_tarihi', null)
-    .or(
-      'kadro_unvani.ilike.%İnsan Kaynakları ve Eğitim Müdürü%,gorev_unvani.ilike.%İnsan Kaynakları ve Eğitim Müdürü%,kadro_unvani.ilike.%İnsan Kaynakları%Müdür%,gorev_unvani.ilike.%İnsan Kaynakları%Müdür%',
-    )
-    .limit(5)
-  let ikMudurAd = ''
-  for (const row of ikMudurKadro ?? []) {
-    const unvan = `${row.kadro_unvani ?? ''} ${row.gorev_unvani ?? ''}`
-    if (/eğitim\s*müdür/i.test(unvan) || /insan\s*kaynakları.*müdür/i.test(unvan)) {
-      const sic = String(row.asil ?? '').trim()
-      if (!sic) continue
-      const { data: c } = await supabase.from('calisan').select('ad_soyad').eq('sicil_no', sic).maybeSingle()
-      ikMudurAd = String(c?.ad_soyad ?? '').trim()
-      if (ikMudurAd) break
-    }
-  }
-
-  const askerlikMetni = personel
-    ? askerlikDurumuGoster(
-        personel.askerlik_durumu,
-        (personel as Tables<'calisan'>).askerlik_baslama_tarihi,
-        (personel as Tables<'calisan'>).askerlik_terhis_tarihi,
-      )
-    : ''
+  const { islemYapanAd, ikMudurAd } = await yuklePersonelHareketImzaAdlari(supabase)
+  const askerlikMetni = personelHareketAskerlikMetni(personel)
 
   return {
     personel,

@@ -1,9 +1,15 @@
-import { fetchAllCalisanOgrenim, fetchAllKadroHareketleri } from '@/lib/supabase-sayfala'
+import { fetchAllKadroHareketleri } from '@/lib/supabase-sayfala'
 import { createClient } from '@/lib/supabase/server'
 import { notFound, redirect } from 'next/navigation'
 import PersonelHareketiGoruntuleClient from '@/components/personel/PersonelHareketiGoruntuleClient'
 import { kadroRolDogrula, sentetikHareketKadrodan } from '@/lib/personel-hareket-kadro'
 import { personelHareketIslemNo } from '@/lib/personel-hareket-islem-no'
+import {
+  personelHareketAskerlikMetni,
+  personelHareketOgrenimDurumuMetni,
+  yuklePersonelHareketImzaAdlari,
+  type PersonelHareketOgrenimSatir,
+} from '@/lib/personel-hareket-yan-alanlar'
 import type { Tables } from '@/types/database'
 
 type PH = Tables<'personel_hareketleri'>
@@ -117,9 +123,17 @@ export default async function PersonelHareketiGoruntulePage({
 
   if (!sicil_no) sicil_no = idText
 
-  const [{ data: calisan }, { data: ogrenimRows }] = await Promise.all([
+  const [{ data: calisan }, { data: ogrenimRows }, imzaAdlari] = await Promise.all([
     supabase.from('calisan').select('*').eq('sicil_no', sicil_no).maybeSingle(),
-    supabase.from('calisan_ogrenim').select('ogrenim_turu').eq('sicil_no', sicil_no).eq('aktif', true).limit(1),
+    supabase
+      .from('calisan_ogrenim')
+      .select('ogrenim_turu, okul_adi, bolum, meslegi, mezuniyet_tarihi, mezuniyet_yili, varsayilan, kayit_zamani')
+      .eq('sicil_no', sicil_no)
+      .eq('aktif', true)
+      .order('varsayilan', { ascending: false })
+      .order('kayit_zamani', { ascending: false })
+      .limit(1),
+    yuklePersonelHareketImzaAdlari(supabase),
   ])
 
   if (!calisan) notFound()
@@ -173,7 +187,10 @@ export default async function PersonelHareketiGoruntulePage({
     ? (await supabase.from('calisan').select('ad_soyad').eq('sicil_no', hareket.teklif_eden).maybeSingle()).data?.ad_soyad ?? hareket.teklif_eden
     : ''
 
-  const ogrenimDurumu = (ogrenimRows ?? [])[0]?.ogrenim_turu ?? null
+  const ogrenimDurumu = personelHareketOgrenimDurumuMetni(
+    (ogrenimRows ?? [])[0] as PersonelHareketOgrenimSatir | undefined,
+  )
+  const askerlikMetni = personelHareketAskerlikMetni(calisan as Calisan)
   const degistirKadroId = kadroIdGosterim ?? seciliKadroId
   const degistirRol = kadroRolGosterim || seciliRol
   const degistirHref = Number.isFinite(degistirKadroId) && (degistirKadroId as number) > 0
@@ -188,6 +205,9 @@ export default async function PersonelHareketiGoruntulePage({
       islemNo={islemNo}
       teklifEdenAd={teklifAd}
       ogrenimDurumu={ogrenimDurumu}
+      askerlikMetni={askerlikMetni}
+      islemYapanAd={imzaAdlari.islemYapanAd}
+      ikMudurAd={imzaAdlari.ikMudurAd}
       degistirHref={degistirHref}
     />
   )

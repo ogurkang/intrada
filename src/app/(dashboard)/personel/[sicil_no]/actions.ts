@@ -461,7 +461,9 @@ export async function personelHareketiGuncelle(
 
 function mezIso(val: string | null | undefined): string | null {
   if (!val?.trim()) return null
-  return ggAayyyyToIso(val.trim().replace(/\//g, '.'))
+  const t = val.trim()
+  if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10)
+  return ggAayyyyToIso(t.replace(/\//g, '.'))
 }
 
 async function digerOgrenimVarsayilanKapat(

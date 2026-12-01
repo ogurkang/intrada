@@ -56,7 +56,14 @@ export function askerlikSuresiMetni(
   return parcalar.join(', ')
 }
 
-/** PH / Excel satırı: durum + varsa süre. */
+function tarihKisa(s: string | null | undefined): string {
+  const t = String(s ?? '').trim().slice(0, 10)
+  const m = t.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (m) return `${m[3]}.${m[2]}.${m[1]}`
+  return String(s ?? '').trim()
+}
+
+/** PH / Excel satırı: durum + BT:/TT: (boş olsa da) + varsa süre. */
 export function askerlikDurumuGoster(
   durum: string | null | undefined,
   baslama?: string | null,
@@ -65,6 +72,9 @@ export function askerlikDurumuGoster(
   const d = String(durum ?? '').trim()
   if (!d) return ''
   if (!askerlikTarihGoster(d)) return d
+  const bt = tarihKisa(baslama)
+  const tt = tarihKisa(terhis)
   const sure = askerlikSuresiMetni(baslama, terhis)
-  return sure ? `${d} (${sure})` : d
+  const tarihSatir = `BT: ${bt} TT: ${tt}`.replace(/\s+/g, ' ').trim()
+  return sure ? `${d} ${tarihSatir} (${sure})` : `${d} ${tarihSatir}`
 }

@@ -224,12 +224,12 @@ export default function OgrenimYeniClient({
               />
             </label>
             <label className="text-xs text-slate-600">
-              Mezuniyet (gg.aa.yyyy)
+              Mezuniyet Tarihi
               <input
-                className="mt-1 w-full border rounded-lg px-2 py-1.5 text-sm tabular-nums"
-                placeholder="gg.aa.yyyy"
-                value={row.mezuniyet_tarihi ?? ''}
-                onChange={(e) => satirDegistir(idx, { mezuniyet_tarihi: e.target.value.trim() || null })}
+                type="date"
+                className="mt-1 w-full border rounded-lg px-2 py-1.5 text-sm"
+                value={(row.mezuniyet_tarihi ?? '').toString().slice(0, 10)}
+                onChange={(e) => satirDegistir(idx, { mezuniyet_tarihi: e.target.value || null })}
               />
             </label>
             <label className="flex items-center gap-2 text-sm text-slate-700 mt-6 md:col-span-2 xl:col-span-1">

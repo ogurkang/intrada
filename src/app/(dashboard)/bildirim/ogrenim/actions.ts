@@ -12,7 +12,10 @@ function str(fd: FormData, key: string): string | null {
 
 function mezuniyetFromForm(val: string | null | undefined): string | null {
   if (!val?.trim()) return null
-  return ggAayyyyToIso(val.trim().replace(/\//g, '.'))
+  const t = val.trim()
+  // type="date" → yyyy-mm-dd; eski metin girişleri gg.aa.yyyy
+  if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10)
+  return ggAayyyyToIso(t.replace(/\//g, '.'))
 }
 
 type SupabaseServer = Awaited<ReturnType<typeof createClient>>

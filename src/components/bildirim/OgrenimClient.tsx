@@ -34,9 +34,12 @@ function mezuniyetGoster(row: Ogrenim): string {
   return '—'
 }
 
+/** type="date" için yyyy-mm-dd (kıdem tarihi gibi). */
 function mezuniyetInput(row: Ogrenim): string {
-  const g = mezuniyetGoster(row)
-  return g === '—' ? '' : g
+  const raw = String(row.mezuniyet_tarihi ?? '').trim()
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10)
+  if (row.mezuniyet_yili) return `${row.mezuniyet_yili}-01-01`
+  return ''
 }
 
 type TopluForm = {
@@ -360,10 +363,10 @@ export default function OgrenimClient({
                       </td>
                       <td className="px-2 py-2">
                         <input
+                          type="date"
                           value={t.mezuniyet_tarihi}
                           onChange={e => setToplu(prev => ({ ...prev, [row.id]: { ...t, mezuniyet_tarihi: e.target.value } }))}
-                          placeholder="gg.aa.yyyy"
-                          className="w-28 px-1 py-1 border border-slate-300 rounded text-xs"
+                          className="w-32 px-1 py-1 border border-slate-300 rounded text-xs"
                         />
                       </td>
                       <td className="px-2 py-2 text-center">
@@ -502,12 +505,11 @@ export default function OgrenimClient({
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Mezuniyet Tarihi (gg.aa.yyyy)</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Mezuniyet Tarihi</label>
                 <input
                   name="mezuniyet_tarihi"
-                  type="text"
-                  placeholder="gg.aa.yyyy"
-                  defaultValue={k.mezuniyet_tarihi ? formatGGAAYYYY(k.mezuniyet_tarihi) : ''}
+                  type="date"
+                  defaultValue={mezuniyetInput(k)}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
                 />
               </div>

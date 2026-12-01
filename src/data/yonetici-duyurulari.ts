@@ -7,6 +7,14 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-01-ph-excel-ogrenim-askerlik',
+    baslik: '1 Aralık 2026 — Personel Hareketleri Excel düzeni',
+    maddeler: [
+      'Personel Hareketleri Excel’inde hareket tipi işaretleri/etiketleri, öğrenim ve askerlik satırları (BT:/TT:, metin kaydır) hem mevcut kayıt Görüntüle → Excel hem Değiştir akışında aynı şekilde doldurulur.',
+      'Öğrenim Bildirimi’nde mezuniyet tarihi kıdem tarihi gibi tarih seçici ile girilir.',
+    ],
+  },
+  {
     id: '2026-11-30-ph-atanma-adabel-gorev',
     baslik: '30 Kasım 2026 — Personel Hareketleri ve ADABEL Görev Bilgileri',
     maddeler: [

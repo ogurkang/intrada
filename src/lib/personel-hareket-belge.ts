@@ -356,16 +356,45 @@ export function personelHareketExcelDoldurExcelJs(ws: Worksheet, v: PersonelHare
   const force = (addr: string, value: string) => {
     ws.getCell(addr).value = value
   }
-  const mark = (addr: string, on: boolean) => {
-    if (!on) return
-    ws.getCell(addr).value = 'X'
+  // 5. satır: eski checkbox kutularını/birleştirmeleri temizle, etiket + sağa yaslı X
+  const merges = [...(((ws as unknown as { model?: { merges?: string[] } }).model?.merges) ?? [])]
+  for (const m of merges) {
+    if (/^[A-L]5:[A-L]5$/i.test(m)) {
+      try {
+        ws.unMergeCells(m)
+      } catch {
+        /* yoksa geç */
+      }
+    }
+  }
+  for (let col = 1; col <= 12; col++) {
+    const cell = ws.getCell(5, col)
+    cell.value = null
+    cell.border = {}
+    cell.alignment = { horizontal: 'left', vertical: 'middle' }
   }
 
-  // Checkbox hücreleri (etiket hücrelerine yazılmaz)
-  mark('B5', v.hareketTipiSecim === 'IlkAtanma')
-  mark('D5', v.hareketTipiSecim === 'Atanma')
-  mark('F5', v.hareketTipiSecim === 'YerDegistirme')
-  mark('J5', v.hareketTipiSecim === 'Yukselme')
+  const etiket = (addr: string, text: string) => {
+    const cell = ws.getCell(addr)
+    cell.value = text
+    cell.border = {}
+    cell.alignment = { horizontal: 'left', vertical: 'middle' }
+  }
+  const markSag = (addr: string, on: boolean) => {
+    const cell = ws.getCell(addr)
+    cell.value = on ? 'X' : null
+    cell.border = {}
+    cell.alignment = { horizontal: 'right', vertical: 'middle' }
+  }
+
+  etiket('B5', 'İlk Atanma')
+  etiket('E5', 'Atanma')
+  etiket('H5', 'Yer Değiştirme')
+  etiket('L5', 'Yükselme')
+  markSag('A5', v.hareketTipiSecim === 'IlkAtanma')
+  markSag('D5', v.hareketTipiSecim === 'Atanma')
+  markSag('G5', v.hareketTipiSecim === 'YerDegistirme')
+  markSag('K5', v.hareketTipiSecim === 'Yukselme')
 
   set('A8', v.personel.ad_soyad)
   set('F8', v.personel.sicil_no)
@@ -374,7 +403,16 @@ export function personelHareketExcelDoldurExcelJs(ws: Worksheet, v: PersonelHare
   set('F10', v.adaylik_suresi)
   // 6. Asalet Tarihi — bilinçli boş
   set('A12', v.ogrenimDurumu)
+  {
+    const c = ws.getCell('A12')
+    c.alignment = { ...(c.alignment ?? {}), wrapText: true, vertical: 'top' }
+  }
+  ws.getRow(12).height = 30
   set('J12', v.askerlikMetni || v.personel.askerlik_durumu)
+  {
+    const c = ws.getCell('J12')
+    c.alignment = { ...(c.alignment ?? {}), wrapText: true, vertical: 'top' }
+  }
 
   set('A14', v.eski.sinif)
   set('H14', v.yeni.sinif)
