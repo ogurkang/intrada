@@ -50,6 +50,8 @@ export function sentetikHareketKadrodan(
     yeni_igz: null,
     yeni_ek_odeme: null,
     yeni_ek_gosterge: null,
+    eski_sds_orani: null,
+    yeni_sds_orani: null,
     dayanak: null,
     aciklama: kadro.aciklama ?? null,
     teklif_eden: null,

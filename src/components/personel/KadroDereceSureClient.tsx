@@ -3,23 +3,13 @@
 import Link from 'next/link'
 import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import type { Tables } from '@/types/database'
 import { personelDetayHref } from '@/lib/personel-link'
 import type { KadroDereceSureKayit } from '@/app/(dashboard)/personel/kadro-derece-suresi/actions'
+import type { KadroDereceSureSatir } from '@/lib/kadro-derece-sure-data'
 import { trNormalize } from '@/lib/turkce-search'
 import { karsilastirStatuSonraSicilAd } from '@/lib/statu-liste-siralama'
 
-export type HizmetSureListeSatir = Pick<
-  Tables<'calisan'>,
-  | 'sicil_no'
-  | 'public_id'
-  | 'ad_soyad'
-  | 'tckn'
-  | 'gorev_turu'
-  | 'hizmet_suresi_yil'
-  | 'hizmet_suresi_ay'
-  | 'hizmet_suresi_gun'
-> & { statuEtiket: string }
+export type HizmetSureListeSatir = KadroDereceSureSatir
 
 function hizmetStr(n: number | null | undefined): string {
   return String(n ?? 0)
@@ -179,7 +169,7 @@ export default function KadroDereceSureClient({
       setTopluHata('Değişiklik yapılmadı.')
       return
     }
-    const satirlar: HizmetSureGirisSatir[] = degistirilmis.map(p => {
+    const satirlar: KadroDereceSureKayit[] = degistirilmis.map(p => {
       const l = topluVeri[p.sicil_no] ?? {}
       return {
         sicil_no: p.sicil_no,

@@ -101,9 +101,7 @@ export default async function PersonelDuzenlePage({ params, searchParams }: Prop
           {calisan.ad_soyad}
         </Link>
         <span className="text-slate-300">/</span>
-        <span className="text-slate-800 font-medium">
-          {modu === 'gorevlendirme' ? 'Görevlendirme Düzenle' : 'Düzenle'}
-        </span>
+        <span className="text-slate-800 font-medium">Düzenle</span>
       </nav>
 
       <PersonelKisiselDuzenleClient
