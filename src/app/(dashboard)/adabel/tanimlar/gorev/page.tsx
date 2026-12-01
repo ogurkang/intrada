@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
-import BasitTanimClient from '@/components/tanimlar/BasitTanimClient'
-import { adabelGorevEkle, adabelGorevGuncelle, adabelGorevToggleAktif } from './actions'
+import AdabelGorevTanimClient from '@/components/tanimlar/AdabelGorevTanimClient'
+import { adabelGorevGuncelle, adabelGorevToggleAktif, adabelGorevTopluEkle } from './actions'
 
 type GorevTanim = { id: number; isim: string; aktif: boolean; created_at?: string }
 
@@ -44,19 +44,16 @@ export default async function AdabelGorevTanimPage() {
       )}
 
       <p className="mb-4 text-sm text-slate-600">
-        Buradaki görevler ADABEL Personeli kartındaki «Görevi» alanına düşer.{' '}
+        Tanımlar ADABEL Personeli kartındaki «Görevi» alanına düşer.{' '}
         <Link href="/firma-calisanlar" className="font-medium text-slate-800 underline underline-offset-2">
           ADABEL Personeli
         </Link>
       </p>
 
-      <BasitTanimClient<GorevTanim>
-        baslik="Görev Tanımları"
+      <AdabelGorevTanimClient
         data={kayitlar}
-        nameField="isim"
-        nameLabel="Görev Adı"
-        onAdd={adabelGorevEkle}
-        onUpdate={adabelGorevGuncelle}
+        onTopluEkle={adabelGorevTopluEkle}
+        onGuncelle={adabelGorevGuncelle}
         onToggle={adabelGorevToggleAktif}
       />
     </div>

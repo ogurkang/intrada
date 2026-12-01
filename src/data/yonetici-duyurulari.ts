@@ -7,6 +7,14 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-01-adabel-gorev-toplu-ekle',
+    baslik: '1 Aralık 2026 — ADABEL Görev Tanımları toplu ekleme',
+    maddeler: [
+      'Görev Tanımları ekranı yenilendi: tam genişlikte toplu ekleme alanı (her satıra bir görev); modal «Yeni Ekle» kaldırıldı.',
+      'Eski görev tanımları temizlenir; listeyi toplu ekleme ile yeniden doldurun. Migration: 20261201170000_adabel_gorev_tanim_temizle.sql',
+    ],
+  },
+  {
     id: '2026-12-01-adabel-gorev-tanim-hakedis',
     baslik: '1 Aralık 2026 — ADABEL Görev Tanımları ve Hakediş Müdürlüğü',
     maddeler: [
