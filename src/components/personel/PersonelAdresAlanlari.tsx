@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import type { MahalleTanimSatir } from '@/lib/personel-adres'
 import AdresIlIlceSecim from '@/components/tanimlar/AdresIlIlceSecim'
+import { baslikYazimBlur } from '@/lib/tr-baslik-yazim-dom'
 
 type Props = {
   mahalleKayitlari: MahalleTanimSatir[]
@@ -120,6 +121,7 @@ export default function PersonelAdresAlanlari({
           rows={compact ? 1 : 2}
           defaultValue={initialAdresDetay ?? ''}
           placeholder="Mahalle dışındaki adres detayı"
+          onBlur={baslikYazimBlur}
           className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-slate-500"
         />
       </div>

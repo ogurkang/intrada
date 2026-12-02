@@ -22,6 +22,7 @@ import {
 } from '@/lib/askerlik-suresi'
 import { TASINIR_GOREVI_OPTIONS } from '@/lib/tasinir-gorevi'
 import { thHizmetAlaniGosterMi } from '@/lib/th-hizmet-yili'
+import { baslikYazimBlur } from '@/lib/tr-baslik-yazim-dom'
 
 type Calisan = Tables<'calisan'>
 type CalisanGenisletilmis = Calisan & {
@@ -134,7 +135,7 @@ export default function PersonelKisiselDuzenleClient({
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Adı Soyadı *</label>
-              <input name="ad_soyad" defaultValue={calisan.ad_soyad} required
+              <input name="ad_soyad" defaultValue={calisan.ad_soyad} required onBlur={baslikYazimBlur}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
             </div>
             <div>
@@ -176,17 +177,17 @@ export default function PersonelKisiselDuzenleClient({
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Doğum Yeri</label>
-              <input name="dogum_yeri" defaultValue={calisan.dogum_yeri ?? ''}
+              <input name="dogum_yeri" defaultValue={calisan.dogum_yeri ?? ''} onBlur={baslikYazimBlur}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Anne Adı</label>
-              <input name="anne_adi" defaultValue={calisan.anne_adi ?? ''}
+              <input name="anne_adi" defaultValue={calisan.anne_adi ?? ''} onBlur={baslikYazimBlur}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Baba Adı</label>
-              <input name="baba_adi" defaultValue={calisan.baba_adi ?? ''}
+              <input name="baba_adi" defaultValue={calisan.baba_adi ?? ''} onBlur={baslikYazimBlur}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
             </div>
             <div>
@@ -262,7 +263,7 @@ export default function PersonelKisiselDuzenleClient({
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Yakını</label>
-              <input name="yakini" defaultValue={calisan.yakini ?? ''}
+              <input name="yakini" defaultValue={calisan.yakini ?? ''} onBlur={baslikYazimBlur}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
             </div>
             <div>
@@ -287,6 +288,7 @@ export default function PersonelKisiselDuzenleClient({
                   name="gorev_yeri"
                   defaultValue={calisan.gorev_yeri ?? ''}
                   placeholder="Örn. şube, servis, birim"
+                  onBlur={baslikYazimBlur}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
                 />
               </div>

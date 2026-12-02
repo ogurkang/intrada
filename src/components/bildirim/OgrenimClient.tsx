@@ -11,6 +11,8 @@ import { ogrenimAuditDegerGoster, ogrenimAuditDiffSatirlari } from '@/lib/ogreni
 import { sortBildirimOgrenimList } from '@/lib/ogrenim-sira'
 import type { OgrenimTopluSatir } from '@/app/(dashboard)/bildirim/ogrenim/actions'
 import type { Tables } from '@/types/database'
+import { baslikYazimBlur } from '@/lib/tr-baslik-yazim-dom'
+import { trBaslikYazim } from '@/lib/tr-baslik-yazim'
 
 type Ogrenim = Tables<'calisan_ogrenim'> & {
   ad_soyad?: string | null
@@ -344,12 +346,14 @@ export default function OgrenimClient({
                         <input
                           value={t.okul_adi}
                           onChange={e => setToplu(prev => ({ ...prev, [row.id]: { ...t, okul_adi: e.target.value } }))}
+                          onBlur={e => setToplu(prev => ({ ...prev, [row.id]: { ...t, okul_adi: trBaslikYazim(e.target.value) } }))}
                           placeholder="Okul"
                           className="w-full min-w-[7rem] px-1 py-1 border border-slate-300 rounded text-xs mb-1"
                         />
                         <input
                           value={t.bolum}
                           onChange={e => setToplu(prev => ({ ...prev, [row.id]: { ...t, bolum: e.target.value } }))}
+                          onBlur={e => setToplu(prev => ({ ...prev, [row.id]: { ...t, bolum: trBaslikYazim(e.target.value) } }))}
                           placeholder="Bölüm"
                           className="w-full px-1 py-1 border border-slate-300 rounded text-xs"
                         />
@@ -358,6 +362,7 @@ export default function OgrenimClient({
                         <input
                           value={t.meslegi}
                           onChange={e => setToplu(prev => ({ ...prev, [row.id]: { ...t, meslegi: e.target.value } }))}
+                          onBlur={e => setToplu(prev => ({ ...prev, [row.id]: { ...t, meslegi: trBaslikYazim(e.target.value) } }))}
                           className="w-full min-w-[6rem] px-1 py-1 border border-slate-300 rounded text-xs"
                         />
                       </td>
@@ -485,6 +490,7 @@ export default function OgrenimClient({
                 <input
                   name="okul_adi"
                   defaultValue={k.okul_adi ?? ''}
+                  onBlur={baslikYazimBlur}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
                 />
               </div>
@@ -493,6 +499,7 @@ export default function OgrenimClient({
                 <input
                   name="bolum"
                   defaultValue={k.bolum ?? ''}
+                  onBlur={baslikYazimBlur}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
                 />
               </div>
@@ -501,6 +508,7 @@ export default function OgrenimClient({
                 <input
                   name="meslegi"
                   defaultValue={k.meslegi ?? ''}
+                  onBlur={baslikYazimBlur}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
                 />
               </div>

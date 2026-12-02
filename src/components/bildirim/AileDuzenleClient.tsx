@@ -4,6 +4,8 @@ import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { AileBilgisi, Cocuk } from './AileClient'
+import { baslikYazimBlur } from '@/lib/tr-baslik-yazim-dom'
+import { trBaslikYazim } from '@/lib/tr-baslik-yazim'
 
 const MEDENI_HAL_TABAN = ['Evli', 'Bekar'] as const
 const IS_DURUMU = ['Çalışıyor', 'Çalışmıyor', 'Emekli', 'Serbest Meslek', 'Diğer']
@@ -76,7 +78,7 @@ export default function AileDuzenleClient({ kayit, onKaydet }: Props) {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block text-xs text-slate-600 mb-1">Ad Soyad</label>
-            <input name="esin_ad_soyad" defaultValue={kayit.esin_ad_soyad ?? ''}
+            <input name="esin_ad_soyad" defaultValue={kayit.esin_ad_soyad ?? ''} onBlur={baslikYazimBlur}
               className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
           </div>
           <div>
@@ -120,6 +122,7 @@ export default function AileDuzenleClient({ kayit, onKaydet }: Props) {
             <div>
               <label className="block text-xs text-slate-500 mb-1">Ad Soyad</label>
               <input value={c.ad_soyad} onChange={e => cocukGuncelle(i, 'ad_soyad', e.target.value)}
+                onBlur={e => cocukGuncelle(i, 'ad_soyad', trBaslikYazim(e.target.value))}
                 placeholder="Ad soyad" required
                 className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-slate-400" />
             </div>
@@ -146,6 +149,7 @@ export default function AileDuzenleClient({ kayit, onKaydet }: Props) {
             <div>
               <label className="block text-xs text-slate-500 mb-1">Baba Adı</label>
               <input value={c.baba_adi ?? ''} onChange={e => cocukGuncelle(i, 'baba_adi', e.target.value)}
+                onBlur={e => cocukGuncelle(i, 'baba_adi', trBaslikYazim(e.target.value))}
                 placeholder="Baba adı"
                 className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-slate-400" />
             </div>
@@ -153,6 +157,7 @@ export default function AileDuzenleClient({ kayit, onKaydet }: Props) {
               <div className="flex-1">
                 <label className="block text-xs text-slate-500 mb-1">Ana Adı</label>
                 <input value={c.ana_adi ?? ''} onChange={e => cocukGuncelle(i, 'ana_adi', e.target.value)}
+                  onBlur={e => cocukGuncelle(i, 'ana_adi', trBaslikYazim(e.target.value))}
                   placeholder="Anne adı"
                   className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-slate-400" />
               </div>

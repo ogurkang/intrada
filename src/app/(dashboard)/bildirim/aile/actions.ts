@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import type { Json } from '@/types/database'
 import { writePersonelAuditLogSafe } from '@/lib/personel-audit'
 import { aileAuditSnapshot } from '@/lib/aile-audit'
+import { trBaslikYazimNullable, trBaslikCocuklarJson } from '@/lib/tr-baslik-yazim'
 
 function str(fd: FormData, key: string): string | null {
   const v = String(fd.get(key) ?? '').trim()
@@ -33,11 +34,11 @@ export async function aileKaydet(fd: FormData): Promise<{ hata?: string }> {
   const payload = {
     sicil_no,
     medeni_hal:    str(fd, 'medeni_hal'),
-    esin_ad_soyad: str(fd, 'esin_ad_soyad'),
+    esin_ad_soyad: trBaslikYazimNullable(str(fd, 'esin_ad_soyad')),
     esin_tckn:     str(fd, 'esin_tckn'),
     is_durumu:     str(fd, 'is_durumu'),
     gelir_durumu:  str(fd, 'gelir_durumu'),
-    cocuklar_json,
+    cocuklar_json: trBaslikCocuklarJson(cocuklar_json) as Json,
   }
 
   const { error } = await supabase.from('aile_bildirimi').upsert(payload, { onConflict: 'sicil_no' })

@@ -6,6 +6,7 @@ import type { OgrenimSatirInput } from '@/app/(dashboard)/bildirim/ogrenim/actio
 import { ogrenimSatirlariEkle } from '@/app/(dashboard)/bildirim/ogrenim/actions'
 import OgrenimIsaretAciklama from '@/components/bildirim/OgrenimIsaretAciklama'
 import { broadcastIntradaRefresh } from '@/lib/intrada-tab-sync'
+import { trBaslikYazim } from '@/lib/tr-baslik-yazim'
 
 type Satir = OgrenimSatirInput
 
@@ -205,6 +206,7 @@ export default function OgrenimYeniClient({
                 className="mt-1 w-full border rounded-lg px-2 py-1.5 text-sm"
                 value={row.okul_adi ?? ''}
                 onChange={(e) => satirDegistir(idx, { okul_adi: e.target.value || null })}
+                onBlur={(e) => satirDegistir(idx, { okul_adi: trBaslikYazim(e.target.value) || null })}
               />
             </label>
             <label className="text-xs text-slate-600">
@@ -213,6 +215,7 @@ export default function OgrenimYeniClient({
                 className="mt-1 w-full border rounded-lg px-2 py-1.5 text-sm"
                 value={row.bolum ?? ''}
                 onChange={(e) => satirDegistir(idx, { bolum: e.target.value || null })}
+                onBlur={(e) => satirDegistir(idx, { bolum: trBaslikYazim(e.target.value) || null })}
               />
             </label>
             <label className="text-xs text-slate-600">
@@ -221,6 +224,7 @@ export default function OgrenimYeniClient({
                 className="mt-1 w-full border rounded-lg px-2 py-1.5 text-sm"
                 value={row.meslegi ?? ''}
                 onChange={(e) => satirDegistir(idx, { meslegi: e.target.value || null })}
+                onBlur={(e) => satirDegistir(idx, { meslegi: trBaslikYazim(e.target.value) || null })}
               />
             </label>
             <label className="text-xs text-slate-600">

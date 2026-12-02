@@ -7,6 +7,14 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-02-tr-baslik-yazim',
+    baslik: '2 Aralık 2026 — Personel metinlerinde başlık yazımı',
+    maddeler: [
+      'Adı Soyadı, Doğum Yeri, Anne/Baba Adı, Yakını, Açık adres, Görev yeri, Okul adı, Bölüm, Mesleği ile eş ve çocuk ad alanlarında her kelime Türkçe büyük harfle başlar (küçük/büyük giriş otomatik düzeltilir).',
+      'Mevcut kayıtlardaki ilgili alanlar aynı kurala göre güncellendi.',
+    ],
+  },
+  {
     id: '2026-12-02-askerlik-memur-kadro-kidem',
     baslik: '2 Aralık 2026 — Askerlik / Kadro derece liste filtreleri',
     maddeler: [

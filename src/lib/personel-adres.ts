@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { trBaslikYazimNullable } from '@/lib/tr-baslik-yazim'
 
 export type MahalleTanimSatir = {
   id: number
@@ -49,7 +50,7 @@ export async function personelAdresDegerlerinden(
   | { mahalle_id: number | null; adres_detay: string | null; adresi: string | null }
   | { hata: string }
 > {
-  const detay = String(adres_detay ?? '').trim() || null
+  const detay = trBaslikYazimNullable(String(adres_detay ?? '').trim())
 
   if (mahalle_id == null) {
     return { mahalle_id: null, adres_detay: detay, adresi: detay }

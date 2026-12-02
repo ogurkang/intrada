@@ -7,12 +7,13 @@ import { gorevTuruTarihZorunlu } from '@/lib/gorev-bilgileri'
 import { personelAdresFormdan } from '@/lib/personel-adres'
 import { gorevYeriListeSenkronizeEt } from '@/lib/rapor-gorev-yerine-gore-liste-sync'
 import { askerlikTarihGoster } from '@/lib/askerlik-suresi'
+import { trBaslikYazim, trBaslikYazimNullable } from '@/lib/tr-baslik-yazim'
 
 export async function calisanEkle(
   formData: FormData
 ): Promise<{ hata?: string; sicil_no?: string; public_id?: string; gorev_yeri_liste_guncellendi?: boolean }> {
   const sicil_no = String(formData.get('sicil_no') ?? '').trim().toUpperCase()
-  const ad_soyad = String(formData.get('ad_soyad') ?? '').trim()
+  const ad_soyad = trBaslikYazim(String(formData.get('ad_soyad') ?? ''))
 
   if (!sicil_no) return { hata: 'Sicil numarası zorunludur.' }
   if (!ad_soyad) return { hata: 'Ad Soyad zorunludur.' }
@@ -56,13 +57,13 @@ export async function calisanEkle(
       kan_grubu:       str('kan_grubu'),
       telefon:         str('telefon'),
       e_posta:         str('e_posta'),
-      dogum_yeri:      str('dogum_yeri'),
-      anne_adi:        str('anne_adi'),
-      baba_adi:        str('baba_adi'),
+      dogum_yeri:      trBaslikYazimNullable(str('dogum_yeri')),
+      anne_adi:        trBaslikYazimNullable(str('anne_adi')),
+      baba_adi:        trBaslikYazimNullable(str('baba_adi')),
       mahalle_id:      adresSonuc.mahalle_id,
       adres_detay:     adresSonuc.adres_detay,
       adresi:          adresSonuc.adresi,
-      yakini:          str('yakini'),
+      yakini:          trBaslikYazimNullable(str('yakini')),
       yakini_telefonu: str('yakini_telefonu'),
       askerlik_durumu: str('askerlik_durumu'),
       askerlik_baslama_tarihi: askerlikTarihGoster(str('askerlik_durumu'))
@@ -76,7 +77,7 @@ export async function calisanEkle(
       hizmet_suresi_yil: hizmetDondur ? 0 : hs.yil,
       hizmet_suresi_ay: hizmetDondur ? 0 : hs.ay,
       hizmet_suresi_gun: hizmetDondur ? 0 : hs.gun,
-      gorev_yeri: str('gorev_yeri'),
+      gorev_yeri: trBaslikYazimNullable(str('gorev_yeri')),
       gorev_turu,
       gorev_turu_tarihi,
       gorev_turu_aciklama,

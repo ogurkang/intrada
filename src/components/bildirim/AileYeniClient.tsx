@@ -5,6 +5,8 @@ import Link from 'next/link'
 import PersonelAramaSecim, { type PersonelAramaOge } from '@/components/bildirim/PersonelAramaSecim'
 import type { Cocuk } from '@/components/bildirim/AileClient'
 import { broadcastIntradaRefresh } from '@/lib/intrada-tab-sync'
+import { baslikYazimBlur } from '@/lib/tr-baslik-yazim-dom'
+import { trBaslikYazim } from '@/lib/tr-baslik-yazim'
 
 interface Props {
   personeller: { sicil_no: string; ad_soyad: string }[]
@@ -115,7 +117,7 @@ export default function AileYeniClient({ personeller, onKaydet, sicilSaltOkunur 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label className="block text-xs text-slate-600 mb-1">Ad Soyad</label>
-                <input name="esin_ad_soyad"
+                <input name="esin_ad_soyad" onBlur={baslikYazimBlur}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
               </div>
               <div>
@@ -160,6 +162,7 @@ export default function AileYeniClient({ personeller, onKaydet, sicilSaltOkunur 
               <div>
                 <label className="block text-xs text-slate-500 mb-1">Ad Soyad</label>
                 <input value={c.ad_soyad} onChange={e => cocukGuncelle(i, 'ad_soyad', e.target.value)}
+                  onBlur={e => cocukGuncelle(i, 'ad_soyad', trBaslikYazim(e.target.value))}
                   className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-slate-400" />
               </div>
               <div>
@@ -184,12 +187,14 @@ export default function AileYeniClient({ personeller, onKaydet, sicilSaltOkunur 
               <div>
                 <label className="block text-xs text-slate-500 mb-1">Baba Adı</label>
                 <input value={c.baba_adi ?? ''} onChange={e => cocukGuncelle(i, 'baba_adi', e.target.value)}
+                  onBlur={e => cocukGuncelle(i, 'baba_adi', trBaslikYazim(e.target.value))}
                   className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-slate-400" />
               </div>
               <div className="flex gap-1 items-end">
                 <div className="flex-1 min-w-0">
                   <label className="block text-xs text-slate-500 mb-1">Ana Adı</label>
                   <input value={c.ana_adi ?? ''} onChange={e => cocukGuncelle(i, 'ana_adi', e.target.value)}
+                    onBlur={e => cocukGuncelle(i, 'ana_adi', trBaslikYazim(e.target.value))}
                     className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-slate-400" />
                 </div>
                 <button type="button" onClick={() => cocukSil(i)} className="mb-0.5 p-1.5 text-red-400 hover:text-red-600 rounded-lg">✕</button>

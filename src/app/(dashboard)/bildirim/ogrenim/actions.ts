@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { ggAayyyyToIso } from '@/lib/tarih'
 import { writePersonelAuditLogSafe } from '@/lib/personel-audit'
+import { trBaslikYazimNullable } from '@/lib/tr-baslik-yazim'
 
 function str(fd: FormData, key: string): string | null {
   const v = String(fd.get(key) ?? '').trim()
@@ -50,9 +51,9 @@ export async function ogrenimEkle(fd: FormData): Promise<{ hata?: string }> {
   const payload = {
     sicil_no,
     ogrenim_turu: str(fd, 'ogrenim_turu'),
-    okul_adi: str(fd, 'okul_adi'),
-    bolum: str(fd, 'bolum'),
-    meslegi: str(fd, 'meslegi'),
+    okul_adi: trBaslikYazimNullable(str(fd, 'okul_adi')),
+    bolum: trBaslikYazimNullable(str(fd, 'bolum')),
+    meslegi: trBaslikYazimNullable(str(fd, 'meslegi')),
     mezuniyet_yili: str(fd, 'mezuniyet_yili') ? parseInt(String(fd.get('mezuniyet_yili')), 10) : null,
     mezuniyet_tarihi: mezuniyetFromForm(str(fd, 'mezuniyet_tarihi')),
     varsayilan,
@@ -99,9 +100,9 @@ export async function ogrenimGuncelle(id: number, fd: FormData): Promise<{ hata?
 
   const payload = {
     ogrenim_turu: str(fd, 'ogrenim_turu'),
-    okul_adi: str(fd, 'okul_adi'),
-    bolum: str(fd, 'bolum'),
-    meslegi: str(fd, 'meslegi'),
+    okul_adi: trBaslikYazimNullable(str(fd, 'okul_adi')),
+    bolum: trBaslikYazimNullable(str(fd, 'bolum')),
+    meslegi: trBaslikYazimNullable(str(fd, 'meslegi')),
     mezuniyet_yili: str(fd, 'mezuniyet_yili') ? parseInt(String(fd.get('mezuniyet_yili')), 10) : null,
     mezuniyet_tarihi: mezuniyetFromForm(str(fd, 'mezuniyet_tarihi')),
     varsayilan,
@@ -214,9 +215,9 @@ export async function ogrenimSatirlariEkle(
     const payload = {
       sicil_no,
       ogrenim_turu: s.ogrenim_turu || null,
-      okul_adi: s.okul_adi,
-      bolum: s.bolum,
-      meslegi: s.meslegi,
+      okul_adi: trBaslikYazimNullable(s.okul_adi),
+      bolum: trBaslikYazimNullable(s.bolum),
+      meslegi: trBaslikYazimNullable(s.meslegi),
       mezuniyet_yili: null,
       mezuniyet_tarihi: mezuniyetFromForm(s.mezuniyet_tarihi),
       varsayilan: s.varsayilan,

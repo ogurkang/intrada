@@ -14,6 +14,7 @@ import {
 } from '@/lib/hizmet-suresi-360'
 import { ayliksizIzinDonemiMi, gorevTuruTarihZorunlu } from '@/lib/gorev-bilgileri'
 import { personelAdresFormdan } from '@/lib/personel-adres'
+import { trBaslikYazim, trBaslikYazimNullable, trBaslikCocuklarJson } from '@/lib/tr-baslik-yazim'
 import {
   fetchMudurlukYerleskeTanimSatirlari,
   gecerliYerleskeId,
@@ -156,7 +157,7 @@ export async function calisanGuncelle(
     temel = {
       memuriyet_tarihi: str(formData, 'memuriyet_tarihi'),
       kuruma_giris_tarihi: str(formData, 'kuruma_giris_tarihi'),
-      gorev_yeri: str(formData, 'gorev_yeri'),
+      gorev_yeri: trBaslikYazimNullable(str(formData, 'gorev_yeri')),
       gorev_turu,
       gorev_turu_tarihi,
       gorev_turu_bitis_tarihi,
@@ -208,7 +209,7 @@ export async function calisanGuncelle(
     auditModul = 'görevlendirme bilgileri'
     auditOzet = 'Görevlendirme bilgileri güncellendi'
   } else {
-    const ad_soyad = String(formData.get('ad_soyad') ?? '').trim()
+    const ad_soyad = trBaslikYazim(String(formData.get('ad_soyad') ?? ''))
     if (!ad_soyad) return { hata: 'Ad Soyad zorunludur.' }
 
     const adresSonuc = await personelAdresFormdan(supabase, formData)
@@ -221,9 +222,9 @@ export async function calisanGuncelle(
       dogum_tarihi:     str(formData, 'dogum_tarihi'),
       cinsiyet:         str(formData, 'cinsiyet'),
       kan_grubu:        str(formData, 'kan_grubu'),
-      dogum_yeri:       str(formData, 'dogum_yeri'),
-      anne_adi:         str(formData, 'anne_adi'),
-      baba_adi:         str(formData, 'baba_adi'),
+      dogum_yeri:       trBaslikYazimNullable(str(formData, 'dogum_yeri')),
+      anne_adi:         trBaslikYazimNullable(str(formData, 'anne_adi')),
+      baba_adi:         trBaslikYazimNullable(str(formData, 'baba_adi')),
       askerlik_durumu:  str(formData, 'askerlik_durumu'),
       askerlik_baslama_tarihi: (() => {
         const d = str(formData, 'askerlik_durumu')
@@ -240,7 +241,7 @@ export async function calisanGuncelle(
       mahalle_id:       adresSonuc.mahalle_id,
       adres_detay:      adresSonuc.adres_detay,
       adresi:           adresSonuc.adresi,
-      yakini:           str(formData, 'yakini'),
+      yakini:           trBaslikYazimNullable(str(formData, 'yakini')),
       yakini_telefonu:  str(formData, 'yakini_telefonu'),
     }
     auditModul = 'kişisel bilgiler'
@@ -505,9 +506,9 @@ export async function ogrenimEkle(
   const payload = {
     sicil_no,
     ogrenim_turu: str(fd, 'ogrenim_turu'),
-    okul_adi: str(fd, 'okul_adi'),
-    bolum: str(fd, 'bolum'),
-    meslegi: str(fd, 'meslegi'),
+    okul_adi: trBaslikYazimNullable(str(fd, 'okul_adi')),
+    bolum: trBaslikYazimNullable(str(fd, 'bolum')),
+    meslegi: trBaslikYazimNullable(str(fd, 'meslegi')),
     mezuniyet_yili: str(fd, 'mezuniyet_yili') ? parseInt(String(fd.get('mezuniyet_yili')), 10) : null,
     mezuniyet_tarihi: mezIso(str(fd, 'mezuniyet_tarihi')),
     varsayilan,
@@ -545,9 +546,9 @@ export async function ogrenimGuncelle(
 
   const payload = {
     ogrenim_turu: str(fd, 'ogrenim_turu'),
-    okul_adi: str(fd, 'okul_adi'),
-    bolum: str(fd, 'bolum'),
-    meslegi: str(fd, 'meslegi'),
+    okul_adi: trBaslikYazimNullable(str(fd, 'okul_adi')),
+    bolum: trBaslikYazimNullable(str(fd, 'bolum')),
+    meslegi: trBaslikYazimNullable(str(fd, 'meslegi')),
     mezuniyet_yili: str(fd, 'mezuniyet_yili') ? parseInt(String(fd.get('mezuniyet_yili')), 10) : null,
     mezuniyet_tarihi: mezIso(str(fd, 'mezuniyet_tarihi')),
     varsayilan,
@@ -621,12 +622,12 @@ export async function aileKaydet(
   const payload = {
     sicil_no,
     medeni_hal:    str(fd, 'medeni_hal'),
-    esin_ad_soyad: str(fd, 'esin_ad_soyad'),
+    esin_ad_soyad: trBaslikYazimNullable(str(fd, 'esin_ad_soyad')),
     esin_tckn:     str(fd, 'esin_tckn'),
     is_durumu:     str(fd, 'is_durumu'),
     gelir_durumu:  str(fd, 'gelir_durumu'),
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    cocuklar_json,
+    cocuklar_json: trBaslikCocuklarJson(cocuklar_json),
   }
   const { error } = await supabase.from('aile_bildirimi').upsert({
     ...payload,
