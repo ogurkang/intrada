@@ -626,7 +626,6 @@ export async function aileKaydet(
     esin_tckn:     str(fd, 'esin_tckn'),
     is_durumu:     str(fd, 'is_durumu'),
     gelir_durumu:  str(fd, 'gelir_durumu'),
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     cocuklar_json: trBaslikCocuklarJson(cocuklar_json),
   }
   const { error } = await supabase.from('aile_bildirimi').upsert({

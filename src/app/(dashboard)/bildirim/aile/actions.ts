@@ -38,7 +38,7 @@ export async function aileKaydet(fd: FormData): Promise<{ hata?: string }> {
     esin_tckn:     str(fd, 'esin_tckn'),
     is_durumu:     str(fd, 'is_durumu'),
     gelir_durumu:  str(fd, 'gelir_durumu'),
-    cocuklar_json: trBaslikCocuklarJson(cocuklar_json) as Json,
+    cocuklar_json: trBaslikCocuklarJson(cocuklar_json),
   }
 
   const { error } = await supabase.from('aile_bildirimi').upsert(payload, { onConflict: 'sicil_no' })

@@ -3,6 +3,8 @@
  * Örn. "ALI veli" → "Ali Veli", "ığdır" → "Iğdır", "İSTANBUL" → "İstanbul".
  */
 
+import type { Json } from '@/types/database'
+
 function trBaslikTekParca(parca: string): string {
   if (!parca) return parca
   const lower = parca.toLocaleLowerCase('tr-TR')
@@ -59,16 +61,16 @@ export function trBaslikYazimNullable(raw: string | null | undefined): string | 
 const COCUK_BASLIK_ALANLARI = ['ad_soyad', 'baba_adi', 'ana_adi'] as const
 
 /** aile_bildirimi.cocuklar_json içindeki ad alanlarını başlık yazımına çevirir. */
-export function trBaslikCocuklarJson(cocuklar: unknown): unknown {
-  if (!Array.isArray(cocuklar)) return cocuklar
+export function trBaslikCocuklarJson(cocuklar: unknown): Json {
+  if (!Array.isArray(cocuklar)) return (cocuklar ?? []) as Json
   return cocuklar.map(c => {
-    if (!c || typeof c !== 'object' || Array.isArray(c)) return c
-    const o: Record<string, unknown> = { ...(c as Record<string, unknown>) }
+    if (!c || typeof c !== 'object' || Array.isArray(c)) return c as Json
+    const o: Record<string, Json | undefined> = { ...(c as Record<string, Json | undefined>) }
     for (const k of COCUK_BASLIK_ALANLARI) {
       if (k in o && o[k] != null) {
         o[k] = trBaslikYazimNullable(String(o[k]))
       }
     }
-    return o
+    return o as Json
   })
 }
