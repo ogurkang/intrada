@@ -12,10 +12,11 @@ import { trBaslikYazim, trBaslikYazimNullable } from '@/lib/tr-baslik-yazim'
 export async function calisanEkle(
   formData: FormData
 ): Promise<{ hata?: string; sicil_no?: string; public_id?: string; gorev_yeri_liste_guncellendi?: boolean }> {
-  const sicil_no = String(formData.get('sicil_no') ?? '').trim().toUpperCase()
+  const sicil_no = String(formData.get('sicil_no') ?? '').trim().replace(/\D/g, '')
   const ad_soyad = trBaslikYazim(String(formData.get('ad_soyad') ?? ''))
 
   if (!sicil_no) return { hata: 'Sicil numarası zorunludur.' }
+  if (!/^\d+$/.test(sicil_no)) return { hata: 'Sicil numarası yalnızca rakam olmalıdır.' }
   if (!ad_soyad) return { hata: 'Ad Soyad zorunludur.' }
 
   const supabase = await createClient()

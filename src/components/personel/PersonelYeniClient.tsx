@@ -122,7 +122,19 @@ export default function PersonelYeniClient({ mahalleKayitlari }: { mahalleKayitl
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-3">
             <div>
               <label className={labelCls}>Sicil No <span className="text-red-500">*</span></label>
-              <input name="sicil_no" type="text" required autoFocus className={`${inputCls} uppercase`} placeholder="örn: 12345" />
+              <input
+                name="sicil_no"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]+"
+                required
+                autoFocus
+                className={`${inputCls} font-mono`}
+                placeholder="örn: 12345"
+                onInput={e => {
+                  e.currentTarget.value = e.currentTarget.value.replace(/\D/g, '')
+                }}
+              />
             </div>
             <div>
               <label className={labelCls}>Adı Soyadı <span className="text-red-500">*</span></label>

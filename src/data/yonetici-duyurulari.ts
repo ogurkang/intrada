@@ -7,6 +7,13 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-02-personel-yeni-sicil-rakam',
+    baslik: '2 Aralık 2026 — Yeni personel sicil no yalnızca rakam',
+    maddeler: [
+      'Yeni Personel ekranında Sicil No alanına yalnızca rakam girilebilir.',
+    ],
+  },
+  {
     id: '2026-12-02-tr-baslik-yazim-yazarken',
     baslik: '2 Aralık 2026 — Başlık yazımı yazarken de uygulanır',
     maddeler: [
