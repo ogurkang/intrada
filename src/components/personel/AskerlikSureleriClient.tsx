@@ -248,7 +248,7 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
         <div>
           <h1 className="text-2xl font-bold text-slate-800">Askerlik Süreleri</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Askerlik durumu ve BT/TT girişi. Kaydedilen personel listeden düşer; liste bitince menü kaybolur.
+            Yalnızca memur statüsündeki personel listelenir. Kaydedilenler listeden düşer; liste bitince menü kaybolur.
           </p>
           <p className="text-xs text-amber-700 mt-2">Geçici veri girişi ekranıdır.</p>
         </div>
@@ -289,6 +289,7 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200">
+                  <th className="text-center px-3 py-3 font-semibold text-slate-600 w-14">Sıra</th>
                   <th className="text-left px-4 py-3 font-semibold text-slate-600">Sicil</th>
                   <th className="text-left px-4 py-3 font-semibold text-slate-600">Adı Soyadı</th>
                   <th className="text-left px-4 py-3 font-semibold text-slate-600">TC Kimlik No</th>
@@ -297,10 +298,11 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filtreli.map(p => {
+                {filtreli.map((p, idx) => {
                   const duz = duzenlenenSicil === p.sicil_no
                   return (
                     <tr key={p.sicil_no} className={duz ? 'bg-blue-50' : 'hover:bg-slate-50'}>
+                      <td className="px-3 py-3 text-center text-slate-500 tabular-nums">{idx + 1}</td>
                       <td className="px-4 py-3 font-mono text-slate-700">{p.sicil_no}</td>
                       <td className="px-4 py-3">
                         <Link
@@ -376,7 +378,7 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
                 })}
                 {filtreli.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-slate-400">Kayıt yok.</td>
+                    <td colSpan={6} className="px-4 py-8 text-center text-slate-400">Kayıt yok.</td>
                   </tr>
                 )}
               </tbody>
@@ -404,6 +406,7 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200">
+                  <th className="text-center px-3 py-2 font-semibold text-slate-600 w-14">Sıra</th>
                   <th className="text-left px-4 py-2 font-semibold text-slate-600">Sicil</th>
                   <th className="text-left px-4 py-2 font-semibold text-slate-600">Adı Soyadı</th>
                   <th className="text-left px-4 py-2 font-semibold text-slate-600">TC Kimlik No</th>
@@ -411,8 +414,9 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {data.map(p => (
+                {data.map((p, idx) => (
                   <tr key={p.sicil_no} className={topluSatirDegisti(p) ? 'bg-blue-50' : 'hover:bg-slate-50'}>
+                    <td className="px-3 py-3 text-center text-slate-500 tabular-nums">{idx + 1}</td>
                     <td className="px-4 py-3 font-mono text-slate-700">{p.sicil_no}</td>
                     <td className="px-4 py-3 text-slate-800">{p.ad_soyad}</td>
                     <td className="px-4 py-3 font-mono text-xs text-slate-600 tabular-nums">

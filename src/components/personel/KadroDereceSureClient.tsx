@@ -204,8 +204,8 @@ export default function KadroDereceSureClient({
         <div>
           <h1 className="text-2xl font-bold text-slate-800">Kadro Derecesine Sayılan Süre</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            657 md. 68/B kapsamında kadro derecesine sayılan süre (360 gün esası: yıl / ay / gün).
-            Kaydedilen personel listeden düşer; liste bitince menü kaybolur.
+            Memur ve kıdem yılı 9 ve altı personel. 657 md. 68/B kadro derecesine sayılan süre
+            (360 gün esası). Kaydedilenler listeden düşer; liste bitince menü kaybolur.
           </p>
           <p className="text-xs text-amber-700 mt-2">
             Geçici veri girişi ekranıdır. Görev türü <strong>Aylıksız İzin</strong> olanlarda süre
@@ -292,6 +292,7 @@ export default function KadroDereceSureClient({
                   <th className="text-left px-4 py-3 font-semibold text-slate-600 min-w-[160px]">Adı Soyadı</th>
                   <th className="text-left px-4 py-3 font-semibold text-slate-600 min-w-[100px]">Statü</th>
                   <th className="text-left px-4 py-3 font-semibold text-slate-600 w-36">T.C. Kimlik No</th>
+                  <th className="text-center px-2 py-3 font-semibold text-slate-600 w-24">Kıdem Yılı</th>
                   <th className="text-center px-2 py-3 font-semibold text-slate-600 w-20">Yıl</th>
                   <th className="text-center px-2 py-3 font-semibold text-slate-600 w-20">Ay</th>
                   <th className="text-center px-2 py-3 font-semibold text-slate-600 w-20">Gün</th>
@@ -301,7 +302,7 @@ export default function KadroDereceSureClient({
               <tbody className="divide-y divide-slate-100">
                 {filtreli.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="text-center py-16 text-slate-400">
+                    <td colSpan={10} className="text-center py-16 text-slate-400">
                       Kayıt bulunamadı.
                     </td>
                   </tr>
@@ -331,6 +332,9 @@ export default function KadroDereceSureClient({
                         <td className="px-4 py-2.5 text-slate-700">{p.statuEtiket}</td>
                         <td className="px-4 py-2.5 font-mono text-xs text-slate-600 tabular-nums">
                           {p.tckn != null && p.tckn !== '' ? String(p.tckn) : '—'}
+                        </td>
+                        <td className="px-2 py-2.5 text-center tabular-nums text-slate-700 font-medium">
+                          {p.kidem_yili}
                         </td>
                         <td className="px-2 py-2.5 text-center">
                           {duz && !blok ? (
@@ -413,6 +417,7 @@ export default function KadroDereceSureClient({
                 <th className="text-left px-2 py-2 font-semibold text-slate-600 min-w-[9rem]">Adı Soyadı</th>
                 <th className="text-left px-2 py-2 font-semibold text-slate-600 min-w-[6rem]">Statü</th>
                 <th className="text-left px-2 py-2 font-semibold text-slate-600 w-32">T.C. Kimlik No</th>
+                <th className="text-center px-2 py-2 font-semibold text-slate-600 w-20">Kıdem Yılı</th>
                 <th className="text-center px-2 py-2 font-semibold text-slate-600 w-24">Yıl</th>
                 <th className="text-center px-2 py-2 font-semibold text-slate-600 w-20">Ay</th>
                 <th className="text-center px-2 py-2 font-semibold text-slate-600 w-20">Gün</th>
@@ -421,7 +426,7 @@ export default function KadroDereceSureClient({
             <tbody className="divide-y divide-slate-100">
               {sirali.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-12 text-slate-400">
+                  <td colSpan={9} className="text-center py-12 text-slate-400">
                     Kayıt yok.
                   </td>
                 </tr>
@@ -442,6 +447,9 @@ export default function KadroDereceSureClient({
                       <td className="px-2 py-1.5 text-slate-600">{p.statuEtiket}</td>
                       <td className="px-2 py-1.5 font-mono text-slate-600 tabular-nums">
                         {p.tckn != null && p.tckn !== '' ? String(p.tckn) : '—'}
+                      </td>
+                      <td className="px-2 py-1.5 text-center tabular-nums text-slate-700 font-medium">
+                        {p.kidem_yili}
                       </td>
                       <td className="px-2 py-1.5 text-center">
                         <input

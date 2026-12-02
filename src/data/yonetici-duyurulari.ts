@@ -7,6 +7,14 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-02-askerlik-memur-kadro-kidem',
+    baslik: '2 Aralık 2026 — Askerlik / Kadro derece liste filtreleri',
+    maddeler: [
+      'Askerlik Süreleri yalnızca memurları listeler; Sıra sütunu eklendi.',
+      'Kadro Derecesine Sayılan Süre’de mevcut kurallara ek olarak kıdem yılı 9 ve altı filtrelenir; listede Kıdem Yılı gösterilir.',
+    ],
+  },
+  {
     id: '2026-12-01-askerlik-toplu-kismi-kaydet',
     baslik: '1 Aralık 2026 — Askerlik Süreleri kısmi toplu kayıt',
     maddeler: [

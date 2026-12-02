@@ -9,6 +9,7 @@ import { secilenKadroSatirAsil } from '@/lib/kadro-statu-sec'
 import type { KadroRaporRow } from '@/lib/rapor-statuye-gore-cinsiyet'
 import { etiketAnahtari } from '@/lib/rapor-statuye-gore-cinsiyet'
 import { TANIMSIZ_STATU_ETIKET, hazirlaStatuSirali, karsilastirStatuSonraSicilAd } from '@/lib/statu-liste-siralama'
+import { parseKidemYili } from '@/lib/kazanc-yan-odeme'
 
 export type KadroDereceSureSatir = {
   sicil_no: string
@@ -20,7 +21,12 @@ export type KadroDereceSureSatir = {
   kadro_derece_suresi_ay: number
   kadro_derece_suresi_gun: number
   statuEtiket: string
+  /** Kıdem / terfi bilgilerindeki kıdem yılı */
+  kidem_yili: number
 }
+
+/** Kıdem yılı 9 ve altı (dahil) listelenir. */
+const KIDEM_YILI_UST_SINIR = 9
 
 function chunk<T>(arr: T[], size: number): T[][] {
   const out: T[][] = []
@@ -74,18 +80,45 @@ export async function yukleKadroDereceSureBekleyenler(
   )
 
   const kadroByAsil = new Map<string, KadroRaporRow[]>()
+  const terfiBySicil = new Map<
+    string,
+    { rol: string | null; kidem_yili: string | null; kayit_zamani: string; kapsam_disi: boolean }[]
+  >()
   for (const part of chunk(aday.map(c => c.sicil_no), 120)) {
     if (!part.length) continue
-    const { data: kRows } = await supabase
-      .from('kadro_hareketleri')
-      .select('asil, statu, kuruma_giris_tarihi, memuriyet_tarihi, ayrilis_tarihi, durumu')
-      .in('asil', part)
+    const [{ data: kRows }, { data: tRows }] = await Promise.all([
+      supabase
+        .from('kadro_hareketleri')
+        .select('asil, statu, kuruma_giris_tarihi, memuriyet_tarihi, ayrilis_tarihi, durumu')
+        .in('asil', part),
+      supabase
+        .from('terfi_hareketleri')
+        .select('sicil_no, rol, kidem_yili, kayit_zamani, kapsam_disi')
+        .in('sicil_no', part),
+    ])
     for (const r of kRows ?? []) {
       if (!r.asil) continue
       const list = kadroByAsil.get(r.asil) ?? []
       list.push(r as KadroRaporRow)
       kadroByAsil.set(r.asil, list)
     }
+    for (const t of tRows ?? []) {
+      if (!t.sicil_no) continue
+      const list = terfiBySicil.get(t.sicil_no) ?? []
+      list.push(t)
+      terfiBySicil.set(t.sicil_no, list)
+    }
+  }
+
+  function kidemYiliSec(sicil: string): number | null {
+    const kayitlar = terfiBySicil.get(sicil) ?? []
+    if (!kayitlar.length) return null
+    const kapsamIci = kayitlar.filter(k => !k.kapsam_disi)
+    const havuz = kapsamIci.length ? kapsamIci : kayitlar
+    const asiller = havuz.filter(k => String(k.rol ?? '').trim().toLocaleLowerCase('tr-TR') === 'asil')
+    const adayTerfi = asiller.length ? asiller : havuz
+    const sec = [...adayTerfi].sort((a, b) => b.kayit_zamani.localeCompare(a.kayit_zamani))[0]
+    return parseKidemYili(sec?.kidem_yili)
   }
 
   const data = aday
@@ -96,6 +129,8 @@ export async function yukleKadroDereceSureBekleyenler(
       const raw = sec.statu
       const statuEtiket = etiketAnahtari(etiketler, raw) || TANIMSIZ_STATU_ETIKET
       if (!memurMu(raw, statuEtiket)) return null
+      const kidem = kidemYiliSec(c.sicil_no)
+      if (kidem == null || kidem < 0 || kidem > KIDEM_YILI_UST_SINIR) return null
       return {
         sicil_no: c.sicil_no,
         public_id: c.public_id,
@@ -106,6 +141,7 @@ export async function yukleKadroDereceSureBekleyenler(
         kadro_derece_suresi_ay: c.kadro_derece_suresi_ay ?? 0,
         kadro_derece_suresi_gun: c.kadro_derece_suresi_gun ?? 0,
         statuEtiket,
+        kidem_yili: kidem,
       }
     })
     .filter((x): x is KadroDereceSureSatir => x !== null)
