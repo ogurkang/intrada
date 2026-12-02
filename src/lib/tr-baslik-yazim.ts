@@ -3,16 +3,43 @@
  * Örn. "ALI veli" → "Ali Veli", "ığdır" → "Iğdır", "İSTANBUL" → "İstanbul".
  */
 
-function trBaslikKelime(kelime: string): string {
-  if (!kelime) return kelime
-  if (kelime.includes('-')) {
-    return kelime.split('-').map(trBaslikKelime).join('-')
-  }
-  const lower = kelime.toLocaleLowerCase('tr-TR')
+function trBaslikTekParca(parca: string): string {
+  if (!parca) return parca
+  const lower = parca.toLocaleLowerCase('tr-TR')
   return lower.charAt(0).toLocaleUpperCase('tr-TR') + lower.slice(1)
 }
 
-/** Boşlukları sadeleştirir; her kelimeyi Türkçe başlık biçimine çevirir. */
+function trBaslikKelime(kelime: string): string {
+  if (!kelime) return kelime
+  if (kelime.includes('-')) {
+    return kelime.split('-').map(trBaslikTekParca).join('-')
+  }
+  return trBaslikTekParca(kelime)
+}
+
+/**
+ * Yazarken: boşluk/tire korunur (trim yok); Caps Lock açıkken bile her kelime başlık yazımına döner.
+ */
+export function trBaslikYazimYazarken(raw: string): string {
+  const s = String(raw ?? '')
+  let out = ''
+  let i = 0
+  while (i < s.length) {
+    const ch = s[i]
+    if (/\s/.test(ch) || ch === '-') {
+      out += ch
+      i += 1
+      continue
+    }
+    let j = i + 1
+    while (j < s.length && !/\s/.test(s[j]) && s[j] !== '-') j += 1
+    out += trBaslikTekParca(s.slice(i, j))
+    i = j
+  }
+  return out
+}
+
+/** Kayıt / blur: boşlukları sadeleştirir; her kelimeyi Türkçe başlık biçimine çevirir. */
 export function trBaslikYazim(raw: string): string {
   const collapsed = String(raw ?? '')
     .replace(/\u00a0/g, ' ')

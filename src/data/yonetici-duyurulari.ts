@@ -7,6 +7,13 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-02-tr-baslik-yazim-yazarken',
+    baslik: '2 Aralık 2026 — Başlık yazımı yazarken de uygulanır',
+    maddeler: [
+      'Caps Lock açıkken bile ilgili personel / öğrenim / aile metin alanlarında her kelimenin ilk harfi büyük, diğerleri küçük girilir (yazarken anlık).',
+    ],
+  },
+  {
     id: '2026-12-02-tr-baslik-yazim',
     baslik: '2 Aralık 2026 — Personel metinlerinde başlık yazımı',
     maddeler: [

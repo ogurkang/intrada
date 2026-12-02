@@ -20,7 +20,7 @@ import {
   askerlikSuresiMetni,
   askerlikTarihGoster,
 } from '@/lib/askerlik-suresi'
-import { baslikYazimBlur } from '@/lib/tr-baslik-yazim-dom'
+import { baslikYazimBlur, baslikYazimInput } from '@/lib/tr-baslik-yazim-dom'
 
 const CINSIYET = ['Erkek', 'Kadın']
 const KAN_GRUBU = ['A Rh+', 'A Rh-', 'B Rh+', 'B Rh-', 'AB Rh+', 'AB Rh-', '0 Rh+', '0 Rh-']
@@ -126,7 +126,7 @@ export default function PersonelYeniClient({ mahalleKayitlari }: { mahalleKayitl
             </div>
             <div>
               <label className={labelCls}>Adı Soyadı <span className="text-red-500">*</span></label>
-              <input name="ad_soyad" type="text" required className={inputCls} placeholder="Ali Veli" onBlur={baslikYazimBlur} />
+              <input name="ad_soyad" type="text" required className={inputCls} placeholder="Ali Veli" onInput={baslikYazimInput} onBlur={baslikYazimBlur} />
             </div>
             <div>
               <label className={labelCls}>T.C. Kimlik No</label>
@@ -235,21 +235,21 @@ export default function PersonelYeniClient({ mahalleKayitlari }: { mahalleKayitl
             </div>
             <div>
               <label className={labelCls}>Doğum Yeri</label>
-              <input name="dogum_yeri" type="text" className={inputCls} placeholder="İl / İlçe" onBlur={baslikYazimBlur} />
+              <input name="dogum_yeri" type="text" className={inputCls} placeholder="İl / İlçe" onInput={baslikYazimInput} onBlur={baslikYazimBlur} />
             </div>
             <div className="hidden lg:block" aria-hidden />
 
             <div>
               <label className={labelCls}>Anne Adı</label>
-              <input name="anne_adi" type="text" className={inputCls} onBlur={baslikYazimBlur} />
+              <input name="anne_adi" type="text" className={inputCls} onInput={baslikYazimInput} onBlur={baslikYazimBlur} />
             </div>
             <div>
               <label className={labelCls}>Baba Adı</label>
-              <input name="baba_adi" type="text" className={inputCls} onBlur={baslikYazimBlur} />
+              <input name="baba_adi" type="text" className={inputCls} onInput={baslikYazimInput} onBlur={baslikYazimBlur} />
             </div>
             <div>
               <label className={labelCls}>Yakını</label>
-              <input name="yakini" type="text" className={inputCls} placeholder="Acil durumda aranacak kişi" onBlur={baslikYazimBlur} />
+              <input name="yakini" type="text" className={inputCls} placeholder="Acil durumda aranacak kişi" onInput={baslikYazimInput} onBlur={baslikYazimBlur} />
             </div>
             <div>
               <label className={labelCls}>Yakını Telefonu</label>
@@ -271,7 +271,7 @@ export default function PersonelYeniClient({ mahalleKayitlari }: { mahalleKayitl
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
                   <label className={labelCls}>Görev yeri</label>
-                  <input name="gorev_yeri" type="text" className={inputCls} placeholder="Örn. şube, servis" onBlur={baslikYazimBlur} />
+                  <input name="gorev_yeri" type="text" className={inputCls} placeholder="Örn. şube, servis" onInput={baslikYazimInput} onBlur={baslikYazimBlur} />
                 </div>
                 <div>
                   <label className={labelCls}>Görev türü</label>
