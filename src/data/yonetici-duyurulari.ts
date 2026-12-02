@@ -7,6 +7,15 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-02-adabel-toplu-guncelle',
+    baslik: '2 Aralık 2026 — ADABEL Toplu Güncelleme',
+    maddeler: [
+      'ADABEL Süreç Yönetimi → İşlemler altında Toplu Güncelleme eklendi.',
+      'Aktif personelde Sıra No / Ad Soyad salt okunur; varsayılan Hakediş Müdürlüğü ve Görevi satır veya toplu kaydedilir, kaydedilen kişi listeden düşer.',
+      'Başlık Ekle ile yeni personel formundaki diğer alanlar (Ad Soyad hariç) kolon olarak eklenebilir.',
+    ],
+  },
+  {
     id: '2026-12-02-personel-yeni-sicil-rakam',
     baslik: '2 Aralık 2026 — Yeni personel sicil no yalnızca rakam',
     maddeler: [

@@ -272,6 +272,7 @@ function buildMenuGroups(
         label: 'İşlemler',
         children: [
           { href: '/firma-calisanlar', label: 'ADABEL Personeli' },
+          { href: '/firma-calisanlar/toplu-guncelle', label: 'Toplu Güncelleme' },
           { href: '/hesaplama/personel-maliyeti', label: 'Personel Maliyeti Hesaplama' },
         ],
       },
