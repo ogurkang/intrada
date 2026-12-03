@@ -459,8 +459,8 @@ export function buildTerfiEttirOnizleme(
     const khaInSonrakiYil = !!sonrakiYilBas && !!sonrakiYilBit && tarihDahilAralikta(r.kha_tarihi, sonrakiYilBas, sonrakiYilBit)
     const ekeaInSonrakiYil = !!sonrakiYilBas && !!sonrakiYilBit && tarihDahilAralikta(r.ekea_tarihi, sonrakiYilBas, sonrakiYilBit)
     const kidemInSonrakiYil = !!sonrakiYilBas && !!sonrakiYilBit && tarihDahilAralikta(r.kidem_tarihi, sonrakiYilBas, sonrakiYilBit)
-    const iyiHalInSonrakiYil =
-      !!sonrakiYilBas && !!sonrakiYilBit && tarihDahilAralikta(r.iyi_hal_terfi_tarihi, sonrakiYilBas, sonrakiYilBit)
+    // İyi Hal sonraki yıl penceresi listeye sokmaz: ilerleme yalnızca iyiHalIn ile uygulanır
+    // (örn. 197 / 439 — iyi_hal 2027-11, Aralık 2026 döneminde hayalet satır oluşuyordu).
     const thMi = unvanSinifiThMi(r.unvan_sinif)
     const thYilBit = thYanOdemeYilSec({
       thMi,
@@ -481,7 +481,7 @@ export function buildTerfiEttirOnizleme(
       thEksi5UygulaniyorMu(r.yan_odeme, tanimMevcutPeek ? kazancSatirToPuan(tanimMevcutPeek) : null, thMi)
 
     const donemKapsaminda =
-      khaIn || ekeaIn || kidemIn || iyiHalIn || khaInSonrakiYil || ekeaInSonrakiYil || kidemInSonrakiYil || iyiHalInSonrakiYil
+      khaIn || ekeaIn || kidemIn || iyiHalIn || khaInSonrakiYil || ekeaInSonrakiYil || kidemInSonrakiYil
     if (!donemKapsaminda && !besinciIn && !thCatchUp) continue
 
     const kd = parseNum(r.kha_derece)

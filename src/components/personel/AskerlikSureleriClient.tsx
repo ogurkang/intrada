@@ -12,6 +12,7 @@ import {
 } from '@/lib/askerlik-suresi'
 import type { AskerlikSureSatir } from '@/lib/askerlik-sureleri-data'
 import type { AskerlikSureKayit } from '@/app/(dashboard)/personel/askerlik-sureleri/actions'
+import { KalemDuzenleDugmesi } from '@/components/ui/TabloIslemIkonlari'
 
 type FormDeger = {
   askerlik_durumu: string
@@ -360,17 +361,13 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
                             </button>
                           </>
                         ) : (
-                          <button
-                            type="button"
+                          <KalemDuzenleDugmesi
                             onClick={() => {
                               setHata(null)
                               setDuzenlenenSicil(p.sicil_no)
                               setInline(prev => ({ ...prev, [p.sicil_no]: toForm(p) }))
                             }}
-                            className="text-xs font-medium text-slate-700 border border-slate-300 px-3 py-1.5 rounded hover:bg-slate-50"
-                          >
-                            Düzenle
-                          </button>
+                          />
                         )}
                       </td>
                     </tr>

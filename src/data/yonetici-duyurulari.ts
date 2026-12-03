@@ -7,6 +7,30 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-03-terfi-iyi-hal-onizleme',
+    baslik: '3 Aralık 2026 — Terfi önizleme iyi hal düzeltmesi',
+    maddeler: [
+      'Terfi Ettir önizlemesinde yalnızca bir sonraki yılın iyi hal tarihine denk gelen personel (ör. sicil 197, 439) artık bu dönem listesine düşmez; iyi hal ilerlemesi yalnızca dönem penceresindeki tarihler için uygulanır.',
+      'İyi Hal terfi tarihi sütununda eski tarih → sonrası bir alt satırda gösterilir.',
+    ],
+  },
+  {
+    id: '2026-12-03-adabel-toplu-ui-askerlik-kalem',
+    baslik: '3 Aralık 2026 — ADABEL Toplu Güncelleme ve askerlik düzenle',
+    maddeler: [
+      'ADABEL Toplu Güncelleme: Kayıt Listesi / Toplu Güncelle sekmeleri; satırda kalem ile düzenleme; lacivert «< ADABEL Personeli» ve altında Başlık Ekle; Sıra No 1’den başlar.',
+      'Askerlik süreleri listesinde Düzenle düğmesi kalem ikonuna çevrildi.',
+    ],
+  },
+  {
+    id: '2026-12-03-adabel-anasayfa-detay',
+    baslik: '3 Aralık 2026 — ADABEL ana sayfa ve personel detayı',
+    maddeler: [
+      'ADABEL rolü ana sayfada artık yönetici panosu yerine 7 widget’lı ADABEL genel bakışını görür (şimdilik aktif / pasif personel sayıları).',
+      'ADABEL Personeli detay linki (/link/…) ADABEL yöneticisine açılır; düzenleme yapılabilir.',
+    ],
+  },
+  {
     id: '2026-12-02-adabel-toplu-guncelle',
     baslik: '2 Aralık 2026 — ADABEL Toplu Güncelleme',
     maddeler: [

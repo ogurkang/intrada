@@ -53,6 +53,26 @@ export default async function Page({ params }: Props) {
 
   const linked = await resolveAppLinkSlug(supabase, slug)
 
+  /** ADABEL yöneticisi yalnızca firma (ADABEL) personel detay linklerini açabilir. */
+  if (access?.mode === 'adabel_yonetici' && linked && linked.kind !== 'firma_calisan') {
+    return (
+      <div className="max-w-lg mx-auto mt-16 rounded-xl border border-emerald-300 bg-emerald-50 px-6 py-8 text-center">
+        <p className="text-lg font-bold text-emerald-950">ADABEL yöneticisi erişimi</p>
+        <p className="mt-2 text-sm text-emerald-900/90">
+          Bu profil yalnızca ADABEL Süreç Yönetimi ekranlarını kullanabilir.
+        </p>
+        <p className="mt-5">
+          <Link
+            href="/firma-calisanlar"
+            className="text-sm font-semibold text-emerald-950 underline underline-offset-2"
+          >
+            ADABEL Personeli
+          </Link>
+        </p>
+      </div>
+    )
+  }
+
   if (linked?.kind === 'personel') {
     const data = await fetchPersonelDetayPageData(supabase, linked.sicil_no, '')
     if (!data) notFound()

@@ -871,11 +871,14 @@ export default function TerfiEttirClient({
                 <td className="px-2 py-2 align-top text-slate-700 tabular-nums whitespace-nowrap">
                   {ayniKidem && ozet ? <span className="text-slate-400 text-[11px]">{ayniYazi}</span> : <>{r.kidem_yili_eski} → {r.kidem_yili_yeni}</>}
                 </td>
-                <td className="px-2 py-2 align-top text-[11px] leading-snug text-slate-700 whitespace-nowrap">
+                <td className="px-2 py-2 align-top text-[11px] leading-snug text-slate-700">
                   {ayniIyiHal && ozet ? (
                     <span className="text-slate-400">{ayniYazi}</span>
                   ) : (
-                    <>{fmtTarih(r.iyi_hal_tarihi_eski)} → {fmtTarih(r.payload.iyi_hal_terfi_tarihi)}</>
+                    <div className="tabular-nums">
+                      <div>{fmtTarih(r.iyi_hal_tarihi_eski)} →</div>
+                      <div>{fmtTarih(r.payload.iyi_hal_terfi_tarihi)}</div>
+                    </div>
                   )}
                 </td>
                 <td className="px-2 py-2 align-top">

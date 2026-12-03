@@ -288,13 +288,15 @@ export function disDenetciPathAllowed(pathname: string): boolean {
   )
 }
 
-/** ADABEL yöneticisi yalnızca ADABEL süreç ekranları ve şifre. */
+/** ADABEL yöneticisi yalnızca ADABEL süreç ekranları, canonical `/link/...` detay ve şifre. */
 export function adabelYoneticiPathAllowed(pathname: string): boolean {
   const path = (pathname.split('?')[0] || pathname).replace(/\/$/, '') || '/'
   if (path === '/' || path === '') return true
   if (path === '/mihenk-taslari') return true
   if (path === '/hesap/ilk-kurulum' || path.startsWith('/hesap/ilk-kurulum/')) return true
   if (path === '/hesap/sifre' || path.startsWith('/hesap/sifre/')) return true
+  /** ADABEL personeli detayı canonical `/link/{public_id}` üzerinden açılır. */
+  if (path === '/link' || path.startsWith('/link/')) return true
   return adabelIcerikPathMi(path)
 }
 

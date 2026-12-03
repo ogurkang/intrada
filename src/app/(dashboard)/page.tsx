@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import DashboardClient from '@/components/dashboard/DashboardClient'
 import KullaniciAnaSayfa from '@/components/dashboard/KullaniciAnaSayfa'
+import AdabelAnaSayfa from '@/components/dashboard/AdabelAnaSayfa'
 import type { GorevHatirlaticiItem } from '@/components/dashboard/GorevHatirlaticiWidget'
 import { getGelistirmelerCount } from '@/lib/gelistirmeler-server'
 import { getAppAccess } from '@/lib/app-access'
@@ -36,6 +37,20 @@ export default async function DashboardPage() {
         menuIzinleri={access.menuIzinleri}
       />
     )
+  }
+
+  if (user && access.mode === 'adabel_yonetici') {
+    const { data: firmaRows } = await fetchAllFirmaCalisanlar<{ ayrilis_tarihi: string | null }>(
+      supabase,
+      'ayrilis_tarihi',
+    )
+    let aktifSayisi = 0
+    let pasifSayisi = 0
+    for (const r of firmaRows ?? []) {
+      if (isFirmaCalisanAktif(r.ayrilis_tarihi)) aktifSayisi += 1
+      else pasifSayisi += 1
+    }
+    return <AdabelAnaSayfa aktifSayisi={aktifSayisi} pasifSayisi={pasifSayisi} />
   }
 
   const buYil    = new Date().getFullYear()
