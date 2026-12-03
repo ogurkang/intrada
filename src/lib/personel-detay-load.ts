@@ -153,7 +153,7 @@ export async function fetchPersonelDetayPageData(
       .order('kayit_zamani', { ascending: false }),
     supabase
       .from('calisan_ogrenim')
-      .select('*')
+      .select('*, yok_akademik_birim(adi), yok_universite(adi)')
       .eq('sicil_no', sicil_no)
       .order('mezuniyet_yili', { ascending: false }),
     supabase
@@ -191,7 +191,21 @@ export async function fetchPersonelDetayPageData(
   const izinHaklari = (izinHaklariRaw ?? []) as Tables<'izin_haklari'>[]
   const izinHareketleri = (izinHareketleriPaged.data ?? []) as Tables<'izin_hareketleri'>[]
   const terfiKayitlari = (terfiRaw ?? []) as Tables<'terfi_hareketleri'>[]
-  const ogrenimler = sortCalisanOgrenimByTuru((ogrenimRaw ?? []) as Tables<'calisan_ogrenim'>[])
+  const ogrenimler = sortCalisanOgrenimByTuru(
+    (ogrenimRaw ?? []).map(r => {
+      const row = r as Tables<'calisan_ogrenim'> & {
+        yok_akademik_birim?: { adi?: string | null } | null
+        yok_universite?: { adi?: string | null } | null
+        akademik_birim_adi?: string | null
+        yok_universite_adi?: string | null
+      }
+      return {
+        ...row,
+        akademik_birim_adi: row.yok_akademik_birim?.adi ?? null,
+        yok_universite_adi: row.yok_universite?.adi ?? null,
+      }
+    }) as Tables<'calisan_ogrenim'>[],
+  )
   const sendikalar = (sendikaRaw ?? []).map(r => {
     const t = (r.tanim_sendika as unknown) as { kisa_ad: string; uzun_ad: string; statu: string } | null
     return {

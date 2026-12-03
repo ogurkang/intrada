@@ -2,7 +2,6 @@
 
 import { useState, useTransition, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import Modal from '@/components/ui/Modal'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import OgrenimIsaretAciklama from '@/components/bildirim/OgrenimIsaretAciklama'
 import { CopKutusuSilDugmesi, KalemDuzenleDugmesi, SaatGecmisDugmesi } from '@/components/ui/TabloIslemIkonlari'
@@ -11,13 +10,16 @@ import { ogrenimAuditDegerGoster, ogrenimAuditDiffSatirlari } from '@/lib/ogreni
 import { sortBildirimOgrenimList } from '@/lib/ogrenim-sira'
 import type { OgrenimTopluSatir } from '@/app/(dashboard)/bildirim/ogrenim/actions'
 import type { Tables } from '@/types/database'
-import { baslikYazimBlur, baslikYazimControlledChange, baslikYazimInput } from '@/lib/tr-baslik-yazim-dom'
+import { baslikYazimControlledChange } from '@/lib/tr-baslik-yazim-dom'
+import { OGRENIM_YERI_BASLIK, ogrenimYeriGoster } from '@/lib/ogrenim-yeri-goster'
 
 type Ogrenim = Tables<'calisan_ogrenim'> & {
   ad_soyad?: string | null
   tckn?: string | null
   kadro_unvani?: string | null
   gorev_unvani?: string | null
+  akademik_birim_adi?: string | null
+  yok_universite_adi?: string | null
 }
 
 function formatGGAAYYYY(val: string | null | undefined): string {
@@ -74,7 +76,6 @@ function topluBaslangic(kayitlar: Ogrenim[]): Record<number, TopluForm> {
 interface Props {
   kayitlar: Ogrenim[]
   ogrenimTurleri: { id: number; isim: string }[]
-  onGuncelle: (id: number, fd: FormData) => Promise<{ hata?: string }>
   onSil: (id: number) => Promise<{ hata?: string }>
   onTopluKaydet?: (satirlar: OgrenimTopluSatir[]) => Promise<{ hata?: string; kaydedilen?: number }>
   auditLoglarByRefId?: Record<string, Tables<'personel_audit_log'>[]>
@@ -83,7 +84,6 @@ interface Props {
 export default function OgrenimClient({
   kayitlar,
   ogrenimTurleri,
-  onGuncelle,
   onSil,
   onTopluKaydet,
   auditLoglarByRefId = {},
@@ -93,12 +93,18 @@ export default function OgrenimClient({
 
   useEffect(() => {
     const handler = (e: MessageEvent) => {
+      const src =
+        typeof e.data === 'object' && e.data != null
+          ? (e.data as { source?: string; type?: string }).source
+          : null
+      const typ =
+        typeof e.data === 'object' && e.data != null
+          ? (e.data as { source?: string; type?: string }).type
+          : null
       const ok =
         e.data === 'refresh' ||
-        (typeof e.data === 'object' &&
-          e.data != null &&
-          (e.data as { source?: string; type?: string }).source === 'intrada-ogrenim-yeni' &&
-          (e.data as { type?: string }).type === 'refresh')
+        (typ === 'refresh' &&
+          (src === 'intrada-ogrenim-yeni' || src === 'intrada-ogrenim-duzenle'))
       if (ok) router.refresh()
     }
     window.addEventListener('message', handler)
@@ -107,9 +113,6 @@ export default function OgrenimClient({
 
   const [arama, setArama] = useState('')
   const [sekme, setSekme] = useState<'liste' | 'toplu'>('liste')
-  const [formAcik, setFormAcik] = useState(false)
-  const [secili, setSecili] = useState<Ogrenim | null>(null)
-  const [hata, setHata] = useState<string | null>(null)
   const [topluMesaj, setTopluMesaj] = useState<string | null>(null)
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
@@ -137,27 +140,7 @@ export default function OgrenimClient({
   }, [kayitlar, arama])
 
   function duzenleAc(k: Ogrenim) {
-    setSecili(k)
-    setHata(null)
-    setFormAcik(true)
-  }
-
-  function kapat() {
-    setFormAcik(false)
-    setSecili(null)
-    setHata(null)
-  }
-
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    setHata(null)
-    if (!secili) return
-    const fd = new FormData(e.currentTarget)
-    startTransition(async () => {
-      const res = await onGuncelle(secili.id, fd)
-      if (res.hata) setHata(res.hata)
-      else kapat()
-    })
+    window.open(`/bildirim/ogrenim/${k.id}/duzenle`, '_blank')
   }
 
   function handleSil(id: number) {
@@ -210,8 +193,6 @@ export default function OgrenimClient({
       }
     })
   }
-
-  const k = secili
 
   return (
     <div>
@@ -288,7 +269,7 @@ export default function OgrenimClient({
               <th className="text-left px-4 py-3 font-semibold text-slate-600 min-w-[8rem]">Kadro Ünvanı</th>
               <th className="text-left px-4 py-3 font-semibold text-slate-600 min-w-[8rem]">Görev Ünvanı</th>
               <th className="text-left px-4 py-3 font-semibold text-slate-600 w-36">Öğrenim Türü</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 min-w-[8rem]">Okul / Bölüm</th>
+              <th className="text-left px-4 py-3 font-semibold text-slate-600 min-w-[12rem]">{OGRENIM_YERI_BASLIK}</th>
               <th className="text-left px-4 py-3 font-semibold text-slate-600 w-28">Mesleği</th>
               <th className="text-center px-4 py-3 font-semibold text-slate-600 w-28">Mezuniyet Tarihi</th>
               <th className="text-center px-4 py-3 font-semibold text-slate-600 w-24">
@@ -411,9 +392,13 @@ export default function OgrenimClient({
                           {row.ogrenim_turu ?? '—'}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-slate-600">
-                        <span>{row.okul_adi ?? '—'}</span>
-                        {row.bolum && <span className="text-slate-400 text-xs ml-1">/ {row.bolum}</span>}
+                      <td className="px-4 py-3 text-slate-600 whitespace-normal break-words">
+                        {ogrenimYeriGoster({
+                          okul_adi: row.okul_adi,
+                          akademik_birim_adi: row.akademik_birim_adi,
+                          bolum: row.bolum,
+                          yok_universite_adi: row.yok_universite_adi,
+                        })}
                       </td>
                       <td className="px-4 py-3 text-slate-600 text-xs">{row.meslegi ?? '—'}</td>
                       <td className="px-4 py-3 text-center text-slate-500 tabular-nums">{mezuniyetGoster(row)}</td>
@@ -469,126 +454,6 @@ export default function OgrenimClient({
           </tbody>
         </table>
       </div>
-
-      <Modal open={formAcik && !!k} onClose={kapat} title="Kayıt Düzenle" size="xl">
-        {k && (
-          <form onSubmit={handleSubmit} className="space-y-4 max-h-[78vh] overflow-y-auto pr-1">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Öğrenim Türü</label>
-                <select
-                  name="ogrenim_turu"
-                  defaultValue={k.ogrenim_turu ?? ''}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white"
-                  required
-                >
-                  <option value="">— Seçiniz —</option>
-                  {ogrenimTurleri.map((t) => (
-                    <option key={t.id} value={t.isim}>
-                      {t.isim}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Okul Adı</label>
-                <input
-                  name="okul_adi"
-                  defaultValue={k.okul_adi ?? ''}
-                  onInput={baslikYazimInput}
-                  onBlur={baslikYazimBlur}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Bölüm</label>
-                <input
-                  name="bolum"
-                  defaultValue={k.bolum ?? ''}
-                  onInput={baslikYazimInput}
-                  onBlur={baslikYazimBlur}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Mesleği</label>
-                <input
-                  name="meslegi"
-                  defaultValue={k.meslegi ?? ''}
-                  onInput={baslikYazimInput}
-                  onBlur={baslikYazimBlur}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Mezuniyet Tarihi</label>
-                <input
-                  name="mezuniyet_tarihi"
-                  type="date"
-                  defaultValue={mezuniyetInput(k)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
-                />
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                name="varsayilan"
-                type="checkbox"
-                id="varsayilan_cb"
-                defaultChecked={k.varsayilan ?? k.aktif}
-                className="w-4 h-4 rounded border-slate-300"
-              />
-              <label htmlFor="varsayilan_cb" className="inline-flex items-center gap-1.5 text-sm text-slate-700">
-                Varsayılan öğrenim
-                <OgrenimIsaretAciklama tur="varsayilan" />
-              </label>
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                name="kadrosu_ile_ilgili"
-                type="checkbox"
-                id="kadrosu_ile_ilgili_cb"
-                defaultChecked={k.kadrosu_ile_ilgili ?? false}
-                className="w-4 h-4 rounded border-slate-300"
-              />
-              <label htmlFor="kadrosu_ile_ilgili_cb" className="inline-flex items-center gap-1.5 text-sm text-slate-700">
-                Kadrosu ile ilgili
-                <OgrenimIsaretAciklama tur="kadrosu_ile_ilgili" />
-              </label>
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                name="teknik_ogrenim"
-                type="checkbox"
-                id="teknik_ogrenim_cb"
-                defaultChecked={k.teknik_ogrenim ?? false}
-                className="w-4 h-4 rounded border-slate-300"
-              />
-              <label htmlFor="teknik_ogrenim_cb" className="inline-flex items-center gap-1.5 text-sm text-slate-700">
-                Teknik Öğrenim
-                <OgrenimIsaretAciklama tur="teknik_ogrenim" />
-              </label>
-            </div>
-            {hata && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{hata}</p>}
-            <div className="flex justify-end gap-3 pt-1 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={kapat}
-                className="px-4 py-2 text-sm font-medium text-slate-600 border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
-              >
-                İptal
-              </button>
-              <button
-                type="submit"
-                disabled={isPending}
-                className="px-4 py-2 text-sm font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-700 transition-colors disabled:opacity-50"
-              >
-                {isPending ? 'Kaydediliyor…' : 'Güncelle'}
-              </button>
-            </div>
-          </form>
-        )}
-      </Modal>
 
       <AuditGecmisPanel
         acik={gecmisRefId != null}

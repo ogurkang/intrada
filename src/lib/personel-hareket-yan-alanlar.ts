@@ -1,5 +1,6 @@
 import type { createClient } from '@/lib/supabase/server'
 import { askerlikDurumuGoster } from '@/lib/askerlik-suresi'
+import { ogrenimYeriParcalari } from '@/lib/ogrenim-yeri-goster'
 import { toGgAayyyy } from '@/lib/tarih'
 import type { Tables } from '@/types/database'
 
@@ -12,25 +13,34 @@ export type PersonelHareketOgrenimSatir = {
   meslegi?: string | null
   mezuniyet_tarihi?: string | null
   mezuniyet_yili?: number | null
+  akademik_birim_adi?: string | null
+  yok_akademik_birim?: { adi?: string | null } | null
 }
 
-/** Görüntüle / Değiştir / Excel için ortak öğrenim metni. */
+/** Görüntüle / Değiştir / Excel için ortak öğrenim metni (`/` ile birleşik). */
 export function personelHareketOgrenimDurumuMetni(
   ogrenim: PersonelHareketOgrenimSatir | null | undefined,
 ): string | null {
   if (!ogrenim) return null
+  const akademik =
+    ogrenim.akademik_birim_adi ??
+    (ogrenim.yok_akademik_birim?.adi != null ? String(ogrenim.yok_akademik_birim.adi) : null)
+  const yer = ogrenimYeriParcalari({
+    okul_adi: ogrenim.okul_adi,
+    akademik_birim_adi: akademik,
+    bolum: ogrenim.bolum,
+  })
   const parcalar: string[] = []
-  if (ogrenim.ogrenim_turu) parcalar.push(String(ogrenim.ogrenim_turu))
-  if (ogrenim.okul_adi) parcalar.push(String(ogrenim.okul_adi))
-  if (ogrenim.bolum) parcalar.push(String(ogrenim.bolum))
-  if (ogrenim.meslegi) parcalar.push(String(ogrenim.meslegi))
+  if (ogrenim.ogrenim_turu) parcalar.push(String(ogrenim.ogrenim_turu).trim())
+  parcalar.push(...yer)
+  if (ogrenim.meslegi) parcalar.push(String(ogrenim.meslegi).trim())
   const mezuniyet = ogrenim.mezuniyet_tarihi
     ? toGgAayyyy(ogrenim.mezuniyet_tarihi)
     : ogrenim.mezuniyet_yili
       ? `01.01.${ogrenim.mezuniyet_yili}`
       : ''
   if (mezuniyet) parcalar.push(`Mezuniyet: ${mezuniyet}`)
-  return parcalar.length ? parcalar.join(' — ') : null
+  return parcalar.length ? parcalar.filter(Boolean).join(' / ') : null
 }
 
 export async function yuklePersonelHareketOgrenimDurumu(
@@ -41,7 +51,9 @@ export async function yuklePersonelHareketOgrenimDurumu(
   if (!sicil) return null
   const { data } = await supabase
     .from('calisan_ogrenim')
-    .select('ogrenim_turu, okul_adi, bolum, meslegi, mezuniyet_tarihi, mezuniyet_yili, varsayilan, kayit_zamani')
+    .select(
+      'ogrenim_turu, okul_adi, bolum, meslegi, mezuniyet_tarihi, mezuniyet_yili, varsayilan, kayit_zamani, yok_akademik_birim(adi)',
+    )
     .eq('sicil_no', sicil)
     .eq('aktif', true)
     .order('varsayilan', { ascending: false })

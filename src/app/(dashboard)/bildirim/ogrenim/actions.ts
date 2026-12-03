@@ -60,6 +60,12 @@ export async function ogrenimEkle(fd: FormData): Promise<{ hata?: string }> {
     kadrosu_ile_ilgili,
     teknik_ogrenim,
     aktif: varsayilan,
+    yok_universite_id: str(fd, 'yok_universite_id') ? parseInt(String(fd.get('yok_universite_id')), 10) : null,
+    yok_akademik_birim_id: str(fd, 'yok_akademik_birim_id')
+      ? parseInt(String(fd.get('yok_akademik_birim_id')), 10)
+      : null,
+    yok_program_id: str(fd, 'yok_program_id') ? parseInt(String(fd.get('yok_program_id')), 10) : null,
+    ogrenim_suresi_yil: str(fd, 'ogrenim_suresi_yil') ? parseInt(String(fd.get('ogrenim_suresi_yil')), 10) : null,
   }
 
   const { data: inserted, error } = await supabase.from('calisan_ogrenim').insert(payload).select('id').single()
@@ -94,7 +100,9 @@ export async function ogrenimGuncelle(id: number, fd: FormData): Promise<{ hata?
 
   const { data: onceki } = await supabase
     .from('calisan_ogrenim')
-    .select('ogrenim_turu, okul_adi, bolum, meslegi, mezuniyet_yili, mezuniyet_tarihi, varsayilan, kadrosu_ile_ilgili, teknik_ogrenim, aktif')
+    .select(
+      'ogrenim_turu, okul_adi, bolum, meslegi, mezuniyet_yili, mezuniyet_tarihi, varsayilan, kadrosu_ile_ilgili, teknik_ogrenim, aktif, yok_universite_id, yok_akademik_birim_id, yok_program_id, ogrenim_suresi_yil',
+    )
     .eq('id', id)
     .maybeSingle()
 
@@ -109,6 +117,12 @@ export async function ogrenimGuncelle(id: number, fd: FormData): Promise<{ hata?
     kadrosu_ile_ilgili,
     teknik_ogrenim,
     aktif: varsayilan,
+    yok_universite_id: str(fd, 'yok_universite_id') ? parseInt(String(fd.get('yok_universite_id')), 10) : null,
+    yok_akademik_birim_id: str(fd, 'yok_akademik_birim_id')
+      ? parseInt(String(fd.get('yok_akademik_birim_id')), 10)
+      : null,
+    yok_program_id: str(fd, 'yok_program_id') ? parseInt(String(fd.get('yok_program_id')), 10) : null,
+    ogrenim_suresi_yil: str(fd, 'ogrenim_suresi_yil') ? parseInt(String(fd.get('ogrenim_suresi_yil')), 10) : null,
   }
 
   const { error } = await supabase
@@ -201,6 +215,68 @@ export type OgrenimSatirInput = {
   varsayilan: boolean
   kadrosu_ile_ilgili: boolean
   teknik_ogrenim: boolean
+  yok_universite_id?: number | null
+  yok_akademik_birim_id?: number | null
+  yok_program_id?: number | null
+  ogrenim_suresi_yil?: number | null
+}
+
+/** Düzenleme ekranı — mevcut satırı YÖK alanlarıyla günceller (insert değil). */
+export async function ogrenimSatirGuncelle(
+  id: number,
+  s: OgrenimSatirInput,
+): Promise<{ hata?: string }> {
+  if (!Number.isFinite(id) || id <= 0) return { hata: 'Geçersiz kayıt.' }
+  const supabase = await createClient()
+  const { data: row } = await supabase.from('calisan_ogrenim').select('sicil_no').eq('id', id).maybeSingle()
+  const sicil_no = row?.sicil_no
+  if (!sicil_no) return { hata: 'Kayıt bulunamadı.' }
+  if (await personelAyrilmisMi(supabase, sicil_no)) {
+    return { hata: 'Personel kurumdan ayrıldığı için öğrenim kaydı düzenlenemez.' }
+  }
+
+  if (s.varsayilan) await digerVarsayilanlariKapat(supabase, sicil_no, id)
+
+  const { data: onceki } = await supabase
+    .from('calisan_ogrenim')
+    .select(
+      'ogrenim_turu, okul_adi, bolum, meslegi, mezuniyet_yili, mezuniyet_tarihi, varsayilan, kadrosu_ile_ilgili, teknik_ogrenim, aktif, yok_universite_id, yok_akademik_birim_id, yok_program_id, ogrenim_suresi_yil',
+    )
+    .eq('id', id)
+    .maybeSingle()
+
+  const payload = {
+    ogrenim_turu: s.ogrenim_turu || null,
+    okul_adi: trBaslikYazimNullable(s.okul_adi),
+    bolum: trBaslikYazimNullable(s.bolum),
+    meslegi: trBaslikYazimNullable(s.meslegi),
+    mezuniyet_tarihi: mezuniyetFromForm(s.mezuniyet_tarihi),
+    varsayilan: s.varsayilan,
+    kadrosu_ile_ilgili: s.kadrosu_ile_ilgili,
+    teknik_ogrenim: s.teknik_ogrenim,
+    aktif: s.varsayilan,
+    yok_universite_id: s.yok_universite_id ?? null,
+    yok_akademik_birim_id: s.yok_akademik_birim_id ?? null,
+    yok_program_id: s.yok_program_id ?? null,
+    ogrenim_suresi_yil: s.ogrenim_suresi_yil ?? null,
+  }
+
+  const { error } = await supabase.from('calisan_ogrenim').update(payload).eq('id', id)
+  if (error) return { hata: error.message }
+  await writePersonelAuditLogSafe(supabase, {
+    sicil_no,
+    modul: 'öğrenim',
+    islem: 'Güncelle',
+    ozet: `${payload.ogrenim_turu ?? 'Öğrenim'} kaydı güncellendi.`,
+    ref_table: 'calisan_ogrenim',
+    ref_id: String(id),
+    onceki: onceki ?? null,
+    sonraki: payload,
+  })
+  revalidatePath('/bildirim/ogrenim')
+  revalidatePath(`/personel/${sicil_no}`)
+  revalidatePath(`/bildirim/ogrenim/${id}/duzenle`)
+  return {}
 }
 
 export async function ogrenimSatirlariEkle(
@@ -224,6 +300,10 @@ export async function ogrenimSatirlariEkle(
       kadrosu_ile_ilgili: s.kadrosu_ile_ilgili,
       teknik_ogrenim: s.teknik_ogrenim,
       aktif: s.varsayilan,
+      yok_universite_id: s.yok_universite_id ?? null,
+      yok_akademik_birim_id: s.yok_akademik_birim_id ?? null,
+      yok_program_id: s.yok_program_id ?? null,
+      ogrenim_suresi_yil: s.ogrenim_suresi_yil ?? null,
     }
     const { data: inserted, error } = await supabase.from('calisan_ogrenim').insert(payload).select('id').single()
     if (error) return { hata: error.message }

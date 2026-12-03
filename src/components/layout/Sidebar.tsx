@@ -330,6 +330,8 @@ function buildMenuGroups(
       { href: '/rapor/yonetici-ogrenim-durum-liste', label: 'Yönetici Öğrenim Durum Listesi' },
       { href: '/rapor/ogrenim-durumuna-gore-personel-liste', label: 'Öğrenim Durumuna Göre Personel Listesi' },
       { href: '/rapor/ogrenim-durumuna-gore-iletisim-bilgileri-liste', label: 'Öğrenim Durumuna Göre İletişim Bilgileri Listesi' },
+      { href: '/rapor/ogrenim-isaret-tutarlilik', label: 'Öğrenim İşaret Tutarlılığı' },
+      { href: '/rapor/yok-ogrenim-esleme', label: 'YÖK Öğrenim Eşleme' },
       { href: '/rapor/izin-limitine-takilan-personel-liste', label: 'İzin Limitine Takılan Personel Listesi' },
       { href: '/rapor/personele-gore-kullanilan-izin-listesi', label: 'Personele Göre Kullanılan İzin Listesi' },
       { href: '/rapor/adrese-gore-personel-liste', label: 'Adrese Göre Personel Listesi' },
@@ -581,6 +583,7 @@ function buildMenuGroups(
     accordion: true,
     items: [
       { href: '/tanimlar/ogrenim',    label: 'Öğrenim'       },
+      { href: '/tanimlar/yok-katalog', label: 'YÖK Kataloğu' },
       { href: '/tanimlar/kazanc-bilgi', label: 'Kazanç Bilgileri' },
       { href: '/tanimlar/unvan',      label: 'Unvan'         },
       { href: '/tanimlar/mudurluk',   label: 'Müdürlük'      },

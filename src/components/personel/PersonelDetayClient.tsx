@@ -20,6 +20,7 @@ import { izinAuditDiffSatirlari, izinAuditDegerGoster } from '@/lib/izin-audit'
 import { thHizmetSuresiEtiket, thHizmetAlaniGosterMi } from '@/lib/th-hizmet-yili'
 import { toGgAayyyy } from '@/lib/tarih'
 import { askerlikDurumuGoster } from '@/lib/askerlik-suresi'
+import { OGRENIM_YERI_BASLIK, ogrenimYeriGoster } from '@/lib/ogrenim-yeri-goster'
 
 type Calisan   = Tables<'calisan'>
 type KH        = Tables<'kadro_hareketleri'>
@@ -28,7 +29,10 @@ type AuditLog  = Tables<'personel_audit_log'>
 type IzinHak      = Tables<'izin_haklari'>
 type IzinHareketi = Tables<'izin_hareketleri'>
 type TH           = Tables<'terfi_hareketleri'>
-type Ogrenim      = Tables<'calisan_ogrenim'>
+type Ogrenim = Tables<'calisan_ogrenim'> & {
+  akademik_birim_adi?: string | null
+  yok_universite_adi?: string | null
+}
 type Aile         = Tables<'aile_bildirimi'>
 
 /** Personel kartında mal listesi (MalClient ile aynı alanlar; Sil yok) */
@@ -388,7 +392,7 @@ function OgrenimTab({ ogrenimler }: { ogrenimler: Ogrenim[] }) {
             <thead>
               <tr className="bg-slate-50 border-b border-slate-100">
                 <th className="text-left px-4 py-2.5 font-semibold text-slate-600">Öğrenim Durumu</th>
-                <th className="text-left px-4 py-2.5 font-semibold text-slate-600">Okul Adı</th>
+                <th className="text-left px-4 py-2.5 font-semibold text-slate-600">{OGRENIM_YERI_BASLIK}</th>
                 <th className="text-left px-4 py-2.5 font-semibold text-slate-600">Mesleği</th>
                 <th className="text-center px-4 py-2.5 font-semibold text-slate-600">Mezuniyet Tarihi</th>
                 <th className="text-center px-4 py-2.5 font-semibold text-slate-600">Varsayılan</th>
@@ -402,9 +406,13 @@ function OgrenimTab({ ogrenimler }: { ogrenimler: Ogrenim[] }) {
                 return (
                 <tr key={o.id} className="hover:bg-slate-50">
                   <td className="px-4 py-3 text-slate-700">{o.ogrenim_turu ?? '—'}</td>
-                  <td className="px-4 py-3 text-slate-600">
-                    {o.okul_adi ?? '—'}
-                    {o.bolum && <span className="text-slate-400 text-xs ml-1">/ {o.bolum}</span>}
+                  <td className="px-4 py-3 text-slate-600 whitespace-normal break-words">
+                    {ogrenimYeriGoster({
+                      okul_adi: o.okul_adi,
+                      akademik_birim_adi: o.akademik_birim_adi,
+                      bolum: o.bolum,
+                      yok_universite_adi: o.yok_universite_adi,
+                    })}
                   </td>
                   <td className="px-4 py-3 text-slate-600">{o.meslegi ?? '—'}</td>
                   <td className="px-4 py-3 text-center text-slate-600 tabular-nums">

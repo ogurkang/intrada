@@ -15,7 +15,9 @@
     "bulk-auth-users": "node --env-file=.env.local scripts/bulk-create-auth-users.mjs",
     "bulk-auth-users:dry": "node --env-file=.env.local scripts/bulk-create-auth-users.mjs --dry",
     "bulk-auth-users:reset": "node --env-file=.env.local scripts/bulk-create-auth-users.mjs --reset-existing",
-    "bulk-auth-users:reset:dry": "node --env-file=.env.local scripts/bulk-create-auth-users.mjs --reset-existing --dry"
+    "bulk-auth-users:reset:dry": "node --env-file=.env.local scripts/bulk-create-auth-users.mjs --reset-existing --dry",
+    "yok:katalog-sync": "node --env-file=.env.local scripts/yok-katalog-sync.mjs",
+    "yok:katalog-sync:dry": "node --env-file=.env.local scripts/yok-katalog-sync.mjs --dry --max-pages=2"
   },
   "dependencies": {
     "@supabase/ssr": "^0.9.0",

@@ -1,5 +1,6 @@
 import { FIRMA_STATU_ETIKET } from '@/lib/firma-statu-etiket'
 import { ogrenimTuruSiraIndex } from '@/lib/ogrenim-sira'
+import { ogrenimYeriGoster } from '@/lib/ogrenim-yeri-goster'
 import {
   etiketAnahtari,
   kadroBaslangic,
@@ -37,6 +38,8 @@ interface CalisanOgrenimSatir {
   ogrenim_turu: string | null
   okul_adi: string | null
   bolum: string | null
+  akademik_birim_adi?: string | null
+  yok_akademik_birim?: { adi?: string | null } | null
   varsayilan: boolean | null
   aktif: boolean | null
 }
@@ -66,12 +69,13 @@ function isOnlisansVeUstu(v: string | null | undefined): boolean {
 }
 
 function okulBolum(o: CalisanOgrenimSatir): string {
-  const okul = txt(o.okul_adi)
-  const bolum = txt(o.bolum)
-  if (okul && bolum) return `${okul} / ${bolum}`
-  if (okul) return okul
-  if (bolum) return bolum
-  return '—'
+  return ogrenimYeriGoster({
+    okul_adi: o.okul_adi,
+    akademik_birim_adi:
+      o.akademik_birim_adi ??
+      (o.yok_akademik_birim?.adi != null ? String(o.yok_akademik_birim.adi) : null),
+    bolum: o.bolum,
+  })
 }
 
 function sortOnlisansVeUstu(rows: CalisanOgrenimSatir[]): CalisanOgrenimSatir[] {

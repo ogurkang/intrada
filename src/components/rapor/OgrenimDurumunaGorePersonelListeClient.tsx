@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import Link from 'next/link'
 import { useCallback, useMemo, useState } from 'react'
@@ -165,7 +165,7 @@ export default function OgrenimDurumunaGorePersonelListeClient({
                     <th className="text-left px-4 py-3 font-semibold text-slate-700 min-w-[220px]">Adı Soyadı</th>
                     <th className="text-left px-4 py-3 font-semibold text-slate-700 min-w-[220px]">Müdürlüğü</th>
                     <th className="text-left px-4 py-3 font-semibold text-slate-700 w-40">Öğrenim Durumu</th>
-                    <th className="text-left px-4 py-3 font-semibold text-slate-700 min-w-[260px]">Okul / Bölüm</th>
+                    <th className="text-left px-4 py-3 font-semibold text-slate-700 min-w-[260px]">Okul / Akademik Birim / Bölüm</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">

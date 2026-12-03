@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -204,7 +204,7 @@ export default function BelediyeGeneliPersonelListeClient({
                     <th className={`${TH_CLASS} text-left min-w-[180px]`}>Kadro Müdürlüğü</th>
                     <th className={`${TH_CLASS} text-left min-w-[180px]`}>Görev Müdürlüğü</th>
                     <th className={`${TH_CLASS} text-left min-w-[140px]`}>Öğrenim</th>
-                    <th className={`${TH_CLASS} text-left min-w-[220px]`}>Okul / Bölüm</th>
+                    <th className={`${TH_CLASS} text-left min-w-[220px]`}>Okul / Akademik Birim / Bölüm</th>
                     <th className={`${TH_CLASS} text-left min-w-[160px]`}>Mesleği</th>
                     <th className={`${TH_CLASS} text-left w-36`}>TC Kimlik No</th>
                     <th className={`${TH_CLASS} text-left w-36`}>SGK/SSK Sicil No</th>

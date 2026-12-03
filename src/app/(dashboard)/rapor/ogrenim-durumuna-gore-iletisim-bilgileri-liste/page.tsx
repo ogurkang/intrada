@@ -1,4 +1,4 @@
-import { fetchAllCalisanOgrenim, fetchAllKadroHareketleri } from '@/lib/supabase-sayfala'
+﻿import { fetchAllCalisanOgrenim, fetchAllKadroHareketleri } from '@/lib/supabase-sayfala'
 import { createClient } from '@/lib/supabase/server'
 import OgrenimDurumunaGoreIletisimBilgileriListeClient, {
   type OgrenimIletisimBilgileriTabVerisi,
@@ -40,7 +40,7 @@ export default async function OgrenimDurumunaGoreIletisimBilgileriListePage({
     supabase.from('tanim_statu').select('statu_adi, sira_no').eq('aktif', true),
     fetchAllKadroHareketleri(supabase, 'asil, statu, kuruma_giris_tarihi, memuriyet_tarihi, ayrilis_tarihi, durumu, kadro_mudurlugu, gorev_mudurlugu', q => q.not('asil', 'is', null)),
     supabase.from('calisan').select('sicil_no, ad_soyad, cinsiyet, telefon, e_posta'),
-    fetchAllCalisanOgrenim(supabase, 'sicil_no, ogrenim_turu, okul_adi, bolum, varsayilan, aktif'),
+    fetchAllCalisanOgrenim(supabase, 'sicil_no, ogrenim_turu, okul_adi, bolum, varsayilan, aktif, yok_akademik_birim(adi)'),
   ])
 
   const tanimStatuler: TanimStatuRow[] = (tanimStatuRaw ?? []).map(r => ({ statu_adi: r.statu_adi, sira_no: r.sira_no }))

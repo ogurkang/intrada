@@ -1,5 +1,6 @@
 import { kadroBaslangic, kadroSatirAktifMi, type KadroRaporRow } from '@/lib/rapor-statuye-gore-cinsiyet'
 import { ogrenimTuruSiraIndex } from '@/lib/ogrenim-sira'
+import { ogrenimYeriGoster } from '@/lib/ogrenim-yeri-goster'
 import { trNormalize } from '@/lib/turkce-search'
 
 export interface YoneticiOgrenimCalisanRow {
@@ -19,6 +20,8 @@ export interface YoneticiOgrenimDetayRow {
   ogrenim_turu: string | null
   okul_adi: string | null
   bolum: string | null
+  akademik_birim_adi?: string | null
+  yok_akademik_birim?: { adi?: string | null } | null
   mezuniyet_tarihi: string | null
   meslegi: string | null
   varsayilan: boolean
@@ -143,7 +146,7 @@ export function yoneticiOgrenimDurumListeSatirlari(input: {
         gorev_unvani: secilenBySicil.get(sicil)?.unvan || '—',
         ogrenim_turu: '—',
         okul_adi: '—',
-        bolum: '—',
+        bolum: '',
         mezuniyet_tarihi: '—',
         meslegi: '—',
         varsayilan: '—',
@@ -152,13 +155,21 @@ export function yoneticiOgrenimDurumListeSatirlari(input: {
     }
 
     for (const o of ogrenimler) {
+      const yer = ogrenimYeriGoster({
+        okul_adi: o.okul_adi,
+        akademik_birim_adi:
+          o.akademik_birim_adi ??
+          (o.yok_akademik_birim?.adi != null ? String(o.yok_akademik_birim.adi) : null),
+        bolum: o.bolum,
+      })
       satirlar.push({
         sicil_no: sicil,
         ad_soyad: ad,
         gorev_unvani: secilenBySicil.get(sicil)?.unvan || '—',
         ogrenim_turu: txt(o.ogrenim_turu) || '—',
-        okul_adi: txt(o.okul_adi) || '—',
-        bolum: txt(o.bolum) || '—',
+        // okul_adi alanında birleşik yer; bolum boş (eski sütun uyumu)
+        okul_adi: yer,
+        bolum: '',
         mezuniyet_tarihi: tarih(o.mezuniyet_tarihi),
         meslegi: txt(o.meslegi) || '—',
         varsayilan: o.varsayilan ? 'Evet' : 'Hayır',

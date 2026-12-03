@@ -1,4 +1,4 @@
-import { fetchAllCalisanOgrenim, fetchAllKadroHareketleri } from '@/lib/supabase-sayfala'
+﻿import { fetchAllCalisanOgrenim, fetchAllKadroHareketleri } from '@/lib/supabase-sayfala'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { yoneticiOgrenimDurumListeSatirlari } from '@/lib/rapor-yonetici-ogrenim-durum-liste'
@@ -15,7 +15,7 @@ export default async function YoneticiOgrenimDurumListePage() {
   const [{ data: calisanRaw, error }, { data: kadroRaw }, { data: ogrenimRaw }] = await Promise.all([
     supabase.from('calisan').select('sicil_no, ad_soyad'),
     fetchAllKadroHareketleri(supabase, 'asil, vekil, statu, kadro_unvani, gorev_unvani, kuruma_giris_tarihi, memuriyet_tarihi, ayrilis_tarihi, durumu'),
-    fetchAllCalisanOgrenim(supabase, 'sicil_no, ogrenim_turu, okul_adi, bolum, mezuniyet_tarihi, meslegi, varsayilan'),
+    fetchAllCalisanOgrenim(supabase, 'sicil_no, ogrenim_turu, okul_adi, bolum, mezuniyet_tarihi, meslegi, varsayilan, yok_akademik_birim(adi)'),
   ])
 
   const satirlar = yoneticiOgrenimDurumListeSatirlari({
@@ -69,8 +69,9 @@ export default async function YoneticiOgrenimDurumListePage() {
               <th className="px-3 py-3 font-semibold text-slate-700 whitespace-nowrap min-w-[160px]">Adı Soyadı</th>
               <th className="px-3 py-3 font-semibold text-slate-700 whitespace-nowrap min-w-[180px]">Görev Unvanı</th>
               <th className="px-3 py-3 font-semibold text-slate-700 whitespace-nowrap">Öğrenim Türü</th>
-              <th className="px-3 py-3 font-semibold text-slate-700 whitespace-nowrap">Okul Adı</th>
-              <th className="px-3 py-3 font-semibold text-slate-700 whitespace-nowrap">Bölüm</th>
+              <th className="px-3 py-3 font-semibold text-slate-700 whitespace-nowrap min-w-[240px]">
+                Okul / Akademik Birim / Bölüm
+              </th>
               <th className="px-3 py-3 font-semibold text-slate-700 whitespace-nowrap">Mezuniyet Tarihi</th>
               <th className="px-3 py-3 font-semibold text-slate-700 whitespace-nowrap">Mesleği</th>
               <th className="px-3 py-3 font-semibold text-slate-700 whitespace-nowrap">Varsayılan</th>
@@ -79,7 +80,7 @@ export default async function YoneticiOgrenimDurumListePage() {
           <tbody>
             {satirlar.length === 0 ? (
               <tr>
-                <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
+                <td colSpan={9} className="px-4 py-8 text-center text-slate-500">
                   Kayıt bulunamadı.
                 </td>
               </tr>
@@ -91,8 +92,7 @@ export default async function YoneticiOgrenimDurumListePage() {
                   <td className="px-3 py-2.5 text-slate-900 font-medium">{r.ad_soyad}</td>
                   <td className="px-3 py-2.5 text-slate-800">{r.gorev_unvani}</td>
                   <td className="px-3 py-2.5 text-slate-800">{r.ogrenim_turu}</td>
-                  <td className="px-3 py-2.5 text-slate-800">{r.okul_adi}</td>
-                  <td className="px-3 py-2.5 text-slate-800">{r.bolum}</td>
+                  <td className="px-3 py-2.5 text-slate-800 whitespace-normal break-words">{r.okul_adi}</td>
                   <td className="px-3 py-2.5 text-slate-800">{r.mezuniyet_tarihi}</td>
                   <td className="px-3 py-2.5 text-slate-800">{r.meslegi}</td>
                   <td className="px-3 py-2.5 text-slate-800">{r.varsayilan}</td>

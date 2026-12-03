@@ -5,10 +5,16 @@ import { useRouter } from 'next/navigation'
 import type { OgrenimSatirInput } from '@/app/(dashboard)/bildirim/ogrenim/actions'
 import { ogrenimSatirlariEkle } from '@/app/(dashboard)/bildirim/ogrenim/actions'
 import OgrenimIsaretAciklama from '@/components/bildirim/OgrenimIsaretAciklama'
+import YokOgrenimKademeliSecim, {
+  atlasDuzeyFiltre,
+  bosYokSecim,
+  lisansustuMu,
+  type YokOgrenimSecim,
+} from '@/components/bildirim/YokOgrenimKademeliSecim'
 import { broadcastIntradaRefresh } from '@/lib/intrada-tab-sync'
 import { baslikYazimControlledChange } from '@/lib/tr-baslik-yazim-dom'
 
-type Satir = OgrenimSatirInput
+type Satir = OgrenimSatirInput & { yok: YokOgrenimSecim }
 
 function bosSatir(ogrenimTurleri: { isim: string }[]): Satir {
   return {
@@ -20,6 +26,7 @@ function bosSatir(ogrenimTurleri: { isim: string }[]): Satir {
     varsayilan: false,
     kadrosu_ile_ilgili: false,
     teknik_ogrenim: false,
+    yok: bosYokSecim(),
   }
 }
 
@@ -87,7 +94,17 @@ export default function OgrenimYeniClient({
       return
     }
     startTransition(async () => {
-      const res = await ogrenimSatirlariEkle(secilenSicil, dolu)
+      const payload = dolu.map(({ yok, ...rest }) => ({
+        ...rest,
+        yok_universite_id: yok.yok_universite_id,
+        yok_akademik_birim_id: yok.yok_akademik_birim_id,
+        yok_program_id: yok.yok_program_id,
+        ogrenim_suresi_yil: yok.ogrenim_suresi_yil,
+        okul_adi: yok.okul_adi ?? rest.okul_adi,
+        bolum: yok.bolum ?? rest.bolum,
+        ogrenim_turu: yok.ogrenim_turu_onerisi || rest.ogrenim_turu,
+      }))
+      const res = await ogrenimSatirlariEkle(secilenSicil, payload)
       if (res.hata) setHata(res.hata)
       else {
         broadcastIntradaRefresh('ogrenim')
@@ -191,7 +208,19 @@ export default function OgrenimYeniClient({
               <select
                 className="mt-1 w-full border rounded-lg px-2 py-1.5 text-sm bg-white"
                 value={row.ogrenim_turu}
-                onChange={(e) => satirDegistir(idx, { ogrenim_turu: e.target.value })}
+                onChange={(e) => {
+                  const tur = e.target.value
+                  satirDegistir(idx, {
+                    ogrenim_turu: tur,
+                    yok: bosYokSecim(),
+                    okul_adi: null,
+                    bolum: null,
+                    ogrenim_suresi_yil: null,
+                    yok_universite_id: null,
+                    yok_akademik_birim_id: null,
+                    yok_program_id: null,
+                  })
+                }}
               >
                 {ogrenimTurleri.map((t) => (
                   <option key={t.id} value={t.isim}>
@@ -200,22 +229,73 @@ export default function OgrenimYeniClient({
                 ))}
               </select>
             </label>
-            <label className="text-xs text-slate-600">
-              Okul adı
-              <input
-                className="mt-1 w-full border rounded-lg px-2 py-1.5 text-sm"
-                value={row.okul_adi ?? ''}
-                onChange={(e) => baslikYazimControlledChange(e, v => satirDegistir(idx, { okul_adi: v || null }))}
+            <div className="md:col-span-2 xl:col-span-3">
+              <YokOgrenimKademeliSecim
+                key={`yok-${idx}-${row.ogrenim_turu}`}
+                value={row.yok}
+                ogrenimTuru={row.ogrenim_turu}
+                disabled={isPending}
+                onChange={yok => {
+                  satirDegistir(idx, {
+                    yok,
+                    okul_adi: yok.okul_adi ?? null,
+                    bolum: yok.bolum ?? null,
+                    ogrenim_turu: yok.ogrenim_turu_onerisi || row.ogrenim_turu,
+                    ogrenim_suresi_yil: yok.ogrenim_suresi_yil,
+                    yok_universite_id: yok.yok_universite_id,
+                    yok_akademik_birim_id: yok.yok_akademik_birim_id,
+                    yok_program_id: yok.yok_program_id,
+                  })
+                }}
               />
-            </label>
-            <label className="text-xs text-slate-600">
-              Bölüm
-              <input
-                className="mt-1 w-full border rounded-lg px-2 py-1.5 text-sm"
-                value={row.bolum ?? ''}
-                onChange={(e) => baslikYazimControlledChange(e, v => satirDegistir(idx, { bolum: v || null }))}
-              />
-            </label>
+            </div>
+            {(() => {
+              const modu = atlasDuzeyFiltre(row.ogrenim_turu)
+              const ls = lisansustuMu(modu)
+              const katalogTam =
+                Boolean(row.yok.yok_universite_id) &&
+                (ls ? Boolean(row.yok.bolum || row.yok.enstitu_adi) : Boolean(row.yok.yok_program_id))
+              if (katalogTam) {
+                return (
+                  <div className="text-xs text-slate-600 md:col-span-2 space-y-0.5">
+                    <p>
+                      Okul: <span className="font-medium text-slate-800">{row.okul_adi ?? '—'}</span>
+                    </p>
+                    <p>
+                      Bölüm / program:{' '}
+                      <span className="font-medium text-slate-800">{row.bolum ?? '—'}</span>
+                    </p>
+                  </div>
+                )
+              }
+              // Lisansüstü: enstitü/program YÖK kutusunda; önlisans/lisans program seçilince yukarıdaki özet
+              if (ls && row.yok.yok_universite_id) return null
+              if (row.yok.yok_program_id && row.yok.yok_universite_id) return null
+              return (
+                <>
+                  <label className="text-xs text-slate-600">
+                    Okul adı
+                    <input
+                      className="mt-1 w-full border rounded-lg px-2 py-1.5 text-sm"
+                      value={row.okul_adi ?? ''}
+                      onChange={e =>
+                        baslikYazimControlledChange(e, v => satirDegistir(idx, { okul_adi: v || null }))
+                      }
+                    />
+                  </label>
+                  <label className="text-xs text-slate-600">
+                    Bölüm
+                    <input
+                      className="mt-1 w-full border rounded-lg px-2 py-1.5 text-sm"
+                      value={row.bolum ?? ''}
+                      onChange={e =>
+                        baslikYazimControlledChange(e, v => satirDegistir(idx, { bolum: v || null }))
+                      }
+                    />
+                  </label>
+                </>
+              )
+            })()}
             <label className="text-xs text-slate-600">
               Mesleği
               <input

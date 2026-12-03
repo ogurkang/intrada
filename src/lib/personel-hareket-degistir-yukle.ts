@@ -113,7 +113,9 @@ export async function yuklePersonelHareketDegistirVeri(
     sicil
       ? supabase
           .from('calisan_ogrenim')
-          .select('ogrenim_turu, okul_adi, bolum, meslegi, mezuniyet_tarihi, mezuniyet_yili, varsayilan, kayit_zamani')
+          .select(
+            'ogrenim_turu, okul_adi, bolum, meslegi, mezuniyet_tarihi, mezuniyet_yili, varsayilan, kayit_zamani, yok_akademik_birim(adi)',
+          )
           .eq('sicil_no', sicil)
           .eq('aktif', true)
           .order('varsayilan', { ascending: false })

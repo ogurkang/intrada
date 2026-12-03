@@ -3,13 +3,13 @@ import { createClient } from '@/lib/supabase/server'
 import OgrenimClient from '@/components/bildirim/OgrenimClient'
 import { sortBildirimOgrenimList, sortTanimOgrenimByIsim } from '@/lib/ogrenim-sira'
 import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
-import { ogrenimGuncelle, ogrenimSil, ogrenimTopluGuncelle } from './actions'
+import { ogrenimSil, ogrenimTopluGuncelle } from './actions'
 
 export default async function OgrenimPage() {
   const supabase = await createClient()
 
   const [{ data: raw }, { data: ogrenimTurleriRaw }, { data: ayrilanPh }, { data: kadroOzet }] = await Promise.all([
-    fetchAllCalisanOgrenim(supabase, '*, calisan(ad_soyad, tckn)'),
+    fetchAllCalisanOgrenim(supabase, '*, calisan(ad_soyad, tckn), yok_akademik_birim(adi), yok_universite(adi)'),
     supabase.from('tanim_ogrenim').select('id, isim'),
     supabase.from('personel_hareketleri').select('sicil_no, ayrilis_tarihi').not('ayrilis_tarihi', 'is', null),
     fetchAllPaged<{ sicil_no: string; kadro_unvani: string | null; gorev_unvani: string | null }>((from, to) =>
@@ -38,6 +38,9 @@ export default async function OgrenimPage() {
           ogrenim_turu: r.ogrenim_turu,
           okul_adi: r.okul_adi,
           bolum: r.bolum,
+          akademik_birim_adi:
+            (r.yok_akademik_birim as { adi?: string | null } | null)?.adi ?? null,
+          yok_universite_adi: (r.yok_universite as { adi?: string | null } | null)?.adi ?? null,
           mezuniyet_yili: r.mezuniyet_yili,
           mezuniyet_tarihi: r.mezuniyet_tarihi ?? null,
           meslegi: r.meslegi ?? null,
@@ -66,7 +69,6 @@ export default async function OgrenimPage() {
       ogrenimTurleri={sortTanimOgrenimByIsim(
         (ogrenimTurleriRaw ?? []) as { id: number; isim: string }[],
       )}
-      onGuncelle={ogrenimGuncelle}
       onSil={ogrenimSil}
       onTopluKaydet={ogrenimTopluGuncelle}
       auditLoglarByRefId={auditLoglarByRefId}

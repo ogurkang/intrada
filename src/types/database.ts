@@ -22,6 +22,197 @@ export interface Database {
         Update: { id?: number; isim?: string; aktif?: boolean; created_at?: string }
         Relationships: []
       }
+      yok_universite: {
+        Row: {
+          id: number
+          yok_id: number
+          adi: string
+          turu: string | null
+          il_kodu: number | null
+          il_adi: string | null
+          aktif: boolean
+          kayit_zamani: string
+          guncelleme_zamani: string
+        }
+        Insert: {
+          id?: number
+          yok_id: number
+          adi: string
+          turu?: string | null
+          il_kodu?: number | null
+          il_adi?: string | null
+          aktif?: boolean
+          kayit_zamani?: string
+          guncelleme_zamani?: string
+        }
+        Update: {
+          id?: number
+          yok_id?: number
+          adi?: string
+          turu?: string | null
+          il_kodu?: number | null
+          il_adi?: string | null
+          aktif?: boolean
+          kayit_zamani?: string
+          guncelleme_zamani?: string
+        }
+        Relationships: []
+      }
+      yok_akademik_birim: {
+        Row: {
+          id: number
+          yok_fymk_id: number
+          universite_id: number
+          adi: string
+          turu: string | null
+          il_kodu: number | null
+          il_adi: string | null
+          ilce_kodu: number | null
+          ilce_adi: string | null
+          aktif: boolean
+          kayit_zamani: string
+          guncelleme_zamani: string
+        }
+        Insert: {
+          id?: number
+          yok_fymk_id: number
+          universite_id: number
+          adi: string
+          turu?: string | null
+          il_kodu?: number | null
+          il_adi?: string | null
+          ilce_kodu?: number | null
+          ilce_adi?: string | null
+          aktif?: boolean
+          kayit_zamani?: string
+          guncelleme_zamani?: string
+        }
+        Update: {
+          id?: number
+          yok_fymk_id?: number
+          universite_id?: number
+          adi?: string
+          turu?: string | null
+          il_kodu?: number | null
+          il_adi?: string | null
+          ilce_kodu?: number | null
+          ilce_adi?: string | null
+          aktif?: boolean
+          kayit_zamani?: string
+          guncelleme_zamani?: string
+        }
+        Relationships: [
+          { foreignKeyName: 'yok_akademik_birim_universite_id_fkey'; columns: ['universite_id']; isOneToOne: false; referencedRelation: 'yok_universite'; referencedColumns: ['id'] },
+        ]
+      }
+      yok_program: {
+        Row: {
+          id: number
+          yok_birim_id: number | null
+          kilavuz_kodu: number | null
+          universite_id: number
+          akademik_birim_id: number | null
+          adi: string
+          birim_grup_id: number | null
+          birim_grup_adi: string | null
+          duzey: string | null
+          ogrenim_suresi_yil: number | null
+          puan_turu: string | null
+          ogrenim_turu_adi: string | null
+          ogrenim_dili_adi: string | null
+          burs_orani_adi: string | null
+          universite_turu: string | null
+          aktif: boolean
+          ham_json: Json | null
+          kayit_zamani: string
+          guncelleme_zamani: string
+        }
+        Insert: {
+          id?: number
+          yok_birim_id?: number | null
+          kilavuz_kodu?: number | null
+          universite_id: number
+          akademik_birim_id?: number | null
+          adi: string
+          birim_grup_id?: number | null
+          birim_grup_adi?: string | null
+          duzey?: string | null
+          ogrenim_suresi_yil?: number | null
+          puan_turu?: string | null
+          ogrenim_turu_adi?: string | null
+          ogrenim_dili_adi?: string | null
+          burs_orani_adi?: string | null
+          universite_turu?: string | null
+          aktif?: boolean
+          ham_json?: Json | null
+          kayit_zamani?: string
+          guncelleme_zamani?: string
+        }
+        Update: {
+          id?: number
+          yok_birim_id?: number | null
+          kilavuz_kodu?: number | null
+          universite_id?: number
+          akademik_birim_id?: number | null
+          adi?: string
+          birim_grup_id?: number | null
+          birim_grup_adi?: string | null
+          duzey?: string | null
+          ogrenim_suresi_yil?: number | null
+          puan_turu?: string | null
+          ogrenim_turu_adi?: string | null
+          ogrenim_dili_adi?: string | null
+          burs_orani_adi?: string | null
+          universite_turu?: string | null
+          aktif?: boolean
+          ham_json?: Json | null
+          kayit_zamani?: string
+          guncelleme_zamani?: string
+        }
+        Relationships: [
+          { foreignKeyName: 'yok_program_universite_id_fkey'; columns: ['universite_id']; isOneToOne: false; referencedRelation: 'yok_universite'; referencedColumns: ['id'] },
+          { foreignKeyName: 'yok_program_akademik_birim_id_fkey'; columns: ['akademik_birim_id']; isOneToOne: false; referencedRelation: 'yok_akademik_birim'; referencedColumns: ['id'] },
+        ]
+      }
+      yok_katalog_sync: {
+        Row: {
+          id: number
+          kaynak: string
+          baslangic: string
+          bitis: string | null
+          universite_sayisi: number | null
+          birim_sayisi: number | null
+          program_sayisi: number | null
+          hata: string | null
+          ozet: Json | null
+          kayit_zamani: string
+        }
+        Insert: {
+          id?: number
+          kaynak?: string
+          baslangic?: string
+          bitis?: string | null
+          universite_sayisi?: number | null
+          birim_sayisi?: number | null
+          program_sayisi?: number | null
+          hata?: string | null
+          ozet?: Json | null
+          kayit_zamani?: string
+        }
+        Update: {
+          id?: number
+          kaynak?: string
+          baslangic?: string
+          bitis?: string | null
+          universite_sayisi?: number | null
+          birim_sayisi?: number | null
+          program_sayisi?: number | null
+          hata?: string | null
+          ozet?: Json | null
+          kayit_zamani?: string
+        }
+        Relationships: []
+      }
       tanim_adabel_gorev: {
         Row:    { id: number; isim: string; aktif: boolean; created_at: string }
         Insert: { id?: number; isim: string; aktif?: boolean; created_at?: string }
@@ -1660,10 +1851,15 @@ export interface Database {
       }
       // ─────────────────── BİLDİRİM ───────────────────
       calisan_ogrenim: {
-        Row:    { id: number; sicil_no: string; ogrenim_turu: string | null; okul_adi: string | null; bolum: string | null; mezuniyet_yili: number | null; mezuniyet_tarihi: string | null; meslegi: string | null; varsayilan: boolean; kadrosu_ile_ilgili: boolean; teknik_ogrenim: boolean; aktif: boolean; kayit_zamani: string }
-        Insert: { id?: number; sicil_no: string; ogrenim_turu?: string | null; okul_adi?: string | null; bolum?: string | null; mezuniyet_yili?: number | null; mezuniyet_tarihi?: string | null; meslegi?: string | null; varsayilan?: boolean; kadrosu_ile_ilgili?: boolean; teknik_ogrenim?: boolean; aktif?: boolean; kayit_zamani?: string }
-        Update: { id?: number; sicil_no?: string; ogrenim_turu?: string | null; okul_adi?: string | null; bolum?: string | null; mezuniyet_yili?: number | null; mezuniyet_tarihi?: string | null; meslegi?: string | null; varsayilan?: boolean; kadrosu_ile_ilgili?: boolean; teknik_ogrenim?: boolean; aktif?: boolean; kayit_zamani?: string }
-        Relationships: [{ foreignKeyName: "calisan_ogrenim_sicil_no_fkey"; columns: ["sicil_no"]; isOneToOne: false; referencedRelation: "calisan"; referencedColumns: ["sicil_no"] }]
+        Row:    { id: number; sicil_no: string; ogrenim_turu: string | null; okul_adi: string | null; bolum: string | null; mezuniyet_yili: number | null; mezuniyet_tarihi: string | null; meslegi: string | null; varsayilan: boolean; kadrosu_ile_ilgili: boolean; teknik_ogrenim: boolean; aktif: boolean; kayit_zamani: string; yok_universite_id: number | null; yok_akademik_birim_id: number | null; yok_program_id: number | null; ogrenim_suresi_yil: number | null }
+        Insert: { id?: number; sicil_no: string; ogrenim_turu?: string | null; okul_adi?: string | null; bolum?: string | null; mezuniyet_yili?: number | null; mezuniyet_tarihi?: string | null; meslegi?: string | null; varsayilan?: boolean; kadrosu_ile_ilgili?: boolean; teknik_ogrenim?: boolean; aktif?: boolean; kayit_zamani?: string; yok_universite_id?: number | null; yok_akademik_birim_id?: number | null; yok_program_id?: number | null; ogrenim_suresi_yil?: number | null }
+        Update: { id?: number; sicil_no?: string; ogrenim_turu?: string | null; okul_adi?: string | null; bolum?: string | null; mezuniyet_yili?: number | null; mezuniyet_tarihi?: string | null; meslegi?: string | null; varsayilan?: boolean; kadrosu_ile_ilgili?: boolean; teknik_ogrenim?: boolean; aktif?: boolean; kayit_zamani?: string; yok_universite_id?: number | null; yok_akademik_birim_id?: number | null; yok_program_id?: number | null; ogrenim_suresi_yil?: number | null }
+        Relationships: [
+          { foreignKeyName: "calisan_ogrenim_sicil_no_fkey"; columns: ["sicil_no"]; isOneToOne: false; referencedRelation: "calisan"; referencedColumns: ["sicil_no"] },
+          { foreignKeyName: "calisan_ogrenim_yok_universite_id_fkey"; columns: ["yok_universite_id"]; isOneToOne: false; referencedRelation: "yok_universite"; referencedColumns: ["id"] },
+          { foreignKeyName: "calisan_ogrenim_yok_akademik_birim_id_fkey"; columns: ["yok_akademik_birim_id"]; isOneToOne: false; referencedRelation: "yok_akademik_birim"; referencedColumns: ["id"] },
+          { foreignKeyName: "calisan_ogrenim_yok_program_id_fkey"; columns: ["yok_program_id"]; isOneToOne: false; referencedRelation: "yok_program"; referencedColumns: ["id"] },
+        ]
       }
       tasinir_gorev_bildirimleri: {
         Row: {

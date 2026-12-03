@@ -65,7 +65,7 @@ export async function GET(req: Request) {
       supabase.from('tanim_statu').select('statu_adi, sira_no').eq('aktif', true),
       fetchAllKadroHareketleri(supabase, 'asil, statu, kuruma_giris_tarihi, memuriyet_tarihi, ayrilis_tarihi, durumu, kadro_mudurlugu, gorev_mudurlugu', q => q.not('asil', 'is', null)),
       supabase.from('calisan').select('sicil_no, ad_soyad, cinsiyet'),
-      fetchAllCalisanOgrenim(supabase, 'sicil_no, ogrenim_turu, okul_adi, bolum, varsayilan, aktif'),
+      fetchAllCalisanOgrenim(supabase, 'sicil_no, ogrenim_turu, okul_adi, bolum, varsayilan, aktif, yok_akademik_birim(adi)'),
     ])
 
     const tanimStatuler: TanimStatuRow[] = (tanimStatuRaw ?? []).map(r => ({ statu_adi: r.statu_adi, sira_no: r.sira_no }))
@@ -102,7 +102,7 @@ export async function GET(req: Request) {
       padRow(COLS, [`Anlık görüntü tarihi: ${sonGunuMetin(D)}`]),
       padRow(COLS, [mudurlukFilterler.length ? `Müdürlük filtresi: ${mudurlukFilterler.join(', ')}` : 'Müdürlük filtresi: Tümü']),
       padRow(COLS, ['']),
-      padRow(COLS, ['Sıra No', 'Sicil No', 'Adı Soyadı', 'Müdürlüğü', 'Öğrenim Durumu', 'Okul / Bölüm']),
+      padRow(COLS, ['Sıra No', 'Sicil No', 'Adı Soyadı', 'Müdürlüğü', 'Öğrenim Durumu', 'Okul / Akademik Birim / Bölüm']),
       ...satirlar.map(s => padRow(COLS, [s.sira_no, s.sicil_no, s.ad_soyad, s.mudurluk, s.ogrenim_durumu, s.okul_bolum])),
       padRow(COLS, ['Toplam', '', '', '', '', filteredGroups.length]),
     ]

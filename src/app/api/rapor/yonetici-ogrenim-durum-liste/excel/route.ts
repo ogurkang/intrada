@@ -17,7 +17,7 @@ export async function GET() {
     const [{ data: calisanRaw }, { data: kadroRaw }, { data: ogrenimRaw }] = await Promise.all([
       supabase.from('calisan').select('sicil_no, ad_soyad'),
       fetchAllKadroHareketleri(supabase, 'asil, vekil, statu, kadro_unvani, gorev_unvani, kuruma_giris_tarihi, memuriyet_tarihi, ayrilis_tarihi, durumu'),
-      fetchAllCalisanOgrenim(supabase, 'sicil_no, ogrenim_turu, okul_adi, bolum, mezuniyet_tarihi, meslegi, varsayilan'),
+      fetchAllCalisanOgrenim(supabase, 'sicil_no, ogrenim_turu, okul_adi, bolum, mezuniyet_tarihi, meslegi, varsayilan, yok_akademik_birim(adi)'),
     ])
 
     const satirlar = yoneticiOgrenimDurumListeSatirlari({
@@ -39,8 +39,28 @@ export async function GET() {
       baslik: 'Yönetici Öğrenim Durum Listesi',
       donemEtiket: 'Sekme: YILLIK',
       anlikTarihEtiket: `Anlık görüntü tarihi: ${anlikTarihEtiket}`,
-      kolonlar: ['Sıra No', 'Sicil No', 'Adı Soyadı', 'Görev Unvanı', 'Öğrenim Türü', 'Okul Adı', 'Bölüm', 'Mezuniyet Tarihi', 'Mesleği', 'Varsayılan'],
-      satirlar: satirlar.map((s, i) => [siraBySicil.get(s.sicil_no) ?? i + 1, s.sicil_no, s.ad_soyad, s.gorev_unvani, s.ogrenim_turu, s.okul_adi, s.bolum, s.mezuniyet_tarihi, s.meslegi, s.varsayilan]),
+      kolonlar: [
+        'Sıra No',
+        'Sicil No',
+        'Adı Soyadı',
+        'Görev Unvanı',
+        'Öğrenim Türü',
+        'Okul / Akademik Birim / Bölüm',
+        'Mezuniyet Tarihi',
+        'Mesleği',
+        'Varsayılan',
+      ],
+      satirlar: satirlar.map((s, i) => [
+        siraBySicil.get(s.sicil_no) ?? i + 1,
+        s.sicil_no,
+        s.ad_soyad,
+        s.gorev_unvani,
+        s.ogrenim_turu,
+        s.okul_adi,
+        s.mezuniyet_tarihi,
+        s.meslegi,
+        s.varsayilan,
+      ]),
       sheetName: 'Yonetici Ogrenim',
       downloadFileName: 'Yonetici_Ogrenim_Durum_Listesi.xlsx',
     })

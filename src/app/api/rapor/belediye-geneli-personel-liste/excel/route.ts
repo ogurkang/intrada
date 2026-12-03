@@ -61,7 +61,7 @@ export async function GET(req: Request) {
       supabase
         .from('calisan')
       .select('sicil_no, ad_soyad, cinsiyet, tckn, sgk_ssk_sicil_no, dogum_tarihi, dogum_yeri, baba_adi, anne_adi, adresi, telefon, e_posta, kan_grubu'),
-      fetchAllCalisanOgrenim(supabase, 'sicil_no, ogrenim_turu, okul_adi, bolum, meslegi, varsayilan'),
+      fetchAllCalisanOgrenim(supabase, 'sicil_no, ogrenim_turu, okul_adi, bolum, meslegi, varsayilan, yok_akademik_birim(adi)'),
     ])
 
     const kadro: KadroRaporRow[] = (kadroRaw ?? []) as KadroRaporRow[]
@@ -111,7 +111,7 @@ export async function GET(req: Request) {
         'Kadro Müdürlüğü',
         'Görev Müdürlüğü',
         'Öğrenim',
-        'Okul / Bölüm',
+        'Okul / Akademik Birim / Bölüm',
         'Mesleği',
         'TC Kimlik No',
         'SGK/SSK Sicil No',

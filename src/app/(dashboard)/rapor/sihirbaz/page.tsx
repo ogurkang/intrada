@@ -1,4 +1,4 @@
-import RaporSihirbazClient from '@/components/rapor/RaporSihirbazClient'
+﻿import RaporSihirbazClient from '@/components/rapor/RaporSihirbazClient'
 import { fetchAllIzinHareketleriForKullanilanRapor } from '@/lib/izin-hareketleri-load'
 import {
   raporSihirbazSatirlari,
@@ -50,7 +50,7 @@ export default async function RaporSihirbazPage() {
     ),
     fetchAllCalisanOgrenim(
       supabase,
-      'sicil_no, varsayilan, ogrenim_turu, okul_adi, bolum, mezuniyet_tarihi, mezuniyet_yili, meslegi, kadrosu_ile_ilgili, teknik_ogrenim',
+      'sicil_no, varsayilan, ogrenim_turu, okul_adi, bolum, mezuniyet_tarihi, mezuniyet_yili, meslegi, kadrosu_ile_ilgili, teknik_ogrenim, yok_akademik_birim(adi)',
     ),
     fetchAllPaged<{
       sicil_no: string

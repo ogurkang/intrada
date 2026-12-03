@@ -9,6 +9,10 @@ export const OGRENIM_ALAN_ETIKETLERI: Record<string, string> = {
   kadrosu_ile_ilgili: 'Kadrosu İle İlgili',
   teknik_ogrenim: 'Teknik Öğrenim',
   aktif: 'Aktif',
+  yok_universite_id: 'YÖK Üniversite',
+  yok_akademik_birim_id: 'YÖK Akademik Birim',
+  yok_program_id: 'YÖK Program',
+  ogrenim_suresi_yil: 'Öğrenim Süresi (yıl)',
 }
 
 const TARIH_ALANLARI = new Set(['mezuniyet_tarihi'])

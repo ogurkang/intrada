@@ -1,4 +1,4 @@
-import { fetchAllCalisanOgrenim, fetchAllKadroHareketleri } from '@/lib/supabase-sayfala'
+﻿import { fetchAllCalisanOgrenim, fetchAllKadroHareketleri } from '@/lib/supabase-sayfala'
 import { createClient } from '@/lib/supabase/server'
 import BelediyeGeneliPersonelListeClient, {
   type BelediyeGeneliPersonelTabVerisi,
@@ -55,7 +55,7 @@ export default async function IsgBelediyeGeneliPersonelListePage({
     supabase
       .from('calisan')
       .select('sicil_no, ad_soyad, cinsiyet, tckn, sgk_ssk_sicil_no, dogum_tarihi, dogum_yeri, baba_adi, anne_adi, adresi, telefon, e_posta, kan_grubu'),
-    fetchAllCalisanOgrenim(supabase, 'sicil_no, ogrenim_turu, okul_adi, bolum, meslegi, varsayilan'),
+    fetchAllCalisanOgrenim(supabase, 'sicil_no, ogrenim_turu, okul_adi, bolum, meslegi, varsayilan, yok_akademik_birim(adi)'),
   ])
 
   const kadro: KadroRaporRow[] = (kadroRaw ?? []) as KadroRaporRow[]

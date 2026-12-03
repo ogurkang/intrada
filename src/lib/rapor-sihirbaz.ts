@@ -1,5 +1,6 @@
 import { FIRMA_STATU_ETIKET } from '@/lib/firma-statu-etiket'
 import { isFirmaCalisanAktif } from '@/lib/firma-calisan-durum'
+import { ogrenimYeriGoster } from '@/lib/ogrenim-yeri-goster'
 import {
   kadroBaslangic,
   kadroSatirAktifMi,
@@ -73,7 +74,7 @@ export const SIHIRBAZ_BASLIKLARI: SihirbazBaslik[] = [
   { key: 'kadro_durumu', etiket: 'Kadro durumu', grup: 'Kadro', adabel: false },
 
   { key: 'ogrenim', etiket: 'Öğrenim', grup: 'Öğrenim', adabel: true },
-  { key: 'okul', etiket: 'Okul', grup: 'Öğrenim', adabel: false },
+  { key: 'okul', etiket: 'Okul / Akademik Birim / Bölüm', grup: 'Öğrenim', adabel: false },
   { key: 'bolum', etiket: 'Bölüm', grup: 'Öğrenim', adabel: false },
   { key: 'meslegi', etiket: 'Mesleği', grup: 'Öğrenim', adabel: true },
   { key: 'mezuniyet', etiket: 'Mezuniyet tarihi', grup: 'Öğrenim', adabel: false },
@@ -286,6 +287,7 @@ interface OgrenimHam {
   ogrenim_turu?: string | null
   okul_adi?: string | null
   bolum?: string | null
+  yok_akademik_birim?: { adi?: string | null } | null
   mezuniyet_tarihi?: string | null
   mezuniyet_yili?: number | null
   meslegi?: string | null
@@ -462,7 +464,13 @@ export function raporSihirbazSatirlari(input: {
         gorev_mudurlugu: txt(kadro.gorev_mudurlugu),
         kadro_durumu: txt(kadro.durumu),
         ogrenim: txt(o?.ogrenim_turu),
-        okul: txt(o?.okul_adi),
+        okul: o
+          ? ogrenimYeriGoster({
+              okul_adi: o.okul_adi,
+              akademik_birim_adi: o.yok_akademik_birim?.adi ?? null,
+              bolum: o.bolum,
+            })
+          : '—',
         bolum: txt(o?.bolum),
         meslegi: txt(o?.meslegi),
         mezuniyet: mezuniyetMetni(o?.mezuniyet_tarihi, o?.mezuniyet_yili),

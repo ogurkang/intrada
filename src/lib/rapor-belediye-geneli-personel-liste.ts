@@ -4,6 +4,7 @@ import {
   type CalisanRaporRow,
   type KadroRaporRow,
 } from '@/lib/rapor-statuye-gore-cinsiyet'
+import { ogrenimYeriGoster } from '@/lib/ogrenim-yeri-goster'
 
 export interface BelediyeGeneliPersonelSatir {
   sicil_no: string
@@ -54,7 +55,7 @@ export interface VarsayilanOgrenim {
   meslegi: string
 }
 
-/** Öğrenim Bildirimindeki varsayılan kayıttan tür, okul/bölüm ve meslek. */
+/** Öğrenim Bildirimindeki varsayılan kayıttan tür, okul/birim/bölüm ve meslek. */
 export function varsayilanOgrenimHaritasi(
   rows: Array<{
     sicil_no?: string | null
@@ -63,6 +64,8 @@ export function varsayilanOgrenimHaritasi(
     okul_adi?: string | null
     bolum?: string | null
     meslegi?: string | null
+    akademik_birim_adi?: string | null
+    yok_akademik_birim?: { adi?: string | null } | null
   }> | null | undefined,
 ): Map<string, VarsayilanOgrenim> {
   const map = new Map<string, VarsayilanOgrenim>()
@@ -70,12 +73,16 @@ export function varsayilanOgrenimHaritasi(
     if (!o?.varsayilan) continue
     const sicil = String(o.sicil_no ?? '').trim()
     if (!sicil) continue
-    const okul = String(o.okul_adi ?? '').trim()
-    const bolum = String(o.bolum ?? '').trim()
-    const okulBolum = okul && bolum ? `${okul} / ${bolum}` : okul || bolum || '—'
+    const akademik =
+      o.akademik_birim_adi ??
+      (o.yok_akademik_birim?.adi != null ? String(o.yok_akademik_birim.adi) : null)
     map.set(sicil, {
       ogrenim: String(o.ogrenim_turu ?? '').trim() || '—',
-      okulBolum,
+      okulBolum: ogrenimYeriGoster({
+        okul_adi: o.okul_adi,
+        akademik_birim_adi: akademik,
+        bolum: o.bolum,
+      }),
       meslegi: String(o.meslegi ?? '').trim() || '—',
     })
   }

@@ -7,6 +7,16 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-03-yok-ogrenim-katalog',
+    baslik: '3 Aralık 2026 — YÖK öğrenim kataloğu ve Öğrenim Bildirimi',
+    maddeler: [
+      'Tanımlar → YÖK Kataloğu: Atlas üniversite / akademik birim / program listesi ve senkron özeti.',
+      'Öğrenim Bildirimi → Yeni Kayıt ve Düzenle (yeni sekme): öğrenim türüne göre YÖK kademeli seçim; Lisans’ta MYO gelmez; Yüksek Lisans/Doktora’da üniversite + enstitü/program serbest; listede yok serbest metin.',
+      'Gösterim ve Excel’lerde Okul / Akademik Birim / Bölüm « / » ile birleşik yazılır.',
+      'Raporlar: Öğrenim İşaret Tutarlılığı ve YÖK Öğrenim Eşleme (metinden fuzzy öneri, yüksek/orta toplu bağlama).',
+    ],
+  },
+  {
     id: '2026-12-03-terfi-tarihce-sutunlar',
     baslik: '3 Aralık 2026 — Terfi tarihçe sütunları',
     maddeler: [
