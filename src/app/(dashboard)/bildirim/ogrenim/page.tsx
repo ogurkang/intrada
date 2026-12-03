@@ -41,6 +41,10 @@ export default async function OgrenimPage() {
           akademik_birim_adi:
             (r.yok_akademik_birim as { adi?: string | null } | null)?.adi ?? null,
           yok_universite_adi: (r.yok_universite as { adi?: string | null } | null)?.adi ?? null,
+          yok_universite_id: r.yok_universite_id ?? null,
+          yok_akademik_birim_id: r.yok_akademik_birim_id ?? null,
+          yok_program_id: r.yok_program_id ?? null,
+          ogrenim_suresi_yil: r.ogrenim_suresi_yil ?? null,
           mezuniyet_yili: r.mezuniyet_yili,
           mezuniyet_tarihi: r.mezuniyet_tarihi ?? null,
           meslegi: r.meslegi ?? null,
