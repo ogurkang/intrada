@@ -6,7 +6,7 @@ import { terfiTarihPenceresiOncekiDonem } from '@/lib/terfi-donem-aralik'
 import { buildTerfiEttirOnizleme, terfiSatirAnahtari, type TerfiEttirDurumEtiket, type TerfiEttirOnizlemeSatir, type TerfiKaynak } from '@/lib/terfi-ettir-hesap'
 import { ogrenimOlayEtiket, type TerfiOgrenimOlayTipi } from '@/lib/terfi-ogrenim-ettir'
 import { yukleTerfiEttirKaynakVeKazanc } from '@/lib/terfi-ettir-data'
-import TerfiEttirClient from '@/components/terfi/TerfiEttirClient'
+import TerfiEttirClient, { type TerfiTarihceSatir } from '@/components/terfi/TerfiEttirClient'
 import { terfiGeriAlTek, terfiGeriAlToplu } from '@/app/(dashboard)/terfi/donem/actions'
 
 export const dynamic = 'force-dynamic'
@@ -150,9 +150,11 @@ export default async function TerfiDonemDetayPage({ params }: { params: Promise<
   const kaynakBul = (sicil: string, terfiId: number | null | undefined) =>
     (terfiId != null && terfiId > 0 ? kaynakByTerfiId.get(terfiId) : undefined) ?? kaynakBySicil.get(sicil)
 
+  const tumLoglar = logRows ?? []
+
   // Orijinal terfi sebebini (durum) yeniden türet: onceki snapshot değerleriyle
   // buildTerfiEttirOnizleme'yi çalıştır — hangi tarih [bas,bit] aralığına düşüyorsa aynı durum hesaplanır
-  const oncekiKaynaklar: TerfiKaynak[] = aktifLoglar.map(log => {
+  const oncekiKaynaklar: TerfiKaynak[] = tumLoglar.map(log => {
     const kaynak = kaynakBul(log.sicil_no, log.terfi_id)
     const onc: LogSnap = (log.onceki ?? {}) as LogSnap
     return {
@@ -206,16 +208,20 @@ export default async function TerfiDonemDetayPage({ params }: { params: Promise<
   )
   const durumBySicil = new Map(oncekiOnizleme.map(r => [r.sicil_no, r.durum]))
 
+  function logDurum(log: (typeof tumLoglar)[number]): TerfiEttirDurumEtiket {
+    const ogrenimTerfi = !!log.ogrenim_terfi
+    const ogrenimOlay = log.ogrenim_olay as TerfiOgrenimOlayTipi | null
+    if (ogrenimTerfi && ogrenimOlay) return ogrenimOlayEtiket(ogrenimOlay) as TerfiEttirDurumEtiket
+    return durumByTerfiId.get(log.terfi_id ?? 0) ?? durumBySicil.get(log.sicil_no) ?? '—'
+  }
+
   const terfiEttirilenSatirlar: TerfiEttirOnizlemeSatir[] = aktifLoglar.map(log => {
     const kaynak = kaynakBul(log.sicil_no, log.terfi_id)
     const onc: LogSnap = (log.onceki ?? {}) as LogSnap
     const son: LogSnap = (log.sonraki ?? {}) as LogSnap
     const ogrenimTerfi = !!log.ogrenim_terfi
     const ogrenimOlay = log.ogrenim_olay as TerfiOgrenimOlayTipi | null
-    const durum: TerfiEttirDurumEtiket =
-      ogrenimTerfi && ogrenimOlay
-        ? (ogrenimOlayEtiket(ogrenimOlay) as TerfiEttirDurumEtiket)
-        : (durumByTerfiId.get(log.terfi_id ?? 0) ?? durumBySicil.get(log.sicil_no) ?? '—')
+    const durum = logDurum(log)
     return {
       sicil_no: log.sicil_no,
       ad_soyad: kaynak?.ad_soyad ?? log.sicil_no,
@@ -275,6 +281,35 @@ export default async function TerfiDonemDetayPage({ params }: { params: Promise<
     }
   })
 
+  const tarihceSatirlari: TerfiTarihceSatir[] = tumLoglar.map(log => {
+    const kaynak = kaynakBul(log.sicil_no, log.terfi_id)
+    const son: LogSnap = (log.sonraki ?? {}) as LogSnap
+    return {
+      id: log.id,
+      sicil_no: log.sicil_no,
+      islem_tarihi: log.islem_tarihi,
+      geri_alindi: log.geri_alindi,
+      ad_soyad: kaynak?.ad_soyad ?? null,
+      unvan_adi: kaynak?.unvan_adi ?? null,
+      kadro_rolu: kaynak?.kadro_rolu ?? null,
+      kadro_derecesi: kaynak?.kadro_derecesi ?? null,
+      ogrenim_turu: kaynak?.ogrenim_turu ?? null,
+      kha_tarihi: son.kha_tarihi ?? null,
+      ekea_tarihi: son.ekea_tarihi ?? null,
+      kidem_tarihi: son.kidem_tarihi ?? null,
+      kidem_yili: son.kidem_yili ?? null,
+      iyi_hal_terfi_tarihi: son.iyi_hal_terfi_tarihi ?? null,
+      dk_kha: snapDK(son, 'kha'),
+      dk_ekea: snapDK(son, 'ekea'),
+      ek_gosterge: ds(son.ek_gosterge),
+      ek_odeme: ds(son.ek_odeme),
+      oht: ds(son.oht),
+      yan_odeme: ds(son.yan_odeme),
+      sds: ds(son.sds_orani),
+      durum: logDurum(log),
+    }
+  })
+
   function fmt(iso: string) {
     return new Date(iso + 'T12:00:00').toLocaleDateString('tr-TR')
   }
@@ -327,14 +362,7 @@ export default async function TerfiDonemDetayPage({ params }: { params: Promise<
         tanimOgList={tanimOgList}
         teknisyenEkGosterge={teknisyenEkGosterge}
         memurPersoneller={memurPersoneller}
-        islemLoglari={
-          (logRows ?? []).map(x => ({
-            id: x.id,
-            sicil_no: x.sicil_no,
-            islem_tarihi: x.islem_tarihi,
-            geri_alindi: x.geri_alindi,
-          }))
-        }
+        islemLoglari={tarihceSatirlari}
         onGeriAlTek={terfiGeriAlTek}
         onGeriAlToplu={terfiGeriAlToplu}
       />

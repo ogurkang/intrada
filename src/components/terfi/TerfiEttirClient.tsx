@@ -17,6 +17,32 @@ import { terfiEttirKaydet, type TerfiEttirKayitSatir } from '@/app/(dashboard)/t
 import Modal from '@/components/ui/Modal'
 import PersonelAramaSecim, { type PersonelAramaOge } from '@/components/bildirim/PersonelAramaSecim'
 
+/** Tarihçe: önizleme ile aynı sütunlar, yalnızca terfi sonrası (gerçekleşen) değerler */
+export type TerfiTarihceSatir = {
+  id: number
+  sicil_no: string
+  islem_tarihi: string
+  geri_alindi: boolean
+  ad_soyad: string | null
+  unvan_adi: string | null
+  kadro_rolu: string | null
+  kadro_derecesi: string | null
+  ogrenim_turu: string | null
+  kha_tarihi: string | null
+  ekea_tarihi: string | null
+  kidem_tarihi: string | null
+  kidem_yili: string | null
+  iyi_hal_terfi_tarihi: string | null
+  dk_kha: string
+  dk_ekea: string
+  ek_gosterge: string
+  ek_odeme: string
+  oht: string
+  yan_odeme: string
+  sds: string
+  durum: string
+}
+
 interface Props {
   donemId: number
   donemAdi: string
@@ -30,7 +56,7 @@ interface Props {
   tanimOgList: { id: number; isim: string }[]
   teknisyenEkGosterge?: TeknisyenEkGostergeBaglam | null
   memurPersoneller: PersonelAramaOge[]
-  islemLoglari: { id: number; sicil_no: string; islem_tarihi: string; geri_alindi: boolean }[]
+  islemLoglari: TerfiTarihceSatir[]
   onGeriAlTek: (donemId: number, logId: number, secenek?: { yenile?: boolean }) => Promise<{ hata?: string }>
   onGeriAlToplu: (donemId: number, logIds: number[]) => Promise<{ hata?: string; geriAlinan?: number }>
 }
@@ -1086,67 +1112,144 @@ export default function TerfiEttirClient({
         </div>
       </Modal>
 
-      <div className="mt-6 bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-slate-700">Terfi Ettirilenler - Tarihçe</h3>
+      <div className="mt-6 bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <label className="inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={tumGeriAlSecili}
+                onChange={toggleGeriAlHepsi}
+                disabled={!geriAlinabilirLoglar.length}
+                title="Tümünü seç"
+              />
+              Tümünü seç
+            </label>
+            <h3 className="text-sm font-semibold text-slate-700">Terfi Ettirilenler - Tarihçe</h3>
+          </div>
           <button
             type="button"
             onClick={handleGeriAlToplu}
-            disabled={mesgul}
+            disabled={mesgul || !geriAlinabilirLoglar.length}
             className="text-sm font-medium text-white bg-slate-800 px-4 py-2 rounded-lg hover:bg-slate-700 disabled:opacity-50 shadow-sm"
           >
             Seçili Terfileri Geri Al
           </button>
         </div>
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-100">
-              <th className="px-4 py-2.5 text-left w-10">
-                <input
-                  type="checkbox"
-                  checked={tumGeriAlSecili}
-                  onChange={toggleGeriAlHepsi}
-                  title="Tümünü seç"
-                  disabled={!geriAlinabilirLoglar.length}
-                />
-              </th>
-              <th className="px-4 py-2.5 text-left">Sicil</th>
-              <th className="px-4 py-2.5 text-left">İşlem Tarihi</th>
-              <th className="px-4 py-2.5 text-left">Durum</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {islemLoglari.length === 0 ? (
-              <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-slate-400">
-                  Bu dönem için terfi işlem geçmişi yok.
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm min-w-[1580px]">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-left">
+                <th className="px-2 py-3 w-10" title="Seç">
+                  <input
+                    type="checkbox"
+                    checked={tumGeriAlSecili}
+                    onChange={toggleGeriAlHepsi}
+                    title="Tümünü seç"
+                    disabled={!geriAlinabilirLoglar.length}
+                  />
+                </th>
+                <th className="px-2 py-3 w-11 font-semibold text-slate-600 text-center">Sıra</th>
+                <th className="px-2 py-3 font-semibold text-slate-600 min-w-[9rem]">Sicil — Ad Soyad</th>
+                <th className="px-2 py-3 font-semibold text-slate-600 min-w-[7rem]">Ünvan</th>
+                <th className="px-2 py-3 font-semibold text-slate-600 whitespace-nowrap">Kadro derecesi</th>
+                <th className="px-2 py-3 font-semibold text-slate-600 min-w-[8rem]">Terfi tarihleri</th>
+                <th className="px-2 py-3 font-semibold text-slate-600 whitespace-nowrap">Kıdem yılı</th>
+                <th className="px-2 py-3 font-semibold text-slate-600 whitespace-nowrap">İyi Hal terfi tarihi</th>
+                <th className="px-2 py-3 font-semibold text-slate-600">KHA D/K</th>
+                <th className="px-2 py-3 font-semibold text-slate-600">EKEA D/K</th>
+                <th className="px-2 py-3 font-semibold text-slate-600">Ek Gösterge</th>
+                <th className="px-2 py-3 font-semibold text-slate-600">Ek Ödeme</th>
+                <th className="px-2 py-3 font-semibold text-slate-600">ÖHT</th>
+                <th className="px-2 py-3 font-semibold text-slate-600">Yan Ödeme</th>
+                <th className="px-2 py-3 font-semibold text-slate-600">SDS</th>
+                <th className="px-2 py-3 font-semibold text-slate-600">Durum / Uyarı</th>
+                <th className="px-2 py-3 font-semibold text-slate-600 text-center">İşlem</th>
               </tr>
-            ) : (
-              islemLoglari.map((l) => (
-                <tr key={l.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-2.5">
-                    <input
-                      type="checkbox"
-                      disabled={l.geri_alindi}
-                      checked={!!seciliGeriAl[l.id]}
-                      onChange={() => setSeciliGeriAl((p) => ({ ...p, [l.id]: !p[l.id] }))}
-                    />
-                  </td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-slate-600">{l.sicil_no}</td>
-                  <td className="px-4 py-2.5 text-slate-700">{new Date(l.islem_tarihi).toLocaleString('tr-TR')}</td>
-                  <td className="px-4 py-2.5">
-                    {l.geri_alindi ? (
-                      <span className="inline-flex px-2 py-0.5 rounded text-xs bg-slate-100 text-slate-600">Geri Alındı</span>
-                    ) : (
-                      <span className="inline-flex px-2 py-0.5 rounded text-xs bg-green-100 text-green-700">Aktif</span>
-                    )}
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {islemLoglari.length === 0 ? (
+                <tr>
+                  <td colSpan={17} className="px-4 py-8 text-center text-slate-400">
+                    Bu dönem için terfi işlem geçmişi yok.
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                islemLoglari.map((l, i) => (
+                  <tr key={l.id} className={l.geri_alindi ? 'bg-slate-50/70 text-slate-500' : 'hover:bg-slate-50/80'}>
+                    <td className="px-2 py-2 align-top">
+                      <input
+                        type="checkbox"
+                        disabled={l.geri_alindi}
+                        checked={!!seciliGeriAl[l.id]}
+                        onChange={() => setSeciliGeriAl(p => ({ ...p, [l.id]: !p[l.id] }))}
+                      />
+                    </td>
+                    <td className="px-2 py-2 align-top text-center text-slate-600 tabular-nums">{i + 1}</td>
+                    <td className="px-2 py-2 align-top">
+                      <span className="font-mono text-xs text-slate-500">{l.sicil_no}</span>
+                      <br />
+                      <span className="font-medium text-slate-800">{l.ad_soyad ?? '—'}</span>
+                      {l.ogrenim_turu ? (
+                        <p className="text-[11px] text-slate-500 mt-1 leading-snug">Öğrenim: {l.ogrenim_turu}</p>
+                      ) : null}
+                      <p className="text-[10px] text-slate-400 mt-1 tabular-nums">
+                        {new Date(l.islem_tarihi).toLocaleString('tr-TR')}
+                      </p>
+                    </td>
+                    <td className="px-2 py-2 align-top text-slate-700">
+                      {l.unvan_adi ?? '—'}
+                      {l.kadro_rolu ? (
+                        <span className="block text-[10px] font-medium mt-0.5 text-slate-500">{l.kadro_rolu}</span>
+                      ) : null}
+                    </td>
+                    <td className="px-2 py-2 align-top text-slate-700 tabular-nums">{l.kadro_derecesi ?? '—'}</td>
+                    <td className="px-2 py-2 align-top text-[11px] leading-snug text-slate-700">
+                      <div><span className="text-slate-400">KHA:</span> {fmtTarih(l.kha_tarihi)}</div>
+                      <div className="mt-0.5"><span className="text-slate-400">EKEA:</span> {fmtTarih(l.ekea_tarihi)}</div>
+                      <div className="mt-0.5"><span className="text-slate-400">Kıdem:</span> {fmtTarih(l.kidem_tarihi)}</div>
+                    </td>
+                    <td className="px-2 py-2 align-top text-slate-700 tabular-nums">{l.kidem_yili ?? '—'}</td>
+                    <td className="px-2 py-2 align-top text-[11px] leading-snug text-slate-700 tabular-nums">
+                      {fmtTarih(l.iyi_hal_terfi_tarihi)}
+                    </td>
+                    <td className="px-2 py-2 align-top text-slate-700 tabular-nums whitespace-nowrap">{l.dk_kha}</td>
+                    <td className="px-2 py-2 align-top text-slate-700 tabular-nums whitespace-nowrap">{l.dk_ekea}</td>
+                    <td className="px-2 py-2 align-top text-slate-700 tabular-nums">{l.ek_gosterge}</td>
+                    <td className="px-2 py-2 align-top text-slate-700 tabular-nums">{l.ek_odeme}</td>
+                    <td className="px-2 py-2 align-top text-slate-700 tabular-nums">{l.oht}</td>
+                    <td className="px-2 py-2 align-top text-slate-700 tabular-nums">{l.yan_odeme}</td>
+                    <td className="px-2 py-2 align-top text-slate-700 tabular-nums">{l.sds}</td>
+                    <td className="px-2 py-2 align-top text-xs max-w-[10rem]">
+                      {l.geri_alindi ? (
+                        <span className="inline-flex px-2 py-0.5 rounded text-xs bg-slate-100 text-slate-600">Geri Alındı</span>
+                      ) : (
+                        <span className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full ${durumHucreClass(l.durum)}`}>
+                          <span className="inline-block w-2 h-2 rounded-full shrink-0 bg-current opacity-60" />
+                          {l.durum}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-2 py-2 align-top text-center">
+                      {l.geri_alindi ? (
+                        <span className="text-slate-300">—</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleGeriAlTek(l.id)}
+                          disabled={mesgul}
+                          className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 px-2.5 py-1 rounded hover:bg-red-100 disabled:opacity-50"
+                        >
+                          Geri Al
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   )

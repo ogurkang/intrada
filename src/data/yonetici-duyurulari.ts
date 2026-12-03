@@ -7,6 +7,14 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-03-terfi-tarihce-sutunlar',
+    baslik: '3 Aralık 2026 — Terfi tarihçe sütunları',
+    maddeler: [
+      'Terfi Ettirilenler - Tarihçe tablosu, Önizleme ile aynı sütun başlıklarını kullanır; yalnızca terfi sonrası (gerçekleşen) değerler gösterilir.',
+      'Başlıkta Tümünü seç vardır; İşlem sütununda satır bazlı Geri Al düğmesi bulunur.',
+    ],
+  },
+  {
     id: '2026-12-03-terfi-iyi-hal-onizleme',
     baslik: '3 Aralık 2026 — Terfi önizleme iyi hal düzeltmesi',
     maddeler: [
