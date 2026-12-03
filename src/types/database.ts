@@ -1647,6 +1647,76 @@ export interface Database {
         }
         Relationships: []
       }
+      derece_yukseltme_hesap: {
+        Row: {
+          id: number
+          sicil_no: string
+          hedef_kadro: string
+          aciklama: string | null
+          created_at: string
+          updated_at: string
+          created_by: string | null
+          created_by_email: string | null
+        }
+        Insert: {
+          id?: number
+          sicil_no: string
+          hedef_kadro?: string
+          aciklama?: string | null
+          created_at?: string
+          updated_at?: string
+          created_by?: string | null
+          created_by_email?: string | null
+        }
+        Update: {
+          id?: number
+          sicil_no?: string
+          hedef_kadro?: string
+          aciklama?: string | null
+          created_at?: string
+          updated_at?: string
+          created_by?: string | null
+          created_by_email?: string | null
+        }
+        Relationships: [
+          { foreignKeyName: 'derece_yukseltme_hesap_sicil_no_fkey'; columns: ['sicil_no']; isOneToOne: false; referencedRelation: 'calisan'; referencedColumns: ['sicil_no'] },
+        ]
+      }
+      derece_yukseltme_hizmet: {
+        Row: {
+          id: number
+          hesap_id: number
+          sira_no: number
+          hizmet_turu: string
+          ise_giris_tarihi: string
+          isten_cikis_tarihi: string | null
+          aciklama: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: number
+          hesap_id: number
+          sira_no?: number
+          hizmet_turu: string
+          ise_giris_tarihi: string
+          isten_cikis_tarihi?: string | null
+          aciklama?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: number
+          hesap_id?: number
+          sira_no?: number
+          hizmet_turu?: string
+          ise_giris_tarihi?: string
+          isten_cikis_tarihi?: string | null
+          aciklama?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          { foreignKeyName: 'derece_yukseltme_hizmet_hesap_id_fkey'; columns: ['hesap_id']; isOneToOne: false; referencedRelation: 'derece_yukseltme_hesap'; referencedColumns: ['id'] },
+        ]
+      }
       calisma_belgesi_bildirimleri: {
         Row: {
           id: number; sicil_no: string; ad_soyad: string; tckn: string | null

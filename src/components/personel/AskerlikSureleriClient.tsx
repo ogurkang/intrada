@@ -94,7 +94,7 @@ function AskerlikAlanlar({
       {tarihAcik && (
         <>
           <label className="text-xs text-slate-600 min-w-[12rem]">
-            BT
+            Başlama Tarihi
             <input
               key={`${p.sicil_no}-bt-${v.askerlik_durumu}`}
               type="date"
@@ -105,7 +105,7 @@ function AskerlikAlanlar({
             />
           </label>
           <label className="text-xs text-slate-600 min-w-[12rem]">
-            TT
+            Terhis Tarihi
             <input
               key={`${p.sicil_no}-tt-${v.askerlik_durumu}`}
               type="date"
@@ -206,7 +206,7 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
     if (!tamamlanan.length) {
       setTopluHata(
         degisen.length
-          ? 'Kaydedilecek tamamlanmış satır yok. Durum ve gerekli BT/TT doldurulmuş satırlar kaydedilir; diğerleri olduğu gibi kalır.'
+          ? 'Kaydedilecek tamamlanmış satır yok. Durum ve gerekli başlama/terhis tarihi doldurulmuş satırlar kaydedilir; diğerleri olduğu gibi kalır.'
           : 'Değişiklik yok.',
       )
       return
@@ -328,7 +328,7 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
                             {p.askerlik_durumu || '—'}
                             {askerlikTarihGoster(p.askerlik_durumu) && (
                               <span className="text-slate-400 text-xs ml-2">
-                                BT/TT eksik
+                                Başlama/Terhis tarihi eksik
                               </span>
                             )}
                           </span>

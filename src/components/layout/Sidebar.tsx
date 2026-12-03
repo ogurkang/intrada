@@ -217,7 +217,6 @@ function buildMenuGroups(
   tasinirGorevlendirmeMenuAcik = false,
   thHizmetYiliMenuAcik = false,
   askerlikSureleriMenuAcik = false,
-  kadroDereceSureMenuAcik = false,
 ): MenuGroup[] {
   const geciciAlt: MenuItem[] = [{ href: '/personel', label: 'Personel Listesi' }]
   if (tasinirGorevlendirmeMenuAcik) {
@@ -228,9 +227,6 @@ function buildMenuGroups(
   }
   if (askerlikSureleriMenuAcik) {
     geciciAlt.push({ href: '/personel/askerlik-sureleri', label: 'Askerlik Süreleri' })
-  }
-  if (kadroDereceSureMenuAcik) {
-    geciciAlt.push({ href: '/personel/kadro-derece-suresi', label: 'Kadro Derecesine Sayılan Süre' })
   }
 
   const calisanlarItem: MenuItem =
@@ -357,6 +353,7 @@ function buildMenuGroups(
     items: [
       { href: '/bildirim',         label: 'Genel Bakış'      },
       { href: '/bildirim/ogrenim', label: 'Öğrenim Bildirimi'},
+      { href: '/bildirim/derece-yukseltme', label: 'Kadro Derecesine Sayılan Süre (68/B)'},
       { href: '/bildirim/gorevlendirme', label: 'Görevlendirme Bildirimi'},
       { href: '/bildirim/tasinir-gorev', label: 'Taşınır Görev Bildirimi'},
       { href: '/bildirim/yetkinlik', label: 'Yetkinlik Bildirimi'},
@@ -628,8 +625,6 @@ interface SidebarProps {
   thHizmetYiliMenuAcik?: boolean
   /** Geçici: Askerlik Süreleri alt menüsü */
   askerlikSureleriMenuAcik?: boolean
-  /** Geçici: Kadro Derecesine Sayılan Süre alt menüsü */
-  kadroDereceSureMenuAcik?: boolean
   /** Amir/hayalet: güncel dönem; admin: dönem listesi */
   performansDegerlendirmeHref?: string
 }
@@ -652,7 +647,6 @@ export default function Sidebar({
   tasinirGorevlendirmeMenuAcik = false,
   thHizmetYiliMenuAcik = false,
   askerlikSureleriMenuAcik = false,
-  kadroDereceSureMenuAcik = false,
   performansDegerlendirmeHref = '/performans/degerlendirme',
 }: SidebarProps) {
   const pathname = usePathname()
@@ -676,7 +670,6 @@ export default function Sidebar({
         tasinirGorevlendirmeMenuAcik,
         thHizmetYiliMenuAcik,
         askerlikSureleriMenuAcik,
-        kadroDereceSureMenuAcik,
       ),
     [
       terfiMenuHref,
@@ -686,7 +679,6 @@ export default function Sidebar({
       tasinirGorevlendirmeMenuAcik,
       thHizmetYiliMenuAcik,
       askerlikSureleriMenuAcik,
-      kadroDereceSureMenuAcik,
     ],
   )
 

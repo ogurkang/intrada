@@ -5,6 +5,7 @@ import { loadAuditLoglarByRefTables, hubSonIslemFromLogs, type ModulHubAuditTip 
 
 const BILDIRIM_REF_TABLES = [
   'calisan_ogrenim',
+  'derece_yukseltme_hesap',
   'tasinir_gorev_bildirimleri',
   'personel_sendika',
   'aile_bildirimi',
@@ -69,6 +70,7 @@ export default async function BildirimHubPage() {
 
   const [
     { count: ogrenimSayisi },
+    { count: dereceYukseltmeSayisi },
     { count: tasinirGorevSayisi },
     { count: yetkinlikSayisi },
     { count: aileSayisi },
@@ -87,6 +89,7 @@ export default async function BildirimHubPage() {
     auditLoglarByRefTable,
   ] = await Promise.all([
     supabase.from('calisan_ogrenim').select('*', { count: 'exact', head: true }),
+    supabase.from('derece_yukseltme_hesap').select('*', { count: 'exact', head: true }),
     supabase.from('tasinir_gorev_bildirimleri').select('*', { count: 'exact', head: true }),
     supabase.from('calisan').select('*', { count: 'exact', head: true }).eq('bilgisayar_kullaniyor', false),
     aileCountQ,
@@ -120,6 +123,23 @@ export default async function BildirimHubPage() {
       ikon: (
         <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M4.26 10.147a60.436 60.436 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.57 50.57 0 00-2.658-.813A59.905 59.905 0 0112 3.493a59.902 59.902 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0112 13.489a50.702 50.702 0 017.74-3.342M6.75 15a.75.75 0 100-1.5.75.75 0 000 1.5zm0 0v-3.675A55.378 55.378 0 0112 8.443m-7.007 11.55A5.981 5.981 0 006.75 15.75v-1.5" />
+        </svg>
+      ),
+    },
+    {
+      key: 'derece-yukseltme',
+      baslik: 'Kadro Derecesine Sayılan Süre (68/B)',
+      aciklama: '657 sayılı Kanun m.68/B hizmet süresi hesabı',
+      href: '/bildirim/derece-yukseltme',
+      refTable: 'derece_yukseltme_hesap' as const,
+      sayi: dereceYukseltmeSayisi ?? 0,
+      birim: 'hesap',
+      renk: 'border-rose-200 bg-rose-50',
+      ikonRenk: 'bg-rose-100 text-rose-700',
+      auditTip: 'yetkinlik' as ModulHubAuditTip,
+      ikon: (
+        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
         </svg>
       ),
     },

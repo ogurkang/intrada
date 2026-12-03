@@ -19,6 +19,7 @@ import {
   yerleskeSecenekleri,
 } from '@/lib/yerleske-adresi'
 import { asilKadroThMi } from '@/lib/th-hizmet-yili-data'
+import { canliKadroDereceSuresi68B } from '@/lib/derece-yukseltme-canli'
 import type { Tables } from '@/types/database'
 
 interface Props {
@@ -102,7 +103,13 @@ export default async function PersonelDetayPage({ params, searchParams }: Props)
   })
   if ((calisan.gorev_turu ?? '') === 'Kurum Görevlendirme') konumMetni = 'Dış'
 
-  const asilKadroTh = await asilKadroThMi(supabase, calisan.sicil_no)
+  const [asilKadroTh, kadroDereceCanliRaw] = await Promise.all([
+    asilKadroThMi(supabase, calisan.sicil_no),
+    canliKadroDereceSuresi68B(supabase, calisan.sicil_no),
+  ])
+  const kadroDereceCanli = kadroDereceCanliRaw
+    ? { yil: kadroDereceCanliRaw.yil, ay: kadroDereceCanliRaw.ay, gun: kadroDereceCanliRaw.gun }
+    : null
 
   // Tamamlanmış performans sonuçları — yalnızca admin personel kartında
   let performansKayitlari: { yil: number; ortalama: number | null }[] = []
@@ -167,6 +174,7 @@ export default async function PersonelDetayPage({ params, searchParams }: Props)
         performansKayitlari={performansKayitlari}
         asilKadroTh={asilKadroTh}
         yuruttuguUnvanAdi={rest.yuruttuguUnvanAdi}
+        kadroDereceCanli={kadroDereceCanli}
       />
     </div>
   )

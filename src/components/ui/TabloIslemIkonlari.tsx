@@ -123,6 +123,29 @@ export function GozDetayLink({
   )
 }
 
+export function GozDetayDugmesi({
+  onClick,
+  disabled,
+  title = 'Görüntüle',
+}: {
+  onClick: () => void
+  disabled?: boolean
+  title?: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`${IKON_BTN} text-indigo-600 hover:bg-indigo-50`}
+      title={title}
+      aria-label={title}
+    >
+      <GozSvg />
+    </button>
+  )
+}
+
 export function KalemDuzenleLink({
   href,
   title = 'Düzenle',

@@ -63,11 +63,16 @@ function tarihKisa(s: string | null | undefined): string {
   return String(s ?? '').trim()
 }
 
-/** PH / Excel satırı: durum + BT:/TT: (boş olsa da) + varsa süre. */
+/**
+ * Askerlik durumu + tarihler + süre.
+ * Varsayılan: «Başlama Tarihi / Terhis Tarihi».
+ * `kisaltma: true` → yalnızca Personel Hareketleri Excel’inde «BT: / TT:».
+ */
 export function askerlikDurumuGoster(
   durum: string | null | undefined,
   baslama?: string | null,
   terhis?: string | null,
+  opts?: { kisaltma?: boolean },
 ): string {
   const d = String(durum ?? '').trim()
   if (!d) return ''
@@ -75,6 +80,8 @@ export function askerlikDurumuGoster(
   const bt = tarihKisa(baslama)
   const tt = tarihKisa(terhis)
   const sure = askerlikSuresiMetni(baslama, terhis)
-  const tarihSatir = `BT: ${bt} TT: ${tt}`.replace(/\s+/g, ' ').trim()
+  const tarihSatir = opts?.kisaltma
+    ? `BT: ${bt} TT: ${tt}`.replace(/\s+/g, ' ').trim()
+    : `Başlama Tarihi: ${bt} Terhis Tarihi: ${tt}`.replace(/\s+/g, ' ').trim()
   return sure ? `${d} ${tarihSatir} (${sure})` : `${d} ${tarihSatir}`
 }

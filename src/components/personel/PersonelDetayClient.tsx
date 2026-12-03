@@ -100,6 +100,8 @@ interface Props {
   konumMetni?: string | null
   asilKadroTh?: boolean
   yuruttuguUnvanAdi?: string | null
+  /** Güncel 68/B hesabı (açık dönemler bugüne kadar ilerler). */
+  kadroDereceCanli?: { yil: number; ay: number; gun: number } | null
   performansKayitlari?: {
     yil: number
     ortalama: number | null
@@ -179,6 +181,7 @@ function GorevlendirmeTab({
   konumMetni,
   asilKadroTh = false,
   yuruttuguUnvanAdi = null,
+  kadroDereceCanli = null,
 }: {
   calisan: Calisan
   kadrolar: KH[]
@@ -186,6 +189,7 @@ function GorevlendirmeTab({
   konumMetni?: string | null
   asilKadroTh?: boolean
   yuruttuguUnvanAdi?: string | null
+  kadroDereceCanli?: { yil: number; ay: number; gun: number } | null
 }) {
   const router = useRouter()
   const sicil = (calisan.sicil_no ?? '').trim()
@@ -195,9 +199,9 @@ function GorevlendirmeTab({
   const hy = calisan.hizmet_suresi_yil ?? 0
   const ha = calisan.hizmet_suresi_ay ?? 0
   const hg = calisan.hizmet_suresi_gun ?? 0
-  const kdy = calisan.kadro_derece_suresi_yil ?? 0
-  const kda = calisan.kadro_derece_suresi_ay ?? 0
-  const kdg = calisan.kadro_derece_suresi_gun ?? 0
+  const kdy = kadroDereceCanli?.yil ?? calisan.kadro_derece_suresi_yil ?? 0
+  const kda = kadroDereceCanli?.ay ?? calisan.kadro_derece_suresi_ay ?? 0
+  const kdg = kadroDereceCanli?.gun ?? calisan.kadro_derece_suresi_gun ?? 0
   const tasinirGorevi = (calisan as Calisan & { tasinir_gorevi?: string | null }).tasinir_gorevi ?? null
 
   const [donuModalAcik, setDonuModalAcik] = useState(false)
@@ -1601,6 +1605,7 @@ export default function PersonelDetayClient({
   performansKayitlari = [],
   asilKadroTh = false,
   yuruttuguUnvanAdi = null,
+  kadroDereceCanli = null,
 }: Props) {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -1748,6 +1753,7 @@ export default function PersonelDetayClient({
               konumMetni={konumMetni}
               asilKadroTh={asilKadroTh}
               yuruttuguUnvanAdi={yuruttuguUnvanAdi}
+              kadroDereceCanli={kadroDereceCanli}
             />
           )}
           {aktif === 'İzin Bilgileri'       && (

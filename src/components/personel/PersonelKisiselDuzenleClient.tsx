@@ -214,7 +214,7 @@ export default function PersonelKisiselDuzenleClient({
             {askerlikTarihAcik && (
               <>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Askerlik Başlama</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Başlama Tarihi</label>
                   <input
                     key={`askerlik-baslama-${askerlikDurumu}`}
                     name="askerlik_baslama_tarihi"
@@ -225,7 +225,7 @@ export default function PersonelKisiselDuzenleClient({
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Askerlik Terhis</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Terhis Tarihi</label>
                   <input
                     key={`askerlik-terhis-${askerlikDurumu}`}
                     name="askerlik_terhis_tarihi"

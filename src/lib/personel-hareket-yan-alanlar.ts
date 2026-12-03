@@ -70,6 +70,7 @@ export function personelHareketAskerlikMetni(
     personel.askerlik_durumu,
     personel.askerlik_baslama_tarihi,
     personel.askerlik_terhis_tarihi,
+    { kisaltma: true },
   )
 }
 

@@ -14,7 +14,6 @@ import { loadKysSidebarAgac } from '@/lib/kys-menu'
 import { tasinirGorevlendirmeMenuAcikMi } from '@/lib/uygulama-ayar'
 import { thHizmetYiliMenuAcikMi } from '@/lib/th-hizmet-yili-data'
 import { askerlikSureleriMenuAcikMi } from '@/lib/askerlik-sureleri-data'
-import { kadroDereceSureMenuAcikMi } from '@/lib/kadro-derece-sure-data'
 import {
   loadDashboardUserShell,
   loadPerformansDegerlendirmeHrefCached,
@@ -119,7 +118,6 @@ export default async function DashboardLayout({
     tasinirGorevlendirmeMenuAcik,
     thHizmetYiliMenuAcik,
     askerlikSureleriMenuAcik,
-    kadroDereceSureMenuAcik,
     performansDegerlendirmeHref,
   ] = await Promise.all([
     loadDenetimSidebarAgac(),
@@ -127,7 +125,6 @@ export default async function DashboardLayout({
     tasinirGorevlendirmeMenuAcikMi(supabase),
     thHizmetYiliMenuAcikMi(),
     askerlikSureleriMenuAcikMi(),
-    kadroDereceSureMenuAcikMi(),
     loadPerformansDegerlendirmeHrefCached(access, Boolean(hayaletDurum?.aktif)),
   ])
 
@@ -161,7 +158,6 @@ export default async function DashboardLayout({
         tasinirGorevlendirmeMenuAcik={tasinirGorevlendirmeMenuAcik}
         thHizmetYiliMenuAcik={thHizmetYiliMenuAcik}
         askerlikSureleriMenuAcik={askerlikSureleriMenuAcik}
-        kadroDereceSureMenuAcik={kadroDereceSureMenuAcik}
         performansDegerlendirmeHref={performansDegerlendirmeHref}
       >
         {children}
