@@ -50,6 +50,7 @@ export default async function DereceYukseltmeDetayPage({
         .maybeSingle(),
     ])
 
+  const ogrenimKayit = ogrenimler ?? []
   const sonuc = hesapla68B({
     donemler: (hizmetler ?? []).map(h => ({
       sira_no: h.sira_no,
@@ -57,8 +58,10 @@ export default async function DereceYukseltmeDetayPage({
       ise_giris_tarihi: h.ise_giris_tarihi,
       isten_cikis_tarihi: h.isten_cikis_tarihi,
       aciklama: h.aciklama,
+      elle_giris: Boolean((h as { elle_giris?: boolean }).elle_giris),
+      pgs_gun: (h as { pgs_gun?: number | null }).pgs_gun ?? null,
     })),
-    ogrenimler: ogrenimler ?? [],
+    ogrenimler: ogrenimKayit,
     hedefKadro: hesap.hedef_kadro as HedefKadro,
     askerlikBaslama: calisan?.askerlik_baslama_tarihi,
     askerlikTerhis: calisan?.askerlik_terhis_tarihi,
@@ -77,6 +80,7 @@ export default async function DereceYukseltmeDetayPage({
         kidemYil={calisan?.hizmet_suresi_yil ?? 0}
         kidemAy={calisan?.hizmet_suresi_ay ?? 0}
         kidemGun={calisan?.hizmet_suresi_gun ?? 0}
+        ogrenimler={ogrenimKayit}
         sonuc={sonuc}
       />
     </div>

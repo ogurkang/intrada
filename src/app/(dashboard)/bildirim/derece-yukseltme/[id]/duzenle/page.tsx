@@ -92,6 +92,8 @@ export default async function DereceYukseltmeDuzenlePage({
             ise_giris_tarihi: h.ise_giris_tarihi,
             isten_cikis_tarihi: h.isten_cikis_tarihi,
             aciklama: h.aciklama,
+            elle_giris: Boolean((h as { elle_giris?: boolean }).elle_giris),
+            pgs_gun: (h as { pgs_gun?: number | null }).pgs_gun ?? null,
           })),
         }}
       />

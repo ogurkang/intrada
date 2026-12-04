@@ -23,7 +23,7 @@ export async function canliKadroDereceSuresi68B(
   const [{ data: hizmetler }, { data: ogrenimler }, { data: calisan }] = await Promise.all([
     supabase
       .from('derece_yukseltme_hizmet')
-      .select('sira_no, hizmet_turu, ise_giris_tarihi, isten_cikis_tarihi, aciklama')
+      .select('sira_no, hizmet_turu, ise_giris_tarihi, isten_cikis_tarihi, aciklama, elle_giris, pgs_gun')
       .eq('hesap_id', hesap.id)
       .order('sira_no'),
     supabase
@@ -46,6 +46,8 @@ export async function canliKadroDereceSuresi68B(
       ise_giris_tarihi: h.ise_giris_tarihi,
       isten_cikis_tarihi: h.isten_cikis_tarihi,
       aciklama: h.aciklama,
+      elle_giris: Boolean((h as { elle_giris?: boolean }).elle_giris),
+      pgs_gun: (h as { pgs_gun?: number | null }).pgs_gun ?? null,
     })),
     ogrenimler: ogrenimler ?? [],
     hedefKadro: hesap.hedef_kadro as HedefKadro,

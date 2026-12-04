@@ -1,6 +1,10 @@
 import path from 'node:path'
 import PDFDocument from 'pdfkit'
-import type { HesapSonuc } from '@/lib/derece-yukseltme-68b'
+import {
+  mevcutOgrenimMerdiveni,
+  type HesapSonuc,
+  type OgrenimKayit,
+} from '@/lib/derece-yukseltme-68b'
 import {
   degerlendirmeSatirlari,
   hedefSartSatirlari,
@@ -173,6 +177,7 @@ export async function dereceYukseltmePdf(girdi: {
   askerlik: string
   askerlikSure: string
   kidem: string
+  ogrenimler?: OgrenimKayit[]
   sonuc: HesapSonuc
   imza?: { duzenleyen: string; mudur: string }
 }): Promise<Buffer> {
@@ -204,15 +209,27 @@ export async function dereceYukseltmePdf(girdi: {
     icW,
   )
 
+  const ogrenimler = girdi.ogrenimler ?? []
   const ogrenimDeger = girdi.sonuc.yuksekOgrenim
     ? `${girdi.sonuc.yuksekOgrenim.tur} — ${girdi.sonuc.yuksekOgrenim.okulBolum} — Mezuniyet: ${girdi.sonuc.yuksekOgrenim.mezuniyetGoster}`
     : 'Yükseköğrenim kaydı bulunamadı.'
+  const merdiven = mevcutOgrenimMerdiveni(ogrenimler)
+  const merdivenDeger = merdiven.length
+    ? merdiven
+        .map(b =>
+          b.kayit
+            ? `${b.etiket}: ${b.kayit.okulBolum} (${b.kayit.mezuniyetGoster})`
+            : `${b.etiket}: kayıt yok`,
+        )
+        .join(' → ')
+    : '—'
   y = bolumBaslik(doc, y, 'Öğrenim ve Kıdem', icW)
   y = kimlikTablo(
     doc,
     y,
     [
       { etiket: 'İlk yükseköğrenim', deger: ogrenimDeger },
+      { etiket: 'Mevcut öğrenim sırası', deger: merdivenDeger },
       { etiket: 'Kıdem yılı', deger: girdi.kidem },
     ],
     icW,
@@ -249,7 +266,7 @@ export async function dereceYukseltmePdf(girdi: {
 
   const askerlikEtiket =
     girdi.sonuc.askerlikGun > 0 ? yagMetin(girdi.sonuc.askerlikGun) : girdi.askerlikSure || '—'
-  const hedef = hedefSartSatirlari(girdi.sonuc, askerlikEtiket)
+  const hedef = hedefSartSatirlari(girdi.sonuc, askerlikEtiket, ogrenimler)
   y = bolumBaslik(doc, y, 'Hedef kadro (68/B şartı)', icW)
   y = veriTablo(
     doc,

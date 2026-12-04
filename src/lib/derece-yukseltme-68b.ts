@@ -14,6 +14,10 @@ export type HizmetDonemiGirdi = {
   ise_giris_tarihi: string
   isten_cikis_tarihi: string | null
   aciklama?: string | null
+  /** true ise tarih farkı yerine pgs_gun kullanılır. */
+  elle_giris?: boolean
+  /** 360 gün yılı toplam gün (PGS). */
+  pgs_gun?: number | null
 }
 
 export type OgrenimKayit = {
@@ -30,6 +34,14 @@ export type YuksekOgrenimBilgi = {
   mezuniyetGoster: string
   okulBolum: string
   dortYilVeUzeri: boolean
+  seviyeOncelik: number
+  seviyeEtiket: string
+}
+
+export type OgrenimMerdivenBasamak = {
+  etiket: string
+  oncelik: number
+  kayit: YuksekOgrenimBilgi | null
 }
 
 export type SatirHesap = {
@@ -126,12 +138,25 @@ function isoCmp(a: string, b: string): number {
   return a.slice(0, 10).localeCompare(b.slice(0, 10))
 }
 
-const YUKSEK_OGRENIM_ANAHTARLAR: { re: RegExp; dortYil: boolean; oncelik: number }[] = [
-  { re: /doktora|phd/i, dortYil: true, oncelik: 4 },
-  { re: /y[uü]ksek\s*lisans|master|tezli|tezsiz/i, dortYil: true, oncelik: 3 },
-  { re: /lisans(?!\s*üstü)/i, dortYil: true, oncelik: 2 },
-  { re: /[oö]n\s*lisans|önlisans/i, dortYil: false, oncelik: 1 },
+/** Sıra önemli: önce daha özel kalıplar (önlisans / yüksek lisans), sonra lisans. */
+const YUKSEK_OGRENIM_ANAHTARLAR: {
+  re: RegExp
+  dortYil: boolean
+  oncelik: number
+  etiket: string
+}[] = [
+  { re: /doktora|phd/i, dortYil: true, oncelik: 4, etiket: 'Doktora' },
+  { re: /y[uü]ksek\s*lisans|master|tezli|tezsiz/i, dortYil: true, oncelik: 3, etiket: 'Yüksek Lisans' },
+  { re: /[oö]n\s*lisans|önlisans/i, dortYil: false, oncelik: 1, etiket: 'Önlisans' },
+  { re: /lisans(?!\s*üstü)/i, dortYil: true, oncelik: 2, etiket: 'Lisans' },
 ]
+
+const MERDIVEN_ETIKET: Record<number, string> = {
+  1: 'Önlisans',
+  2: 'Lisans',
+  3: 'Yüksek Lisans',
+  4: 'Doktora',
+}
 
 export function ogrenimYuksekMi(tur: string | null | undefined): boolean {
   const t = String(tur ?? '').trim()
@@ -139,11 +164,15 @@ export function ogrenimYuksekMi(tur: string | null | undefined): boolean {
   return YUKSEK_OGRENIM_ANAHTARLAR.some(x => x.re.test(t))
 }
 
-function ogrenimDortYil(tur: string): boolean {
+function ogrenimEslesme(tur: string) {
   for (const x of YUKSEK_OGRENIM_ANAHTARLAR) {
-    if (x.re.test(tur)) return x.dortYil
+    if (x.re.test(tur)) return x
   }
-  return true
+  return null
+}
+
+function ogrenimDortYil(tur: string): boolean {
+  return ogrenimEslesme(tur)?.dortYil ?? true
 }
 
 function mezuniyetIsoFrom(o: OgrenimKayit): string | null {
@@ -153,21 +182,29 @@ function mezuniyetIsoFrom(o: OgrenimKayit): string | null {
   return null
 }
 
+function yuksekOgrenimBilgiFrom(o: OgrenimKayit): YuksekOgrenimBilgi | null {
+  const tur = String(o.ogrenim_turu ?? '').trim()
+  const es = ogrenimEslesme(tur)
+  if (!es) return null
+  const mez = mezuniyetIsoFrom(o)
+  if (!mez) return null
+  return {
+    tur,
+    mezuniyetIso: mez,
+    mezuniyetGoster: isoToGgAaYyyy(mez),
+    okulBolum: [o.okul_adi, o.bolum].filter(Boolean).join(' / ') || '—',
+    dortYilVeUzeri: es.dortYil,
+    seviyeOncelik: es.oncelik,
+    seviyeEtiket: es.etiket,
+  }
+}
+
 /** İlk yükseköğrenim (mezuniyet tarihine göre en erken). */
 export function ilkYuksekOgrenim(kayitlar: OgrenimKayit[]): YuksekOgrenimBilgi | null {
   const adaylar: YuksekOgrenimBilgi[] = []
   for (const o of kayitlar) {
-    const tur = String(o.ogrenim_turu ?? '').trim()
-    if (!ogrenimYuksekMi(tur)) continue
-    const mez = mezuniyetIsoFrom(o)
-    if (!mez) continue
-    adaylar.push({
-      tur,
-      mezuniyetIso: mez,
-      mezuniyetGoster: isoToGgAaYyyy(mez),
-      okulBolum: [o.okul_adi, o.bolum].filter(Boolean).join(' / ') || '—',
-      dortYilVeUzeri: ogrenimDortYil(tur),
-    })
+    const b = yuksekOgrenimBilgiFrom(o)
+    if (b) adaylar.push(b)
   }
   if (!adaylar.length) return null
   adaylar.sort((a, b) => isoCmp(a.mezuniyetIso, b.mezuniyetIso))
@@ -180,14 +217,64 @@ export function enYuksekDortYilMi(kayitlar: OgrenimKayit[]): boolean {
   let dort = false
   for (const o of kayitlar) {
     const tur = String(o.ogrenim_turu ?? '').trim()
-    for (const x of YUKSEK_OGRENIM_ANAHTARLAR) {
-      if (x.re.test(tur) && x.oncelik > maxOncelik) {
-        maxOncelik = x.oncelik
-        dort = x.dortYil
-      }
+    const es = ogrenimEslesme(tur)
+    if (es && es.oncelik > maxOncelik) {
+      maxOncelik = es.oncelik
+      dort = es.dortYil
     }
   }
   return maxOncelik === 0 ? false : dort
+}
+
+/** Lisans ve üzeri (4 yıl+ yükseköğrenim) mi? */
+export function lisansVeUstuMu(kayitlar: OgrenimKayit[]): boolean {
+  return enYuksekDortYilMi(kayitlar)
+}
+
+/** Hedef kadro satırlarında hangi öğrenim bandı gösterilsin. */
+export type HedefOgrenimBand = 'dort_yil_az' | 'dort_yil_uzeri' | 'hepsi'
+
+export function hedefOgrenimBandi(kayitlar: OgrenimKayit[]): HedefOgrenimBand {
+  let maxOncelik = 0
+  for (const o of kayitlar) {
+    const es = ogrenimEslesme(String(o.ogrenim_turu ?? '').trim())
+    if (es && es.oncelik > maxOncelik) maxOncelik = es.oncelik
+  }
+  if (maxOncelik >= 2) return 'dort_yil_uzeri'
+  if (maxOncelik === 1) return 'dort_yil_az'
+  return 'hepsi'
+}
+
+/**
+ * İlk yükseköğrenime göre merdiven:
+ * önlisans → Lisans → YL → Doktora; lisans → YL → Doktora; …
+ */
+export function mevcutOgrenimMerdiveni(kayitlar: OgrenimKayit[]): OgrenimMerdivenBasamak[] {
+  const ilk = ilkYuksekOgrenim(kayitlar)
+  if (!ilk) return []
+  const baslangic = Math.max(1, Math.min(4, ilk.seviyeOncelik || 1))
+  const bySeviye = new Map<number, YuksekOgrenimBilgi>()
+  for (const o of kayitlar) {
+    const b = yuksekOgrenimBilgiFrom(o)
+    if (!b || b.seviyeOncelik < baslangic) continue
+    const onceki = bySeviye.get(b.seviyeOncelik)
+    if (!onceki || isoCmp(b.mezuniyetIso, onceki.mezuniyetIso) < 0) {
+      bySeviye.set(b.seviyeOncelik, b)
+    }
+  }
+  const basamaklar: OgrenimMerdivenBasamak[] = []
+  for (let oncelik = baslangic; oncelik <= 4; oncelik++) {
+    basamaklar.push({
+      etiket: MERDIVEN_ETIKET[oncelik] ?? String(oncelik),
+      oncelik,
+      kayit: bySeviye.get(oncelik) ?? null,
+    })
+  }
+  return basamaklar
+}
+
+export function yagToGun(yil: number, ay: number, gun: number): number {
+  return Math.max(0, Math.floor(yil) * YIL_GUN + Math.floor(ay) * AY_GUN + Math.floor(gun))
 }
 
 export function hedefKadroEtiket(h: HedefKadro): string {
@@ -244,15 +331,25 @@ export function hesapla68B(opts: {
     let cikis = (d.isten_cikis_tarihi || ref).slice(0, 10)
     if (isoCmp(cikis, giris) < 0) cikis = giris
 
+    const elle = Boolean(d.elle_giris)
+    const pgs =
+      d.pgs_gun != null && Number.isFinite(Number(d.pgs_gun))
+        ? Math.max(0, Math.floor(Number(d.pgs_gun)))
+        : null
+
     let efektifGiris = giris
     let kirpildi = false
-    if (mezun && isoCmp(efektifGiris, mezun) < 0) {
+    if (!elle && mezun && isoCmp(efektifGiris, mezun) < 0) {
       efektifGiris = mezun
       kirpildi = true
     }
 
-    const hamSure =
-      isoCmp(efektifGiris, cikis) > 0 ? 0 : tarihFarki360Gun(efektifGiris, cikis)
+    let hamSure: number
+    if (elle && pgs != null) {
+      hamSure = pgs
+    } else {
+      hamSure = isoCmp(efektifGiris, cikis) > 0 ? 0 : tarihFarki360Gun(efektifGiris, cikis)
+    }
     const oran = d.hizmet_turu === 'ozel' ? OZEL_ORAN : 1
 
     satirMeta.push({
@@ -266,13 +363,21 @@ export function hesapla68B(opts: {
       degerlendirmeOrani: degerlendirmeOraniMetni(d.hizmet_turu),
       degerlendirilecekGun: hamSure * oran,
       aciklama: (d.aciklama && String(d.aciklama).trim()) || hizmetTuruAciklama(d.hizmet_turu),
-      mezuniyetOncesiKirpildi: Boolean(kirpildi && mezun && isoCmp(giris, mezun) < 0),
+      mezuniyetOncesiKirpildi: Boolean(!elle && kirpildi && mezun && isoCmp(giris, mezun) < 0),
     })
 
-    const so = tarihToOrdinal360(efektifGiris)
-    const eo = tarihToOrdinal360(cikis)
-    if (so != null && eo != null && eo >= so && hamSure > 0) {
-      segments.push({ startOrd: so, endOrd: eo, tur: d.hizmet_turu })
+    if (hamSure <= 0) continue
+    if (elle && pgs != null) {
+      const so = tarihToOrdinal360(giris)
+      if (so != null) {
+        segments.push({ startOrd: so, endOrd: so + hamSure - 1, tur: d.hizmet_turu })
+      }
+    } else {
+      const so = tarihToOrdinal360(efektifGiris)
+      const eo = tarihToOrdinal360(cikis)
+      if (so != null && eo != null && eo >= so) {
+        segments.push({ startOrd: so, endOrd: eo, tur: d.hizmet_turu })
+      }
     }
   }
 

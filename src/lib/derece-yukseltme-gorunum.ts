@@ -1,9 +1,11 @@
 import {
   gunToYag,
   hedefKadroEtiket,
+  hedefOgrenimBandi,
   gerekenHizmetGun,
   type HedefKadro,
   type HesapSonuc,
+  type OgrenimKayit,
 } from '@/lib/derece-yukseltme-68b'
 
 const HEDEFLER: HedefKadro[] = ['derece_1_2', 'derece_3_4']
@@ -40,23 +42,39 @@ function sartSatiri(toplamGun: number, gerekenGun: number) {
   }
 }
 
-export function hedefSartSatirlari(sonuc: HesapSonuc, askerlikEtiket: string): HedefSartSatir[] {
+/**
+ * Öğrenime göre bant süzülür:
+ * - lisans+ → yalnız «4 yıl ve üzeri»
+ * - önlisans → yalnız «4 yıldan az»
+ * Lisans+ ve 8 ≤ toplam < 10 yıl: 3–4 sağlanır, 1–2 eksik süreyle sağlanmaz.
+ */
+export function hedefSartSatirlari(
+  sonuc: HesapSonuc,
+  askerlikEtiket: string,
+  ogrenimler: OgrenimKayit[] = [],
+): HedefSartSatir[] {
+  const band = hedefOgrenimBandi(ogrenimler)
   const satirlar: HedefSartSatir[] = []
   const deger = yagMetin(sonuc.toplamGun)
   let sira = 1
   for (const h of HEDEFLER) {
     for (const dortYil of [false, true] as const) {
+      if (band === 'dort_yil_uzeri' && !dortYil) continue
+      if (band === 'dort_yil_az' && dortYil) continue
       const s = sartSatiri(sonuc.toplamGun, gerekenHizmetGun(h, dortYil))
       const ogrenimEtiket = dortYil
         ? '4 yıl ve üzeri yükseköğrenim'
         : '4 yıldan az yükseköğrenim'
+      const aciklamaBase = `${ogrenimEtiket} — ${hedefKadroEtiket(h)}. ${s.aciklama}`
       satirlar.push({
         sira: sira++,
         degerlendirilen: deger,
         askerlik: askerlikEtiket,
         gereken: s.gerekenEtiket,
         eksik: s.eksikEtiket,
-        aciklama: `${ogrenimEtiket} — ${hedefKadroEtiket(h)}. ${s.aciklama}`,
+        aciklama: s.saglaniyor
+          ? aciklamaBase
+          : `${aciklamaBase} Eksik hizmet süresi: ${s.eksikEtiket}.`,
       })
     }
   }

@@ -1691,6 +1691,8 @@ export interface Database {
           ise_giris_tarihi: string
           isten_cikis_tarihi: string | null
           aciklama: string | null
+          elle_giris: boolean
+          pgs_gun: number | null
           created_at: string
         }
         Insert: {
@@ -1701,6 +1703,8 @@ export interface Database {
           ise_giris_tarihi: string
           isten_cikis_tarihi?: string | null
           aciklama?: string | null
+          elle_giris?: boolean
+          pgs_gun?: number | null
           created_at?: string
         }
         Update: {
@@ -1711,6 +1715,8 @@ export interface Database {
           ise_giris_tarihi?: string
           isten_cikis_tarihi?: string | null
           aciklama?: string | null
+          elle_giris?: boolean
+          pgs_gun?: number | null
           created_at?: string
         }
         Relationships: [

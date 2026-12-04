@@ -16,6 +16,8 @@ export type HizmetSatirGirdi = {
   ise_giris_tarihi: string
   isten_cikis_tarihi: string | null
   aciklama?: string | null
+  elle_giris?: boolean
+  pgs_gun?: number | null
 }
 
 function hedefGecerli(v: string): v is HedefKadro {
@@ -32,6 +34,12 @@ function satirlarDogrula(satirlar: HizmetSatirGirdi[]): string | null {
     }
     if (s.isten_cikis_tarihi && s.isten_cikis_tarihi < s.ise_giris_tarihi) {
       return 'İşten çıkış, işe girişten önce olamaz.'
+    }
+    if (s.elle_giris) {
+      const pgs = s.pgs_gun
+      if (pgs == null || !Number.isFinite(Number(pgs)) || Number(pgs) < 0) {
+        return 'Elle giriş işaretliyken PGS süresi zorunludur.'
+      }
     }
   }
   return null
@@ -111,6 +119,12 @@ export async function dereceYukseltmeKaydet(girdi: {
     ise_giris_tarihi: s.ise_giris_tarihi,
     isten_cikis_tarihi: s.isten_cikis_tarihi,
     aciklama: s.aciklama?.trim() || null,
+    elle_giris: Boolean(s.elle_giris),
+    pgs_gun: s.elle_giris
+      ? Math.max(0, Math.floor(Number(s.pgs_gun ?? 0)))
+      : s.pgs_gun != null
+        ? Math.max(0, Math.floor(Number(s.pgs_gun)))
+        : null,
   }))
 
   const { error: hErr } = await supabase.from('derece_yukseltme_hizmet').insert(rows)
@@ -166,6 +180,12 @@ export async function dereceYukseltmeGuncelle(
     ise_giris_tarihi: s.ise_giris_tarihi,
     isten_cikis_tarihi: s.isten_cikis_tarihi,
     aciklama: s.aciklama?.trim() || null,
+    elle_giris: Boolean(s.elle_giris),
+    pgs_gun: s.elle_giris
+      ? Math.max(0, Math.floor(Number(s.pgs_gun ?? 0)))
+      : s.pgs_gun != null
+        ? Math.max(0, Math.floor(Number(s.pgs_gun)))
+        : null,
   }))
   const { error: hErr } = await supabase.from('derece_yukseltme_hizmet').insert(rows)
   if (hErr) return { hata: hErr.message }
