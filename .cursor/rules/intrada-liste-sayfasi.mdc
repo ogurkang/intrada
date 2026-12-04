@@ -1,0 +1,40 @@
+---
+description: Intrada liste ve detay ekranı standardı — düğme yeri/rengi/karakteri, sütun adları, İşlemler ikonları. Referans /tanimlar/sablon
+alwaysApply: true
+---
+
+# Liste ekranı standardı
+
+Canlı referans: `/tanimlar/sablon`. Ortak parçalar: `src/components/ui/ListeSayfasi.tsx`. Yeni veya elden geçen her liste ekranı bu parçalarla yazılır; aynı işi elle yeniden kurma.
+
+## Başlık ve düğmeler
+
+- `SayfaBasligi`: başlık + açıklama solda, düğmeler aynı hizada sağda.
+- Sağdaki sıra (soldan sağa): `ExcelDugmesi` → `YeniKayitDugmesi` → `GeriDugmesi`.
+- Detay ekranında: `IkincilDugme` (Düzenle) → PDF/Excel → `GeriDugmesi`.
+- Yeni kayıt: `+ Yeni Kayıt` (yazı karakteri «+», SVG artı değil).
+- Geri: `< Hedef Sayfa Adı` (ör. `< Tanımlar`, `< ADABEL Personeli`). Ok (←), «Listeye Dön», «Geri Dön» kullanılmaz.
+- Renk: dolu düğmeler `bg-slate-800` (bkz. `intrada-dugme-rengi.mdc`). Excel İndir istisna: `bg-emerald-700`. Düzenle/Vazgeç çerçeveli.
+
+## Tablo
+
+- Arama (`AramaKutusu`) başlığın altında, tablonun üstünde; filtreler aramanın sağında.
+- İlk sütun `SiraNoTh` («Sıra No», 1’den), sonra Sicil No, Adı Soyadı, konuya özel sütunlar.
+- Son sütun `IslemlerTh`: «İşlemler», sağa hizalı.
+- Boş liste: `BosSatir` («Kayıt bulunamadı.»).
+- Sütun adları: Adı Soyadı, Unvan, Müdürlük, T.C. Kimlik No, Sıra No. Kullanılmayanlar: Ad Soyad, Ünvan, #, İşlem.
+
+## İşlemler ikonları
+
+`IslemlerHucresi` sırayı kendisi uygular: **Saat (geçmiş) → Kalem (düzenle) → Göz (detay) → ek ikonlar → Çöp (sil)**. Yazılı «Düzenle», «Sil», «Detay» düğmesi kullanılmaz.
+
+```tsx
+<IslemlerHucresi
+  gecmis={{ sayi: loglar.length, onClick: () => gecmisAc(id) }}
+  duzenle={{ href: `/x/${id}/duzenle` }}
+  detay={{ href: `/x/${id}` }}
+  sil={{ onClick: () => sil(id) }}
+/>
+```
+
+Kullanıcı bir ekran için açıkça farklı bir şey isterse o ekranda istenen uygulanır; standart değişmez.

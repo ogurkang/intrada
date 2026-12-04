@@ -597,6 +597,7 @@ function buildMenuGroups(
       { href: '/tanimlar/gosterge',  label: 'Gösterge Tanımları' },
       { href: '/tanimlar/sirket',    label: 'Şirket'             },
       { href: '/tanimlar/organizasyon', label: 'Organizasyon'    },
+      { href: '/tanimlar/sablon', label: 'Şablon Sayfa (geçici)' },
     ],
   },
   {
