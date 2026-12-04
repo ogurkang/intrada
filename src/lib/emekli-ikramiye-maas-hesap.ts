@@ -10,6 +10,7 @@
  * 3) İlave ödeme — 5434 ek md. 86 / 7456 md. 2 (%6,34; matrah = aylık + ek ödeme)
  */
 import { EN_YUKSEK_DEVLET_MEMURU_GOSTERGE } from '@/lib/ayliktan-kesme-katsayi'
+import { MEMUR_KATSAYI_DONEMLERI } from '@/lib/memur-katsayi'
 import { excelRound2, gostergeBul } from '@/lib/ayliktan-kesme-hesap'
 
 export type EmekliKanun = '5434' | '5510'
@@ -23,36 +24,16 @@ export type EmekliKatsayiDonem = {
 }
 
 /** SGK formundaki «Aylık Tarihi» seçenekleri (yeni → eski). */
-export const EMEKLI_KATSAYI_DONEMLERI: readonly EmekliKatsayiDonem[] = [
-  {
-    id: '2026-07-01',
-    etiket: '01.07.2026',
-    baslangic: '2026-07-01',
-    aylik: 1.575512,
-    taban: 25.794915,
-  },
-  {
-    id: '2026-01-01',
-    etiket: '01.01.2026',
-    baslangic: '2026-01-01',
-    aylik: 1.387871,
-    taban: 22.722793,
-  },
-  {
-    id: '2025-07-01',
-    etiket: '01.07.2025',
-    baslangic: '2025-07-01',
-    aylik: 1.170211,
-    taban: 18.316014,
-  },
-  {
-    id: '2025-01-01',
-    etiket: '01.01.2025',
-    baslangic: '2025-01-01',
-    aylik: 1.012556,
-    taban: 15.848415,
-  },
-] as const
+export const EMEKLI_KATSAYI_DONEMLERI: readonly EmekliKatsayiDonem[] = MEMUR_KATSAYI_DONEMLERI.map(d => {
+  const [y, m, g] = d.baslangic.split('-')
+  return {
+    id: d.baslangic,
+    etiket: `${g}.${m}.${y}`,
+    baslangic: d.baslangic,
+    aylik: d.aylik,
+    taban: d.taban,
+  }
+})
 
 export const EMEKLI_IKRAMIYE_UYARI =
   'Yapılan maaş ve ikramiye hesaplamaları yalnızca girilen bilgiler baz alınarak yapılmaktadır. Bilgi amaçlıdır; resmiyet arzetmez. 5510 sayılı Kanuna tabi personelde emekli aylığı PEK usulüyle hesaplanır; bu araç 5434 usulü maaş gösterir ve ikramiyeyi 5434 emsaliyle hesaplar. Ek ödeme (5454) ve ilave ödeme (7456 / 5434 ek md. 86) ikramiye matrahına girmez.'

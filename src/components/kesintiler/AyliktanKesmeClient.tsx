@@ -202,6 +202,11 @@ export default function AyliktanKesmeClient({
             </a>{' '}
             dolduruldu. Bordrodan önce değiştirebilirsiniz.
           </p>
+          {AYLIKTAN_KESME_KATSAYI.tabloGuncelDegil ? (
+            <p className="mt-1 text-amber-700">
+              Bugünün dönemine ait genelge sisteme henüz girilmedi; son bilinen katsayılar gösteriliyor.
+            </p>
+          ) : null}
           <button
             type="button"
             onClick={() => {

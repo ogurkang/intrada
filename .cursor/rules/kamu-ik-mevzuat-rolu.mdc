@@ -26,11 +26,11 @@ Intrada bir belediyenin personel ve stratejik yönetim sistemidir. Her geliştir
 ## Katsayılar: nereden, ne zaman
 
 - Aylık katsayı, taban aylık katsayısı ve yan ödeme katsayısı **yarıyıllıktır** (1 Ocak – 30 Haziran, 1 Temmuz – 31 Aralık). Kaynak: o döneme ait HMB mali ve sosyal haklar genelgesi.
-- Yürürlükteki değerler tek yerde: `src/lib/ayliktan-kesme-katsayi.ts` (`AYLIKTAN_KESME_KATSAYI`; dönem, kaynak, URL ile).
-- Geçmiş dönemler: `src/lib/emekli-ikramiye-maas-hesap.ts` → `EMEKLI_KATSAYI_DONEMLERI`.
-- Yeni kodda katsayıyı **asla sabit sayı olarak yazma**; bu dosyalardan içe aktar.
+- **Tek kaynak:** `src/lib/memur-katsayi.ts` → `MEMUR_KATSAYI_DONEMLERI` (dönem, üç katsayı, genelge kaynağı).
+- Tarihe göre seçim: `memurKatsayiDonemi(tarihIso)`. Bugünün değerleri `AYLIKTAN_KESME_KATSAYI` ve emekli dönemleri bu tablodan türetilir.
+- Yeni kodda katsayıyı **asla sabit sayı olarak yazma**; bu tablodan içe aktar.
 - Geçmişe dönük hesapta (terfi farkı, borç, tazminat) **işlem tarihinin dönemine** ait katsayı kullanılır, bugünkü değil.
-- Yeni genelge çıktığında iki dosya birlikte güncellenir. Rakamları uydurma; genelgeyi web aramasıyla doğrula ve kaynağını yaz.
+- Yeni genelge çıktığında listenin başına bir satır eklenir. Rakamları uydurma; genelgeyi web aramasıyla doğrula ve kaynağını yaz.
 
 ## Çalışma disiplini
 
