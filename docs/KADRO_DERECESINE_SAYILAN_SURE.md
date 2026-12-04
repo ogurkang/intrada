@@ -56,7 +56,9 @@ Mezuniyet tarihine göre en erken yükseköğrenim kaydı (önlisans / lisans / 
 - İlk **yüksek lisans** → Yüksek Lisans → Doktora  
 - İlk **doktora** → Doktora  
 
-Her basamakta personelde kayıt varsa okul/bölüm ve mezuniyet gösterilir.
+Yalnız kayıtlı basamaklar gösterilir (boş öğrenim başlığı yazılmaz). PDF’de numaralı ve satır satır listelenir.
+
+Elle girişte PGS toplam gün olarak düzenlenir; yazılan gün 360 gün yılıyla yıl/ay/gün’e çevrilir.
 
 ### Hedef kadro satır bandı
 

@@ -128,17 +128,15 @@ export default function DereceYukseltmeGoruntuleClient({
             {merdiven.length > 0 && (
               <div>
                 <label className="block text-xs font-medium text-slate-500 mb-1">Mevcut öğrenim sırası</label>
-                <ol className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 space-y-2">
+                <ol className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 space-y-2 list-decimal list-inside">
                   {merdiven.map(b => (
                     <li key={b.oncelik}>
                       <span className="font-medium">{b.etiket}</span>
                       {b.kayit ? (
-                        <span className="block text-xs text-slate-600">
+                        <span className="block text-xs text-slate-600 ml-4">
                           {b.kayit.okulBolum} — Mezuniyet: {b.kayit.mezuniyetGoster}
                         </span>
-                      ) : (
-                        <span className="block text-xs text-slate-400">Kayıt yok</span>
-                      )}
+                      ) : null}
                     </li>
                   ))}
                 </ol>

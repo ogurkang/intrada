@@ -426,42 +426,24 @@ export default function DereceYukseltmeFormClient({
                     </td>
                     <td className="px-3 py-2">
                       {s.elle_giris ? (
-                        <div className="flex items-center gap-1">
-                          <input
-                            type="number"
-                            min={0}
-                            value={s.pgs_yil}
-                            onChange={e =>
-                              satirDegistir(idx, { pgs_yil: Math.max(0, Number(e.target.value) || 0) })
-                            }
-                            className="w-12 px-1 py-1 border border-slate-300 rounded text-sm"
-                            title="Yıl"
-                          />
-                          <span className="text-xs text-slate-400">y</span>
-                          <input
-                            type="number"
-                            min={0}
-                            max={11}
-                            value={s.pgs_ay}
-                            onChange={e =>
-                              satirDegistir(idx, { pgs_ay: Math.max(0, Number(e.target.value) || 0) })
-                            }
-                            className="w-12 px-1 py-1 border border-slate-300 rounded text-sm"
-                            title="Ay"
-                          />
-                          <span className="text-xs text-slate-400">a</span>
-                          <input
-                            type="number"
-                            min={0}
-                            max={29}
-                            value={s.pgs_gun}
-                            onChange={e =>
-                              satirDegistir(idx, { pgs_gun: Math.max(0, Number(e.target.value) || 0) })
-                            }
-                            className="w-12 px-1 py-1 border border-slate-300 rounded text-sm"
-                            title="Gün"
-                          />
-                          <span className="text-xs text-slate-400">g</span>
+                        <div className="space-y-1 min-w-[11rem]">
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              min={0}
+                              value={yagToGun(s.pgs_yil, s.pgs_ay, s.pgs_gun)}
+                              onChange={e => {
+                                const toplam = Math.max(0, Math.floor(Number(e.target.value) || 0))
+                                satirDegistir(idx, pgsFromGun(toplam))
+                              }}
+                              className="w-24 px-2 py-1.5 border border-slate-300 rounded-lg text-sm"
+                              title="Toplam gün (360 gün yılı)"
+                            />
+                            <span className="text-xs text-slate-500">gün</span>
+                          </div>
+                          <p className="text-xs text-slate-600 whitespace-nowrap">
+                            {yagMetin(yagToGun(s.pgs_yil, s.pgs_ay, s.pgs_gun))}
+                          </p>
                         </div>
                       ) : (
                         <div className="min-w-[9rem] px-2 py-1.5 rounded-lg text-sm bg-slate-50 border border-slate-200 text-slate-700 whitespace-nowrap">
@@ -576,17 +558,15 @@ export default function DereceYukseltmeFormClient({
               {ogrenimMerdiven.length > 0 && (
                 <div>
                   <p className="text-xs text-slate-500">Mevcut öğrenim sırası</p>
-                  <ol className="mt-1 space-y-2">
+                  <ol className="mt-1 space-y-2 list-decimal list-inside">
                     {ogrenimMerdiven.map(b => (
                       <li key={b.oncelik} className="text-slate-800">
                         <span className="font-medium">{b.etiket}</span>
                         {b.kayit ? (
-                          <span className="block text-xs text-slate-600">
+                          <span className="block text-xs text-slate-600 ml-4">
                             {b.kayit.okulBolum} — Mezuniyet: {b.kayit.mezuniyetGoster}
                           </span>
-                        ) : (
-                          <span className="block text-xs text-slate-400">Kayıt yok</span>
-                        )}
+                        ) : null}
                       </li>
                     ))}
                   </ol>

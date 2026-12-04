@@ -216,12 +216,12 @@ export async function dereceYukseltmePdf(girdi: {
   const merdiven = mevcutOgrenimMerdiveni(ogrenimler)
   const merdivenDeger = merdiven.length
     ? merdiven
-        .map(b =>
+        .map((b, i) =>
           b.kayit
-            ? `${b.etiket}: ${b.kayit.okulBolum} (${b.kayit.mezuniyetGoster})`
-            : `${b.etiket}: kayıt yok`,
+            ? `${i + 1}. ${b.etiket}: ${b.kayit.okulBolum} — Mezuniyet: ${b.kayit.mezuniyetGoster}`
+            : `${i + 1}. ${b.etiket}`,
         )
-        .join(' → ')
+        .join('\n')
     : '—'
   y = bolumBaslik(doc, y, 'Öğrenim ve Kıdem', icW)
   y = kimlikTablo(

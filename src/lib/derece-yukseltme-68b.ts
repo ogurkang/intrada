@@ -264,10 +264,12 @@ export function mevcutOgrenimMerdiveni(kayitlar: OgrenimKayit[]): OgrenimMerdive
   }
   const basamaklar: OgrenimMerdivenBasamak[] = []
   for (let oncelik = baslangic; oncelik <= 4; oncelik++) {
+    const kayit = bySeviye.get(oncelik)
+    if (!kayit) continue
     basamaklar.push({
       etiket: MERDIVEN_ETIKET[oncelik] ?? String(oncelik),
       oncelik,
-      kayit: bySeviye.get(oncelik) ?? null,
+      kayit,
     })
   }
   return basamaklar
