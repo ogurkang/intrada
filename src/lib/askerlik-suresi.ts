@@ -36,20 +36,17 @@ function parseIso(s: string | null | undefined): { y: number; m: number; d: numb
   return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) }
 }
 
-/** Terhis gününden bir gün önce (askerlik süresi terhis gününü kapsamaz; izin işe başlama gibi). */
-function terhisSonrasiHaricBitis(terhis: { y: number; m: number; d: number }): {
-  y: number
-  m: number
-  d: number
-} {
-  const dt = new Date(terhis.y, terhis.m - 1, terhis.d)
-  dt.setDate(dt.getDate() - 1)
-  return { y: dt.getFullYear(), m: dt.getMonth() + 1, d: dt.getDate() }
+/** Hitap askerlik süresi: 360 gün yılı, 30’ar günlük ay; ay günü 31 kırpılmaz. */
+const HITAP_YIL_GUN = 360
+const HITAP_AY_GUN = 30
+
+function hitapOrdinal(p: { y: number; m: number; d: number }): number {
+  return p.y * HITAP_YIL_GUN + (p.m - 1) * HITAP_AY_GUN + Math.max(p.d, 1)
 }
 
 /**
- * Başlama–terhis arası süre: "x yıl, y ay, z gün".
- * Terhis tarihi süreye dahil edilmez (izin’de işe başlama tarihi gibi).
+ * Başlama–terhis arası süre (Hitap): "x yıl, y ay, z gün".
+ * 30’ar günlük ay; bitiş − başlangıç; 31. gün 30’a indirilmez.
  */
 export function askerlikSuresiMetni(
   baslama: string | null | undefined,
@@ -59,28 +56,18 @@ export function askerlikSuresiMetni(
   const t = parseIso(terhis)
   if (!a || !t) return ''
 
-  const b = terhisSonrasiHaricBitis(t)
-  let y = b.y - a.y
-  let m = b.m - a.m
-  let d = b.d - a.d
+  const fark = hitapOrdinal(t) - hitapOrdinal(a)
+  if (fark < 0) return ''
 
-  if (d < 0) {
-    m -= 1
-    const oncekiAy = b.m === 1 ? 12 : b.m - 1
-    const oncekiYil = b.m === 1 ? b.y - 1 : b.y
-    const gunSayisi = new Date(oncekiYil, oncekiAy, 0).getDate()
-    d += gunSayisi
-  }
-  if (m < 0) {
-    y -= 1
-    m += 12
-  }
-  if (y < 0) return ''
+  const yil = Math.floor(fark / HITAP_YIL_GUN)
+  const kalan = fark % HITAP_YIL_GUN
+  const ay = Math.floor(kalan / HITAP_AY_GUN)
+  const gun = kalan % HITAP_AY_GUN
 
   const parcalar: string[] = []
-  if (y > 0) parcalar.push(`${y} yıl`)
-  if (m > 0) parcalar.push(`${m} ay`)
-  if (d > 0 || parcalar.length === 0) parcalar.push(`${d} gün`)
+  if (yil > 0) parcalar.push(`${yil} yıl`)
+  if (ay > 0) parcalar.push(`${ay} ay`)
+  if (gun > 0 || parcalar.length === 0) parcalar.push(`${gun} gün`)
   return parcalar.join(', ')
 }
 
