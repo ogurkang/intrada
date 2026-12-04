@@ -540,7 +540,7 @@ export default function DereceYukseltmeFormClient({
         </button>
       </div>
 
-      <div className="min-w-0 xl:ml-auto xl:w-[min(100%,52rem)]">
+      <div className="min-w-0 w-full">
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3">Önizleme</p>
 

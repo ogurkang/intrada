@@ -15,7 +15,7 @@ Bu belge Intrada’daki **Kadro Derecesine Sayılan Süre** ekranının (`/bildi
 | Düzenle | `/bildirim/derece-yukseltme/[id]/duzenle` |
 | Görüntüle + PDF | `/bildirim/derece-yukseltme/[id]` |
 
-Yeni / düzenle: form üstte tam genişlik; **önizleme altta sağa yaslı**.
+Yeni / düzenle: form üstte tam genişlik; **önizleme altta tam genişlik**. Süre metinleri `Y yıl A ay G gün (N gün)` biçimindedir (360 gün yılı toplamı).
 
 ## Takvim ve süre (360 gün yılı)
 

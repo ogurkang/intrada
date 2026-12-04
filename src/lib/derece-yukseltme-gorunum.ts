@@ -12,7 +12,7 @@ const HEDEFLER: HedefKadro[] = ['derece_1_2', 'derece_3_4']
 
 export function yagMetin(gun: number): string {
   const y = gunToYag(gun)
-  return `${y.yil} yıl ${y.ay} ay ${y.gun} gün`
+  return `${y.yil} yıl ${y.ay} ay ${y.gun} gün (${y.toplamGun} gün)`
 }
 
 export type HedefSartSatir = {
