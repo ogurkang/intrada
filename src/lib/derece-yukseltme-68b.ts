@@ -279,15 +279,16 @@ export function hesapla68B(opts: {
   let askerlikGun = 0
   const ab = String(opts.askerlikBaslama ?? '').slice(0, 10)
   const at = String(opts.askerlikTerhis ?? '').slice(0, 10)
-  if (/^\d{4}-\d{2}-\d{2}$/.test(ab) && /^\d{4}-\d{2}-\d{2}$/.test(at) && isoCmp(ab, at) <= 0) {
+  // Terhis günü süreye dahil değil (izin işe başlama gibi); [başlama, terhis) yarım açık aralık.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(ab) && /^\d{4}-\d{2}-\d{2}$/.test(at) && isoCmp(ab, at) < 0) {
     let aStart = ab
     if (mezun && isoCmp(aStart, mezun) < 0) aStart = mezun
-    if (isoCmp(aStart, at) <= 0) {
+    if (isoCmp(aStart, at) < 0) {
       askerlikGun = tarihFarki360Gun(aStart, at)
       const so = tarihToOrdinal360(aStart)
-      const eo = tarihToOrdinal360(at)
-      if (so != null && eo != null && eo >= so && askerlikGun > 0) {
-        segments.push({ startOrd: so, endOrd: eo, tur: 'kamu' })
+      const eoEx = tarihToOrdinal360(at)
+      if (so != null && eoEx != null && eoEx > so && askerlikGun > 0) {
+        segments.push({ startOrd: so, endOrd: eoEx - 1, tur: 'kamu' })
       }
     }
   }

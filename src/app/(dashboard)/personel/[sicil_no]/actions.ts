@@ -31,6 +31,7 @@ import {
   degisiklikOzeti,
   degisiklikPayload,
 } from '@/lib/personel-audit'
+import { askerlikTarihGoster } from '@/lib/askerlik-suresi'
 
 function str(fd: FormData, key: string): string | null {
   const v = String(fd.get(key) ?? '').trim()
@@ -228,12 +229,12 @@ export async function calisanGuncelle(
       askerlik_durumu:  str(formData, 'askerlik_durumu'),
       askerlik_baslama_tarihi: (() => {
         const d = str(formData, 'askerlik_durumu')
-        if (!d || d === 'Muaf' || d === 'Yapılmadı' || d === '—') return null
+        if (!askerlikTarihGoster(d)) return null
         return str(formData, 'askerlik_baslama_tarihi')
       })(),
       askerlik_terhis_tarihi: (() => {
         const d = str(formData, 'askerlik_durumu')
-        if (!d || d === 'Muaf' || d === 'Yapılmadı' || d === '—') return null
+        if (!askerlikTarihGoster(d)) return null
         return str(formData, 'askerlik_terhis_tarihi')
       })(),
       telefon:          str(formData, 'telefon'),

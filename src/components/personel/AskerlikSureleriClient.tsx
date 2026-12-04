@@ -83,7 +83,7 @@ function AskerlikAlanlar({
             }
             onPatch(patch)
           }}
-          className="mt-1 block w-40 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-500 disabled:bg-slate-50"
+          className="mt-1 block min-w-[16rem] max-w-md px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-500 disabled:bg-slate-50"
         >
           <option value="">Seçiniz</option>
           {secenekler.map(o => (

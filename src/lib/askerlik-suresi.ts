@@ -1,12 +1,25 @@
 /** Askerlik süresi hesap ve görünüm yardımcıları. */
 
-export const ASKERLIK_DURUMU_OPTIONS = ['Yapıldı', 'Tecilli', 'Bedelli', 'Muaf', 'Yapılmadı', '—'] as const
+export const ASKERLIK_DURUMU_OPTIONS = [
+  'Tecilli',
+  'Er, Erbaş',
+  'Yedek Subay',
+  'Bedelli',
+  'Muaf',
+  'Yedek Subay Öğretmen',
+  'Er Öğretmen',
+  'Erlikten Yedek Subaylığa Geçenler',
+  'Yedek Subaylıktan Erliğe Geçenler',
+  'İhtiyati Askerlik',
+  'Eksik Süre Tamamlama',
+  'Yedek Astsubay',
+] as const
 export type AskerlikDurumu = (typeof ASKERLIK_DURUMU_OPTIONS)[number]
 
-/** Tarih alanları Muaf / Yapılmadı / boş dışında gösterilir (Bedelli dahil). */
+/** Tarih alanları Muaf / boş dışında gösterilir. */
 export function askerlikTarihGoster(durum: string | null | undefined): boolean {
   const d = String(durum ?? '').trim()
-  if (!d || d === '—' || d === 'Muaf' || d === 'Yapılmadı') return false
+  if (!d || d === '—' || d === 'Muaf') return false
   return true
 }
 
@@ -23,15 +36,30 @@ function parseIso(s: string | null | undefined): { y: number; m: number; d: numb
   return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) }
 }
 
-/** Başlama–terhis arası süre: "x yıl, y ay, z gün" (takvim farkı). */
+/** Terhis gününden bir gün önce (askerlik süresi terhis gününü kapsamaz; izin işe başlama gibi). */
+function terhisSonrasiHaricBitis(terhis: { y: number; m: number; d: number }): {
+  y: number
+  m: number
+  d: number
+} {
+  const dt = new Date(terhis.y, terhis.m - 1, terhis.d)
+  dt.setDate(dt.getDate() - 1)
+  return { y: dt.getFullYear(), m: dt.getMonth() + 1, d: dt.getDate() }
+}
+
+/**
+ * Başlama–terhis arası süre: "x yıl, y ay, z gün".
+ * Terhis tarihi süreye dahil edilmez (izin’de işe başlama tarihi gibi).
+ */
 export function askerlikSuresiMetni(
   baslama: string | null | undefined,
   terhis: string | null | undefined,
 ): string {
   const a = parseIso(baslama)
-  const b = parseIso(terhis)
-  if (!a || !b) return ''
+  const t = parseIso(terhis)
+  if (!a || !t) return ''
 
+  const b = terhisSonrasiHaricBitis(t)
   let y = b.y - a.y
   let m = b.m - a.m
   let d = b.d - a.d
