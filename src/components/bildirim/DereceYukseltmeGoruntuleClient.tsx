@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import type { HesapSonuc } from '@/lib/derece-yukseltme-68b'
 import { askerlikDurumuGoster, askerlikSuresiMetni } from '@/lib/askerlik-suresi'
 import {
@@ -47,12 +48,11 @@ export default function DereceYukseltmeGoruntuleClient({
   sonuc,
 }: Props) {
   const askerlikMetin =
-    askerlikDurumuGoster(askerlik_durumu, askerlik_baslama, askerlik_terhis) ||
+    askerlikDurumuGoster(askerlik_durumu, askerlik_baslama, askerlik_terhis, {
+      sureParantez: false,
+    }) ||
     askerlik_durumu ||
     '—'
-  const askerlikSure =
-    askerlikSuresiMetni(askerlik_baslama, askerlik_terhis) ||
-    (sonuc.askerlikGun > 0 ? yagMetin(sonuc.askerlikGun) : '—')
   const askerlikEtiket =
     sonuc.askerlikGun > 0
       ? yagMetin(sonuc.askerlikGun)
@@ -70,22 +70,23 @@ export default function DereceYukseltmeGoruntuleClient({
             Sicil <span className="font-mono">{sicil_no}</span> — Kadro Derecesine Sayılan Süre (68/B)
           </p>
         </div>
-        <div className="flex gap-2">
-          <a
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link
             href="/bildirim/derece-yukseltme"
-            className="px-4 py-2 text-sm font-medium text-white rounded-lg bg-indigo-900 hover:bg-indigo-950"
+            className="inline-flex items-center px-4 py-2 text-sm font-medium text-white rounded-lg bg-slate-800 hover:bg-slate-700"
           >
-            &lt; Geri
-          </a>
-          <a
+            {'< Geri'}
+          </Link>
+          <Link
             href={`/bildirim/derece-yukseltme/${hesapId}/duzenle`}
-            className="px-3 py-2 text-sm border border-slate-300 rounded-lg hover:bg-slate-50"
+            className="inline-flex items-center px-3 py-2 text-sm border border-slate-300 rounded-lg hover:bg-slate-50"
           >
             Düzenle
-          </a>
+          </Link>
           <a
             href={`/api/bildirim/derece-yukseltme/pdf?id=${hesapId}`}
-            className="px-3 py-2 text-sm font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800"
+            download={`kadro-derece-suresi-${sicil_no}.pdf`}
+            className="inline-flex items-center px-4 py-2 text-sm font-medium text-white rounded-lg bg-slate-800 hover:bg-slate-700"
           >
             PDF İndir
           </a>
@@ -98,7 +99,7 @@ export default function DereceYukseltmeGoruntuleClient({
           <Alan etiket="Sicil No" deger={sicil_no} />
           <Alan etiket="Adı Soyadı" deger={ad_soyad} />
           <Alan etiket="Müdürlüğü" deger={mudurluk} />
-          <Alan etiket="Askerlik" deger={`${askerlikMetin}${askerlikSure !== '—' ? ` — ${askerlikSure}` : ''}`} />
+          <Alan etiket="Askerlik" deger={askerlikMetin} />
         </div>
       </div>
 

@@ -1,0 +1,16 @@
+---
+description: Intrada birincil düğme rengi — aksi belirtilmedikçe taşınır görev Yeni Personel Ekle ile aynı
+alwaysApply: true
+---
+
+# Intrada birincil düğme rengi
+
+Aksi açıkça belirtilmedikçe (ör. çerçeveli ikincil «Düzenle», kırmızı sil/uyarı), birincil aksiyon düğmeleri `/bildirim/tasinir-gorev` ekranındaki **+ Yeni Personel Ekle** ile aynı renkte olsun:
+
+```
+bg-slate-800 text-white hover:bg-slate-700
+```
+
+Tipik kullanım: `px-4 py-2 text-sm font-medium rounded-lg`.
+
+Buna Geri, PDF İndir, Yeni/Kaydet ve benzeri dolu birincil düğmeler dahildir. Kullanıcı «lacivert» dese bile bu kalıp `slate-800`’dür; başka ton uydurma.

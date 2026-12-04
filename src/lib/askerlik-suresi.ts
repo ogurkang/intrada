@@ -72,7 +72,7 @@ export function askerlikDurumuGoster(
   durum: string | null | undefined,
   baslama?: string | null,
   terhis?: string | null,
-  opts?: { kisaltma?: boolean },
+  opts?: { kisaltma?: boolean; sureParantez?: boolean },
 ): string {
   const d = String(durum ?? '').trim()
   if (!d) return ''
@@ -83,5 +83,6 @@ export function askerlikDurumuGoster(
   const tarihSatir = opts?.kisaltma
     ? `BT: ${bt} TT: ${tt}`.replace(/\s+/g, ' ').trim()
     : `Başlama Tarihi: ${bt} Terhis Tarihi: ${tt}`.replace(/\s+/g, ' ').trim()
-  return sure ? `${d} ${tarihSatir} (${sure})` : `${d} ${tarihSatir}`
+  const parantez = opts?.sureParantez !== false
+  return parantez && sure ? `${d} ${tarihSatir} (${sure})` : `${d} ${tarihSatir}`
 }

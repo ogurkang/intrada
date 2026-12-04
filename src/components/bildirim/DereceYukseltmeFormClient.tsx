@@ -195,6 +195,7 @@ export default function DereceYukseltmeFormClient({
       onizlemeCtx?.askerlik_durumu,
       onizlemeCtx?.askerlik_baslama,
       onizlemeCtx?.askerlik_terhis,
+      { sureParantez: false },
     ) ||
     onizlemeCtx?.askerlik_durumu ||
     '—'
@@ -290,9 +291,9 @@ export default function DereceYukseltmeFormClient({
         <button
           type="button"
           onClick={geriGit}
-          className="px-4 py-2 text-sm font-medium text-white rounded-lg bg-indigo-900 hover:bg-indigo-950"
+          className="inline-flex items-center shrink-0 px-4 py-2 text-sm font-medium text-white rounded-lg bg-slate-800 hover:bg-slate-700"
         >
-          &lt; Geri
+          {'< Geri'}
         </button>
       </div>
 
@@ -441,7 +442,7 @@ export default function DereceYukseltmeFormClient({
             type="button"
             disabled={isPending}
             onClick={kaydet}
-            className="px-4 py-2 text-sm font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800 disabled:opacity-60"
+            className="px-4 py-2 text-sm font-medium bg-slate-800 text-white rounded-lg hover:bg-slate-700 disabled:opacity-60"
           >
             {isPending ? 'Kaydediliyor…' : 'Kaydet'}
           </button>

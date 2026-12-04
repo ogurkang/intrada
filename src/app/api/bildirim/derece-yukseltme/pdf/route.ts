@@ -8,6 +8,7 @@ import {
 } from '@/lib/derece-yukseltme-68b'
 import { askerlikDurumuGoster, askerlikSuresiMetni } from '@/lib/askerlik-suresi'
 import { yagMetin } from '@/lib/derece-yukseltme-gorunum'
+import { yuklePersonelHareketImzaAdlari } from '@/lib/personel-hareket-yan-alanlar'
 
 export async function GET(req: NextRequest) {
   const id = Number(req.nextUrl.searchParams.get('id'))
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
     .maybeSingle()
   if (!hesap) return NextResponse.json({ hata: 'Kayıt yok' }, { status: 404 })
 
-  const [{ data: hizmetler }, { data: calisan }, { data: ogrenimler }, { data: ozet }] =
+  const [{ data: hizmetler }, { data: calisan }, { data: ogrenimler }, { data: ozet }, imzaAdlari] =
     await Promise.all([
       supabase
         .from('derece_yukseltme_hizmet')
@@ -47,6 +48,7 @@ export async function GET(req: NextRequest) {
         .eq('sicil_no', hesap.sicil_no)
         .limit(1)
         .maybeSingle(),
+      yuklePersonelHareketImzaAdlari(supabase),
     ])
 
   const sonuc = hesapla68B({
@@ -76,12 +78,17 @@ export async function GET(req: NextRequest) {
         calisan?.askerlik_durumu,
         calisan?.askerlik_baslama_tarihi,
         calisan?.askerlik_terhis_tarihi,
+        { sureParantez: false },
       ) ||
       calisan?.askerlik_durumu ||
       '—',
     askerlikSure,
     kidem: `${calisan?.hizmet_suresi_yil ?? 0} yıl ${calisan?.hizmet_suresi_ay ?? 0} ay ${calisan?.hizmet_suresi_gun ?? 0} gün`,
     sonuc,
+    imza: {
+      duzenleyen: imzaAdlari.islemYapanAd,
+      mudur: imzaAdlari.ikMudurAd,
+    },
   })
 
   return new NextResponse(new Uint8Array(pdf), {

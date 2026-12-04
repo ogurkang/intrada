@@ -100,7 +100,7 @@ export async function yuklePersonelHareketImzaAdlari(
 
   const { data: ikMudurKadro } = await supabase
     .from('kadro_hareketleri')
-    .select('asil, gorev_unvani, kadro_unvani')
+    .select('asil, vekil, gorev_unvani, kadro_unvani')
     .is('ayrilis_tarihi', null)
     .or(
       'kadro_unvani.ilike.%İnsan Kaynakları ve Eğitim Müdürü%,gorev_unvani.ilike.%İnsan Kaynakları ve Eğitim Müdürü%,kadro_unvani.ilike.%İnsan Kaynakları%Müdür%,gorev_unvani.ilike.%İnsan Kaynakları%Müdür%',
@@ -109,14 +109,13 @@ export async function yuklePersonelHareketImzaAdlari(
 
   let ikMudurAd = ''
   for (const row of ikMudurKadro ?? []) {
-    const unvan = `${row.kadro_unvani ?? ''} ${row.gorev_unvani ?? ''}`
-    if (/eğitim\s*müdür/i.test(unvan) || /insan\s*kaynakları.*müdür/i.test(unvan)) {
-      const sic = String(row.asil ?? '').trim()
-      if (!sic) continue
-      const { data: c } = await supabase.from('calisan').select('ad_soyad').eq('sicil_no', sic).maybeSingle()
-      ikMudurAd = String(c?.ad_soyad ?? '').trim()
-      if (ikMudurAd) break
-    }
+    const unvan = `${row.kadro_unvani ?? ''} ${row.gorev_unvani ?? ''}`.toLocaleLowerCase('tr-TR')
+    if (!unvan.includes('müdür') || (!unvan.includes('eğitim') && !unvan.includes('kaynak'))) continue
+    const sic = String(row.asil ?? '').trim() || String(row.vekil ?? '').trim()
+    if (!sic) continue
+    const { data: c } = await supabase.from('calisan').select('ad_soyad').eq('sicil_no', sic).maybeSingle()
+    ikMudurAd = String(c?.ad_soyad ?? '').trim()
+    if (ikMudurAd) break
   }
 
   return { islemYapanAd, ikMudurAd }
