@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Intrada</string>
+    <string name="title_activity_main">Intrada</string>
+    <string name="package_name">tr.bel.adapazari.intrada</string>
+    <string name="custom_url_scheme">tr.bel.adapazari.intrada</string>
+</resources>

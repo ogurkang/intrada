@@ -1,0 +1,25 @@
+{
+  "name": "intrada-mobil",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Intrada Android / iOS kabuğu (Capacitor)",
+  "scripts": {
+    "sync": "cap sync",
+    "ikonlar": "capacitor-assets generate --iconBackgroundColor \"#0f172a\" --splashBackgroundColor \"#0f172a\"",
+    "android:ac": "cap open android",
+    "android:apk": "cd android && gradlew.bat assembleDebug",
+    "android:aab": "cd android && gradlew.bat bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/ios": "^9.0.0",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.0.0",
+    "typescript": "^7.0.2"
+  }
+}
