@@ -6,6 +6,10 @@ import { filterOutGodmodeCalisan } from '@/lib/godmode-calisan'
 import { personelAktifMi, sonAyrilisHaritasiOlustur } from '@/lib/personel-ayrilis'
 import { askerlikTarihGoster } from '@/lib/askerlik-suresi'
 import { fetchAllCalisan, fetchAllPaged } from '@/lib/supabase-sayfala'
+import { secilenKadroSatirAsil } from '@/lib/kadro-statu-sec'
+import type { KadroRaporRow } from '@/lib/rapor-statuye-gore-cinsiyet'
+import { etiketAnahtari } from '@/lib/rapor-statuye-gore-cinsiyet'
+import { hazirlaStatuSirali } from '@/lib/statu-liste-siralama'
 
 export type AskerlikSureSatir = {
   sicil_no: string
@@ -19,9 +23,8 @@ export type AskerlikSureSatir = {
 }
 
 /**
- * Askerlik süreleri geçici ekranında bekleyen mi?
- * Durum yok/«—» → bekler. Muaf → tamam. Tarih gereken durumlarda BT+TT dolu değilse bekler.
- * Kaydedilen (tam) kayıtlar listeden düşer.
+ * Eski «yalnızca eksik» kuralı (başka yerler için).
+ * Bu geçici ekranın listesi artık tüm aktif memurları gösterir (tarihi dolu olanlar dahil).
  */
 export function askerlikSureBekliyor(p: {
   cinsiyet?: string | null
@@ -37,11 +40,26 @@ export function askerlikSureBekliyor(p: {
   return !bas || !ter
 }
 
-/** Aktif tüm personelde askerlik bilgisi eksik olanlar (kaydedilenler hariç). */
+function chunk<T>(arr: T[], size: number): T[][] {
+  const out: T[][] = []
+  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size))
+  return out
+}
+
+function memurMu(rawStatu: string | null | undefined, etiket: string): boolean {
+  const raw = String(rawStatu ?? '')
+    .trim()
+    .toLocaleLowerCase('tr-TR')
+  if (raw === 'memur') return true
+  return etiket.trim().toLocaleLowerCase('tr-TR') === 'memur'
+}
+
+/** Aktif memur kadrolu personelin tamamı (askerlik tarihi işlenmiş olanlar dahil). */
 export async function yukleAskerlikSureleriBekleyenler(
   supabase: SupabaseClient<Database>,
 ): Promise<AskerlikSureSatir[]> {
-  const [{ data: calisanRaw }, { data: phRaw }] = await Promise.all([
+  const D = new Date().toISOString().slice(0, 10)
+  const [{ data: calisanRaw }, { data: phRaw }, { data: tanimStatuRaw }] = await Promise.all([
     fetchAllCalisan<{
       sicil_no: string
       public_id: string
@@ -62,23 +80,54 @@ export async function yukleAskerlikSureleriBekleyenler(
         .order('yururluk_tarihi', { ascending: false })
         .range(from, to),
     ),
+    supabase.from('tanim_statu').select('statu_adi, sira_no').eq('aktif', true),
   ])
 
   const sonAyrilis = sonAyrilisHaritasiOlustur(phRaw ?? [])
+  const { etiketler } = hazirlaStatuSirali(tanimStatuRaw ?? [])
 
-  return filterOutGodmodeCalisan(calisanRaw ?? [])
-    .filter(c => personelAktifMi(sonAyrilis.get(c.sicil_no)))
-    .filter(c => askerlikSureBekliyor(c))
-    .map(c => ({
-      sicil_no: c.sicil_no,
-      public_id: c.public_id,
-      ad_soyad: c.ad_soyad,
-      tckn: c.tckn ?? null,
-      cinsiyet: c.cinsiyet ?? null,
-      askerlik_durumu: c.askerlik_durumu ?? null,
-      askerlik_baslama_tarihi: c.askerlik_baslama_tarihi ?? null,
-      askerlik_terhis_tarihi: c.askerlik_terhis_tarihi ?? null,
-    }))
+  const aday = filterOutGodmodeCalisan(calisanRaw ?? []).filter(c =>
+    personelAktifMi(sonAyrilis.get(c.sicil_no)),
+  )
+
+  const kadroByAsil = new Map<string, KadroRaporRow[]>()
+  for (const part of chunk(
+    aday.map(c => c.sicil_no),
+    120,
+  )) {
+    if (!part.length) continue
+    const { data: kRows } = await supabase
+      .from('kadro_hareketleri')
+      .select('asil, statu, kuruma_giris_tarihi, memuriyet_tarihi, ayrilis_tarihi, durumu')
+      .in('asil', part)
+    for (const r of kRows ?? []) {
+      if (!r.asil) continue
+      const list = kadroByAsil.get(r.asil) ?? []
+      list.push(r as KadroRaporRow)
+      kadroByAsil.set(r.asil, list)
+    }
+  }
+
+  return aday
+    .map(c => {
+      const rows = kadroByAsil.get(c.sicil_no) ?? []
+      const sec = secilenKadroSatirAsil(rows, D)
+      if (!sec) return null
+      const raw = sec.statu
+      const statuEtiket = etiketAnahtari(etiketler, raw) || ''
+      if (!memurMu(raw, statuEtiket)) return null
+      return {
+        sicil_no: c.sicil_no,
+        public_id: c.public_id,
+        ad_soyad: c.ad_soyad,
+        tckn: c.tckn ?? null,
+        cinsiyet: c.cinsiyet ?? null,
+        askerlik_durumu: c.askerlik_durumu ?? null,
+        askerlik_baslama_tarihi: c.askerlik_baslama_tarihi ?? null,
+        askerlik_terhis_tarihi: c.askerlik_terhis_tarihi ?? null,
+      }
+    })
+    .filter((x): x is AskerlikSureSatir => x !== null)
     .sort((a, b) => a.ad_soyad.localeCompare(b.ad_soyad, 'tr'))
 }
 

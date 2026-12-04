@@ -233,7 +233,7 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
           for (const sicil of kaydedilenSiciller) delete next[sicil]
           return next
         })
-        let msg = `${res.kaydedilen ?? satirlar.length} kayıt kaydedildi; listeden düştü.`
+        let msg = `${res.kaydedilen ?? satirlar.length} kayıt kaydedildi.`
         if (eksikSayisi > 0) {
           msg += ` ${eksikSayisi} satır eksik olduğu için atlandı (girdiğiniz değerler duruyor).`
         }
@@ -249,7 +249,8 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
         <div>
           <h1 className="text-2xl font-bold text-slate-800">Askerlik Süreleri</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Yalnızca memur statüsündeki personel listelenir. Kaydedilenler listeden düşer; liste bitince menü kaybolur.
+            Aktif memur statüsündeki tüm personel listelenir (askerlik tarihi işlenmiş olanlar dahil). Aktif memur
+            kalmayınca menü kaybolur.
           </p>
           <p className="text-xs text-amber-700 mt-2">Geçici veri girişi ekranıdır.</p>
         </div>

@@ -15,6 +15,7 @@ import {
 } from '@/lib/derece-yukseltme-68b'
 import { askerlikDurumuGoster, askerlikSuresiMetni } from '@/lib/askerlik-suresi'
 import { broadcastIntradaRefresh } from '@/lib/intrada-tab-sync'
+import { ggAayyyyToIso } from '@/lib/tarih'
 import {
   dereceYukseltmeGuncelle,
   dereceYukseltmeKaydet,
@@ -380,17 +381,33 @@ export default function DereceYukseltmeFormClient({
                     </td>
                     <td className="px-3 py-2">
                       <input
+                        key={`${s.key}-giris`}
                         type="date"
-                        value={s.ise_giris_tarihi}
-                        onChange={e => satirDegistir(idx, { ise_giris_tarihi: e.target.value })}
+                        min="1950-01-01"
+                        defaultValue={s.ise_giris_tarihi || ''}
+                        onChange={e => {
+                          const v = e.target.value
+                          const iso = /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ggAayyyyToIso(v) || ''
+                          satirDegistir(idx, { ise_giris_tarihi: iso })
+                        }}
                         className="px-2 py-1.5 border border-slate-300 rounded-lg text-sm"
                       />
                     </td>
                     <td className="px-3 py-2">
                       <input
+                        key={`${s.key}-cikis`}
                         type="date"
-                        value={s.isten_cikis_tarihi}
-                        onChange={e => satirDegistir(idx, { isten_cikis_tarihi: e.target.value })}
+                        min="1950-01-01"
+                        defaultValue={s.isten_cikis_tarihi || ''}
+                        onChange={e => {
+                          const v = e.target.value
+                          if (!v) {
+                            satirDegistir(idx, { isten_cikis_tarihi: '' })
+                            return
+                          }
+                          const iso = /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ggAayyyyToIso(v) || ''
+                          satirDegistir(idx, { isten_cikis_tarihi: iso })
+                        }}
                         className="px-2 py-1.5 border border-slate-300 rounded-lg text-sm"
                         title="Boş bırakılırsa bugüne kadar devam eder"
                       />

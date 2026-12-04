@@ -33,7 +33,8 @@ export function parseTarihEsnek(s: string | null | undefined): Date | null {
     const gun = Number(tr[1])
     const ay = Number(tr[2])
     let yil = Number(tr[3])
-    if (yil < 100) yil += 2000
+    // 50–99 → 1950–1999; 00–49 → 2000–2049 (1988 gibi eski tarihler için)
+    if (yil < 100) yil += yil >= 50 ? 1900 : 2000
     if (ay < 1 || ay > 12 || gun < 1 || gun > 31) return null
     const d = new Date(yil, ay - 1, gun)
     return isNaN(d.getTime()) ? null : d
@@ -81,10 +82,15 @@ export function hucreToGgAayyyy(v: unknown): string {
 export function ggAayyyyToIso(s: string | null | undefined): string | null {
   const t = String(s ?? '').trim()
   if (!t) return null
-  const m = t.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/)
-  if (m) return `${m[3]}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}`
   if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10)
-  return null
+  const m = t.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})$/)
+  if (!m) return null
+  const gun = m[1]!.padStart(2, '0')
+  const ay = m[2]!.padStart(2, '0')
+  let yil = Number(m[3])
+  if (yil < 100) yil += yil >= 50 ? 1900 : 2000
+  if (yil < 1000) return null
+  return `${yil}-${ay}-${gun}`
 }
 
 /** ISO veya gg.aa.yyyy formatındaki tarihi gg.aa.yyyy olarak döndürür */
