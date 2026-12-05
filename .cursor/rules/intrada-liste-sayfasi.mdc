@@ -1,47 +1,74 @@
 ---
-description: Intrada liste ve detay ekranı standardı — düğme yeri/rengi/karakteri, sütun adları, sıralama/filtre, İşlemler ikonları. Referans /tanimlar/sablon
+description: Intrada liste/detay/form standardı — düğmeler, yeni sekme, filtre, toplu karar, tur, sil onay, sayfalama. Referans /tanimlar/sablon
 alwaysApply: true
 ---
 
-# Liste ekranı standardı
+# Liste / detay / form standardı
 
-Canlı referans: `/tanimlar/sablon`. Ortak parçalar: `src/components/ui/ListeSayfasi.tsx`. Yeni veya elden geçen her liste ekranı bu parçalarla yazılır; aynı işi elle yeniden kurma.
+Canlı referans: `/tanimlar/sablon`. Ortak: `src/components/ui/ListeSayfasi.tsx`. Sekme senkronu: `src/lib/intrada-tab-sync.ts`.
 
-## Başlık ve düğmeler
+Şablon sayfasındaki **Standart kontrol listesi** entegrasyon öncesi eksiksiz kabul edilir; parçalı ekle-çıkar yapılmaz.
 
-- `SayfaBasligi`: başlık + açıklama solda, düğmeler aynı hizada sağda.
-- Sağdaki sıra (**soldan sağa**): `GeriDugmesi` → indirme (`ExcelDugmesi` / PDF) → sayfa düğmesi (**en sağda** `YeniKayitDugmesi` veya detayda Düzenle).
-- Yeni kayıt: `+ Yeni Kayıt` (yazı karakteri «+», SVG artı değil).
-- Geri: `< Hedef Sayfa Adı` (ör. `< Tanımlar`, `< ADABEL Personeli`). Ok (←), «Listeye Dön», «Geri Dön» kullanılmaz.
-- Renk: dolu düğmeler `bg-slate-800` (bkz. `intrada-dugme-rengi.mdc`). Excel İndir istisna: `bg-emerald-700`. Düzenle/Vazgeç çerçeveli.
+## Düğmeler
+
+- Sıra (**soldan sağa**): `GeriDugmesi` → `ExcelDugmesi` → `PdfDugmesi` → `YazdirDugmesi` → sayfa düğmesi (`YeniKayitDugmesi` / Düzenle).
+- Renk: dolu `bg-slate-800`. Excel `emerald-700`. PDF **#EB1000 inline stil** (`PdfDugmesi` — Tailwind arbitrary class’a güvenilmez). Yazdır/Düzenle/Vazgeç çerçeveli.
+- Yeni: `+ Yeni Kayıt`. Geri: `< Hedef Sayfa Adı`.
+
+## Yeni sekme / Kaydet
+
+- Yeni, Düzenle, Detay: yeni sekme (`yeniSekme` / `target="_blank"`).
+- Kaydet sonrası: `kaydetSonrasiKapatVeYenile(scope, geriHref)`.
+- Liste: `useIntradaTabRefresh(scope, router)`.
 
 ## Tablo
 
-- Arama (`AramaKutusu`) başlığın altında, tablonun üstünde — sistemde en yaygın yer. Üst seviye filtreler aramanın sağında.
-- Sıralanabilir sütun: `SiralanabilirTh` (pasif ↕, artan ▲, azalan ▼).
-- Filtrelenebilir sütun: `FiltrelenebilirTh` (başlıktaki ▾, çoklu seçim; boş = tümü).
-- İlk sütun `SiraNoTh` («Sıra No», 1’den), sonra Sicil No, Adı Soyadı, konuya özel sütunlar.
-- Son sütun `IslemlerTh`: «İşlemler», sağa hizalı.
-- Boş liste: `BosSatir` («Kayıt bulunamadı.»).
-- Sütun adları: Adı Soyadı, Unvan, Müdürlük, T.C. Kimlik No, Sıra No. Kullanılmayanlar: Ad Soyad, Ünvan, #, İşlem.
+- Arama başlığın altında. `SiralanabilirTh`, `FiltrelenebilirTh` (panel üstte; Tümünü Seç / Temizle / Tamam).
+- `IslemlerTh` + ikonlar **ortalı**: Saat → Kalem → Göz → ek → Çöp.
+- Silmeden önce `SilOnayIcerik` + Modal.
+- `ListeYukleniyor`, `BosListeCta`, `Sayfalama` (25/50/100).
+- Salt okunur: `SaltOkunurBandi`; yazma düğmeleri yok.
 
-## İşlemler ikonları
+## Form / durum
 
-`IslemlerHucresi` sırayı kendisi uygular: **Saat (geçmiş) → Kalem (düzenle) → Göz (detay) → ek ikonlar → Çöp (sil)**. Yazılı «Düzenle», «Sil», «Detay» düğmesi kullanılmaz.
+- `AlanEtiketi` zorunlu `*`. `FormAltCubugu`: Vazgeç + Kaydet.
+- `DurumBandi`: basari | hata | bilgi.
+- `SekmeCubugu`: Liste / Toplu.
 
-```tsx
-<SayfaBasligi baslik="…" aciklama="…">
-  <GeriDugmesi hedef="Tanımlar" href="/tanimlar" />
-  <ExcelDugmesi href="/api/…/excel" />
-  <YeniKayitDugmesi href="/…/yeni" yeniSekme />
-</SayfaBasligi>
+## Toplu ekleme kararı
 
-<IslemlerHucresi
-  gecmis={{ sayi: loglar.length, onClick: () => gecmisAc(id) }}
-  duzenle={{ href: `/x/${id}/duzenle` }}
-  detay={{ href: `/x/${id}` }}
-  sil={{ onClick: () => sil(id) }}
-/>
-```
+| Tür | Karar |
+|---|---|
+| Basit tanım | Toplu uygun |
+| Kişiye bağlı | Ayrı toplu ekran veya tekli |
+| Karmaşık form | Yalnız tekli |
+| Liste toplu güncelleme | Ayrı toplu ekran |
 
-Kullanıcı bir ekran için açıkça farklı bir şey isterse o ekranda istenen uygulanır; standart değişmez.
+## Login arka plan
+
+- Kart konumu: auth layout `flex items-center justify-center p-4` (değişmez).
+- Görsel: `fixed inset-0`, tek sefer `backgroundSize: cover` + hafif `scale`/`blur`; kartı kaydırmaz.
+- Yükleme göstergesi: `IntradaLoader` (yürüyen figür + dolap).
+
+## Kullanım turu
+
+- Bileşen: `SayfaTanitimTuru` (`data-tur` hedefleri). Spotlight: hedef net + beyaz halka; geri kalan karartı + hafif flu.
+- Açıklama kutusu: Atla, Geri, İleri / son adımda **Tamamla**, adım sayacı.
+- «Bu sayfayı tanıt» ile yeniden açılır. Resize/scroll’da konum güncellenir.
+
+## Form alt düğmeler
+
+- `FormAltCubugu`: **Vazgeç** ve **Kaydet** yan yana, sağda (Vazgeç çerçeveli, Kaydet dolu).
+
+## Alan yardımı ve erişilebilirlik
+
+- `AlanEtiketi` + `yardim="…"` → `AlanYardim` (?) ikonu; Escape / dışarı tık kapatır.
+- Düğmelerde `focus-visible:ring`; zorunlu alanlarda `sr-only (zorunlu alan)`.
+
+## Otomatik yenileme (5 dk)
+
+- `useListeOtomatikYenile` yalnız **liste** ve **görüntüleme (detay)** client bileşenlerine yazılır.
+- `/yeni`, `/duzenle` form client’larına **yazılmaz**.
+- Gizli sekmede durur; modal/tur açıkken `duraklat`.
+
+Kullanıcı bir ekran için açıkça farklı isterse o ekranda istenen uygulanır; standart değişmez.

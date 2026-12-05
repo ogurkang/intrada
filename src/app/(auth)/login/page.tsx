@@ -20,5 +20,25 @@ async function yayindakiAnketler(): Promise<{ baslik: string; kod: string }[]> {
 
 export default async function LoginPage() {
   const anketler = await yayindakiAnketler()
-  return <LoginFormClient anketler={anketler} />
+  return (
+    <>
+      {/* Tam ekran arka plan — kart konumuna dokunmaz (auth layout ortalaması aynı kalır) */}
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden>
+        <div
+          className="absolute inset-0 bg-slate-900 bg-no-repeat bg-center"
+          style={{
+            backgroundImage: "url('/branding/login-arka-plan.jpg')",
+            backgroundSize: 'cover',
+            transform: 'scale(1.08)',
+            filter: 'blur(5px)',
+          }}
+        />
+        <div className="absolute inset-0 bg-slate-900/30" />
+      </div>
+      {/* Kart: önceki gibi auth layout flex ile ortalanır */}
+      <div className="relative z-10 w-full max-w-sm">
+        <LoginFormClient anketler={anketler} />
+      </div>
+    </>
+  )
 }

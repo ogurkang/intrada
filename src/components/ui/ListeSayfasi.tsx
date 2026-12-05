@@ -1,7 +1,17 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from 'react'
+import { createPortal } from 'react-dom'
 import {
   CopKutusuSilDugmesi,
   GozDetayDugmesi,
@@ -13,11 +23,15 @@ import {
 
 /** Intrada liste ekranı standardı. Referans: /tanimlar/sablon */
 
-const DOLU = 'inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg transition-colors disabled:opacity-60'
+const DOLU =
+  'inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg transition-colors disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-1'
 const BIRINCIL = `${DOLU} bg-slate-800 text-white hover:bg-slate-700`
 const EXCEL = `${DOLU} bg-emerald-700 text-white hover:bg-emerald-600`
+/** Adobe kırmızısı — inline style ile (Tailwind arbitrary class üretmeyebilir) */
+const PDF = `${DOLU} text-white hover:opacity-90`
+const PDF_STIL: CSSProperties = { backgroundColor: '#EB1000' }
 const IKINCIL =
-  'inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-lg border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 transition-colors disabled:opacity-60'
+  'inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-lg border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 transition-colors disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-1'
 
 type DugmeHedef = { href: string; onClick?: never; yeniSekme?: boolean } | { onClick: () => void; href?: never; yeniSekme?: never }
 
@@ -25,29 +39,31 @@ function DugmeVeyaLink({
   hedef,
   className,
   disabled,
+  style,
   children,
 }: {
   hedef: DugmeHedef
   className: string
   disabled?: boolean
+  style?: CSSProperties
   children: ReactNode
 }) {
   if (hedef.href) {
     if (hedef.yeniSekme) {
       return (
-        <a href={hedef.href} target="_blank" rel="noreferrer" className={className}>
+        <a href={hedef.href} target="_blank" rel="noreferrer" className={className} style={style}>
           {children}
         </a>
       )
     }
     return (
-      <Link href={hedef.href} className={className}>
+      <Link href={hedef.href} className={className} style={style}>
         {children}
       </Link>
     )
   }
   return (
-    <button type="button" onClick={hedef.onClick} disabled={disabled} className={className}>
+    <button type="button" onClick={hedef.onClick} disabled={disabled} className={className} style={style}>
       {children}
     </button>
   )
@@ -118,6 +134,343 @@ export function ExcelDugmesi({ etiket = 'Excel İndir', disabled, ...hedef }: { 
   )
 }
 
+/** PDF Adobe kırmızısı (#EB1000) — birincil renk kuralının bilinçli istisnası. */
+export function PdfDugmesi({ etiket = 'PDF İndir', disabled, ...hedef }: { etiket?: string; disabled?: boolean } & DugmeHedef) {
+  return (
+    <DugmeVeyaLink hedef={hedef as DugmeHedef} className={PDF} style={PDF_STIL} disabled={disabled}>
+      {etiket}
+    </DugmeVeyaLink>
+  )
+}
+
+/** Yazdır — çerçeveli ikincil. */
+export function YazdirDugmesi({ etiket = 'Yazdır', disabled, ...hedef }: { etiket?: string; disabled?: boolean } & DugmeHedef) {
+  return (
+    <DugmeVeyaLink hedef={hedef as DugmeHedef} className={IKINCIL} disabled={disabled}>
+      {etiket}
+    </DugmeVeyaLink>
+  )
+}
+
+/** Başarı / hata / bilgi bandı. */
+export function DurumBandi({
+  tur,
+  children,
+  onKapat,
+}: {
+  tur: 'basari' | 'hata' | 'bilgi'
+  children: ReactNode
+  onKapat?: () => void
+}) {
+  const renk =
+    tur === 'basari'
+      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+      : tur === 'hata'
+        ? 'bg-red-50 border-red-200 text-red-800'
+        : 'bg-sky-50 border-sky-200 text-sky-900'
+  return (
+    <div className={`mb-4 flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${renk}`}>
+      <div>{children}</div>
+      {onKapat ? (
+        <button type="button" onClick={onKapat} className="shrink-0 text-xs opacity-70 hover:opacity-100">
+          Kapat
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * Alan yardım ikonu (?). Klavye ile açılır; aria-expanded / açıklama bağlantılı.
+ * Mevzuat veya kısa kullanım notu için.
+ */
+export function AlanYardim({ metin, etiket = 'Alan yardımı' }: { metin: string; etiket?: string }) {
+  const [acik, setAcik] = useState(false)
+  const kutuRef = useRef<HTMLSpanElement>(null)
+  const panelId = useId()
+
+  useEffect(() => {
+    if (!acik) return
+    const disari = (e: Event) => {
+      if (kutuRef.current && !kutuRef.current.contains(e.target as Node)) setAcik(false)
+    }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAcik(false)
+    }
+    document.addEventListener('mousedown', disari)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('mousedown', disari)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [acik])
+
+  return (
+    <span ref={kutuRef} className="relative inline-flex align-middle">
+      <button
+        type="button"
+        className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-300 text-[11px] font-semibold text-slate-500 hover:border-slate-500 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-1"
+        aria-label={etiket}
+        aria-expanded={acik}
+        aria-controls={panelId}
+        onClick={e => {
+          e.preventDefault()
+          e.stopPropagation()
+          setAcik(v => !v)
+        }}
+      >
+        ?
+      </button>
+      {acik ? (
+        <span
+          id={panelId}
+          role="tooltip"
+          className="absolute left-0 top-full z-30 mt-1 w-64 rounded-lg border border-slate-200 bg-white p-3 text-left text-xs font-normal leading-relaxed text-slate-600 shadow-lg"
+        >
+          {metin}
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
+/** Form etiketi; zorunluysa kırmızı *; isteğe bağlı AlanYardim. */
+export function AlanEtiketi({
+  children,
+  zorunlu,
+  yardim,
+  htmlFor,
+}: {
+  children: ReactNode
+  zorunlu?: boolean
+  /** Kısa açıklama / mevzuat notu — ? ikonu */
+  yardim?: string
+  htmlFor?: string
+}) {
+  return (
+    <label htmlFor={htmlFor} className="block text-sm font-medium text-slate-700 mb-1">
+      <span className="inline-flex items-center gap-1.5 flex-wrap">
+        <span>{children}</span>
+        {zorunlu ? (
+          <>
+            <span className="text-red-600" aria-hidden title="Zorunlu alan">
+              *
+            </span>
+            <span className="sr-only">(zorunlu alan)</span>
+          </>
+        ) : null}
+        {yardim ? <AlanYardim metin={yardim} /> : null}
+      </span>
+    </label>
+  )
+}
+
+/** Ana içeriğe atla — klavye / ekran okuyucu. */
+export function IcengeAtlaBaglantisi({ hedefId = 'ana-icerik' }: { hedefId?: string }) {
+  return (
+    <a
+      href={`#${hedefId}`}
+      className="absolute left-4 top-0 z-[100] -translate-y-[120%] rounded-lg bg-slate-800 px-4 py-2 text-sm text-white shadow-lg focus:translate-y-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+    >
+      Ana içeriğe atla
+    </a>
+  )
+}
+
+/** Üst sekmeler (Liste / Toplu vb.). */
+export function SekmeCubugu({
+  sekmeler,
+  aktif,
+  onChange,
+}: {
+  sekmeler: { id: string; etiket: string }[]
+  aktif: string
+  onChange: (id: string) => void
+}) {
+  return (
+    <div className="mb-4 flex w-fit gap-1 rounded-lg bg-slate-100 p-1">
+      {sekmeler.map(s => (
+        <button
+          key={s.id}
+          type="button"
+          onClick={() => onChange(s.id)}
+          className={`px-4 py-1.5 text-sm rounded-md transition-colors ${
+            aktif === s.id ? 'bg-white shadow text-slate-800 font-medium' : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          {s.etiket}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Tablo yüklenirken iskelet satırlar. */
+export function ListeYukleniyor({ colSpan, satir = 5 }: { colSpan: number; satir?: number }) {
+  return (
+    <>
+      {Array.from({ length: satir }, (_, i) => (
+        <tr key={i} className="animate-pulse">
+          <td colSpan={colSpan} className="px-4 py-3">
+            <div className="h-4 rounded bg-slate-100 w-full max-w-xl" />
+          </td>
+        </tr>
+      ))}
+    </>
+  )
+}
+
+/** Boş liste + ilk kayıt çağrısı. */
+export function BosListeCta({
+  colSpan,
+  metin = 'Henüz kayıt yok.',
+  dugme,
+}: {
+  colSpan: number
+  metin?: string
+  dugme?: ReactNode
+}) {
+  return (
+    <tr>
+      <td colSpan={colSpan} className="text-center py-14">
+        <p className="text-slate-400 mb-3">{metin}</p>
+        {dugme}
+      </td>
+    </tr>
+  )
+}
+
+/** Sayfalama çubuğu. */
+export function Sayfalama({
+  sayfa,
+  toplamSayfa,
+  sayfaBoyutu,
+  toplamKayit,
+  onSayfa,
+  onBoyut,
+  boyutlar = [25, 50, 100],
+}: {
+  sayfa: number
+  toplamSayfa: number
+  sayfaBoyutu: number
+  toplamKayit: number
+  onSayfa: (s: number) => void
+  onBoyut?: (n: number) => void
+  boyutlar?: number[]
+}) {
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
+      <p>
+        Toplam <span className="font-medium text-slate-800">{toplamKayit}</span> kayıt
+        {toplamSayfa > 0 ? (
+          <>
+            {' '}
+            — sayfa {sayfa}/{toplamSayfa}
+          </>
+        ) : null}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        {onBoyut ? (
+          <select
+            value={sayfaBoyutu}
+            onChange={e => onBoyut(Number(e.target.value))}
+            className="px-2 py-1.5 border border-slate-300 rounded-lg text-sm bg-white"
+            aria-label="Sayfa boyutu"
+          >
+            {boyutlar.map(n => (
+              <option key={n} value={n}>
+                {n} / sayfa
+              </option>
+            ))}
+          </select>
+        ) : null}
+        <button
+          type="button"
+          disabled={sayfa <= 1}
+          onClick={() => onSayfa(sayfa - 1)}
+          className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white disabled:opacity-40 hover:bg-slate-50"
+        >
+          Önceki
+        </button>
+        <button
+          type="button"
+          disabled={sayfa >= toplamSayfa}
+          onClick={() => onSayfa(sayfa + 1)}
+          className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white disabled:opacity-40 hover:bg-slate-50"
+        >
+          Sonraki
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** Silme onay paneli (Modal içinde kullanılır). */
+export function SilOnayIcerik({
+  kayitAdi,
+  onIptal,
+  onOnay,
+  yukleniyor,
+}: {
+  kayitAdi: string
+  onIptal: () => void
+  onOnay: () => void
+  yukleniyor?: boolean
+}) {
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-slate-600">
+        <span className="font-medium text-slate-800">{kayitAdi}</span> kaydını silmek istediğinize emin misiniz? Bu işlem
+        geri alınamaz.
+      </p>
+      <div className="flex justify-end gap-2">
+        <IkincilDugme onClick={onIptal} disabled={yukleniyor}>
+          Vazgeç
+        </IkincilDugme>
+        <button
+          type="button"
+          onClick={onOnay}
+          disabled={yukleniyor}
+          className={`${DOLU} bg-red-700 text-white hover:bg-red-600 disabled:opacity-60`}
+        >
+          {yukleniyor ? 'Siliniyor…' : 'Evet, Sil'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** Salt okunur uyarı bandı. */
+export function SaltOkunurBandi() {
+  return (
+    <DurumBandi tur="bilgi">
+      Bu ekran salt okunur. Yeni kayıt, düzenleme ve silme kapalıdır.
+    </DurumBandi>
+  )
+}
+
+/** Form (yeni/düzenle) alt çubuğu: Vazgeç ve Kaydet yan yana, sağda. */
+export function FormAltCubugu({
+  vazgec,
+  kaydet,
+  kaydetEtiket = 'Kaydet',
+  kaydediliyor,
+}: {
+  vazgec: DugmeHedef
+  kaydet: () => void
+  kaydetEtiket?: string
+  kaydediliyor?: boolean
+}) {
+  return (
+    <div className="mt-8 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-4">
+      <IkincilDugme {...(vazgec as DugmeHedef)}>Vazgeç</IkincilDugme>
+      <BirincilDugme onClick={kaydet} disabled={kaydediliyor}>
+        {kaydediliyor ? 'Kaydediliyor…' : kaydetEtiket}
+      </BirincilDugme>
+    </div>
+  )
+}
+
 export function AramaKutusu({
   value,
   onChange,
@@ -178,7 +531,7 @@ export function SiraNoTh() {
 
 export function IslemlerTh() {
   return (
-    <Th hiza="right" className="w-40">
+    <Th hiza="center" className="w-40">
       İşlemler
     </Th>
   )
@@ -221,7 +574,11 @@ export function SiralanabilirTh({
   )
 }
 
-/** Başlıkta açılan çoklu seçimli filtre. Secili boşsa «tümü» kabul edilir. */
+/**
+ * Başlıkta Excel tarzı filtre.
+ * Panel başlığın üstünde açılır (portal); seçimler taslaktır, Tamam ile uygulanır.
+ * Secili boşsa «tümü» kabul edilir.
+ */
 export function FiltrelenebilirTh({
   children,
   secenekler,
@@ -238,31 +595,131 @@ export function FiltrelenebilirTh({
   className?: string
 }) {
   const [acik, setAcik] = useState(false)
-  const kutuRef = useRef<HTMLDivElement>(null)
+  const [taslak, setTaslak] = useState<string[]>([])
+  const [panelPos, setPanelPos] = useState<{ left: number; bottom: number; width: number } | null>(null)
+  const dugmeRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   const panelId = useId()
   const h = hiza === 'center' ? 'text-center' : hiza === 'right' ? 'text-right' : 'text-left'
   const filtreli = secili.length > 0
+  const hepsiSecili = taslak.length === secenekler.length && secenekler.every(s => taslak.includes(s))
+
+  const ac = () => {
+    setTaslak(secili.length ? [...secili] : [...secenekler])
+    setAcik(true)
+  }
+
+  const kapat = () => {
+    setAcik(false)
+    setPanelPos(null)
+  }
+
+  const uygula = () => {
+    if (taslak.length === 0 || (taslak.length === secenekler.length && secenekler.every(s => taslak.includes(s)))) {
+      onChange([])
+    } else {
+      onChange([...taslak])
+    }
+    kapat()
+  }
+
+  useLayoutEffect(() => {
+    if (!acik || !dugmeRef.current) return
+    const yerlestir = () => {
+      const r = dugmeRef.current!.getBoundingClientRect()
+      const genislik = 288
+      const left = Math.min(Math.max(8, r.right - genislik), window.innerWidth - genislik - 8)
+      setPanelPos({ left, bottom: window.innerHeight - r.top + 6, width: genislik })
+    }
+    yerlestir()
+    window.addEventListener('scroll', yerlestir, true)
+    window.addEventListener('resize', yerlestir)
+    return () => {
+      window.removeEventListener('scroll', yerlestir, true)
+      window.removeEventListener('resize', yerlestir)
+    }
+  }, [acik])
 
   useEffect(() => {
     if (!acik) return
     const disari = (e: Event) => {
-      if (kutuRef.current && !kutuRef.current.contains(e.target as Node)) setAcik(false)
+      const t = e.target as Node
+      if (dugmeRef.current?.contains(t) || panelRef.current?.contains(t)) return
+      kapat()
+    }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') kapat()
     }
     document.addEventListener('mousedown', disari)
-    return () => document.removeEventListener('mousedown', disari)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('mousedown', disari)
+      document.removeEventListener('keydown', esc)
+    }
   }, [acik])
 
   const toggle = (deger: string) => {
-    onChange(secili.includes(deger) ? secili.filter(x => x !== deger) : [...secili, deger])
+    setTaslak(prev => (prev.includes(deger) ? prev.filter(x => x !== deger) : [...prev, deger]))
   }
 
+  const panel =
+    acik && panelPos && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            ref={panelRef}
+            id={panelId}
+            role="dialog"
+            aria-label="Sütun filtresi"
+            style={{ position: 'fixed', left: panelPos.left, bottom: panelPos.bottom, width: panelPos.width }}
+            className="z-[80] max-h-[min(20rem,calc(100vh-4rem))] overflow-auto rounded-lg border border-slate-200 bg-white p-3 text-left shadow-xl font-normal"
+          >
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setTaslak(hepsiSecili ? [] : [...secenekler])}
+                className="text-xs font-medium text-slate-700 hover:text-slate-900"
+              >
+                {hepsiSecili ? 'Seçimi Kaldır' : 'Tümünü Seç'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTaslak([])}
+                className="text-xs text-slate-500 hover:text-slate-700 disabled:opacity-40"
+                disabled={taslak.length === 0}
+              >
+                Temizle
+              </button>
+            </div>
+            <div className="space-y-1.5 mb-3">
+              {secenekler.map(s => (
+                <label key={s} className="inline-flex items-center gap-2 text-xs text-slate-700 w-full">
+                  <input type="checkbox" checked={taslak.includes(s)} onChange={() => toggle(s)} className="h-3.5 w-3.5" />
+                  <span className="truncate">{s}</span>
+                </label>
+              ))}
+            </div>
+            <div className="flex justify-end border-t border-slate-100 pt-2">
+              <button
+                type="button"
+                onClick={uygula}
+                className="inline-flex items-center justify-center px-3 py-1.5 text-xs font-medium rounded-md bg-slate-800 text-white hover:bg-slate-700"
+              >
+                Tamam
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )
+      : null
+
   return (
-    <th className={`${h} px-4 py-3 font-semibold text-slate-600 relative ${className}`}>
-      <div ref={kutuRef} className="inline-flex items-center gap-1">
+    <th className={`${h} px-4 py-3 font-semibold text-slate-600 ${className}`}>
+      <div className="inline-flex items-center gap-1">
         <span>{children}</span>
         <button
+          ref={dugmeRef}
           type="button"
-          onClick={() => setAcik(v => !v)}
+          onClick={() => (acik ? kapat() : ac())}
           className={`inline-flex h-5 w-5 items-center justify-center rounded text-[11px] leading-none border ${
             filtreli
               ? 'border-slate-700 bg-slate-800 text-white'
@@ -274,32 +731,7 @@ export function FiltrelenebilirTh({
         >
           ▾
         </button>
-        {acik ? (
-          <div
-            id={panelId}
-            className="absolute left-4 top-full z-20 mt-1 w-72 max-h-64 overflow-auto rounded-lg border border-slate-200 bg-white p-3 text-left shadow-lg font-normal"
-          >
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-xs text-slate-500">Checkbox ile seçiniz</p>
-              <button
-                type="button"
-                onClick={() => onChange([])}
-                className="text-xs text-slate-500 hover:text-slate-700 disabled:opacity-40"
-                disabled={!filtreli}
-              >
-                Temizle
-              </button>
-            </div>
-            <div className="space-y-1.5">
-              {secenekler.map(s => (
-                <label key={s} className="inline-flex items-center gap-2 text-xs text-slate-700 w-full">
-                  <input type="checkbox" checked={secili.includes(s)} onChange={() => toggle(s)} className="h-3.5 w-3.5" />
-                  <span className="truncate">{s}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-        ) : null}
+        {panel}
       </div>
     </th>
   )
@@ -315,10 +747,13 @@ export function BosSatir({ colSpan, metin = 'Kayıt bulunamadı.' }: { colSpan: 
   )
 }
 
-type IkonHedef = { href: string; onClick?: never } | { onClick: () => void; href?: never }
+type IkonHedef =
+  | { href: string; onClick?: never; yeniSekme?: boolean }
+  | { onClick: () => void; href?: never; yeniSekme?: never }
 
 /**
  * İşlemler hücresi. Sıra sabittir: Saat (geçmiş) → Kalem (düzenle) → Göz (detay) → [ek] → Çöp (sil).
+ * Başlık ve ikonlar ortalı. Düzenle/detay linkleri varsayılan yeni sekmede açılır (yeniSekme: false ile kapatılır).
  */
 export function IslemlerHucresi({
   gecmis,
@@ -336,19 +771,19 @@ export function IslemlerHucresi({
 }) {
   const durdur = (e: MouseEvent) => e.stopPropagation()
   return (
-    <td className="px-4 py-3" onClick={durdur}>
-      <div className="flex items-center justify-end gap-1">
+    <td className="px-4 py-3 text-center" onClick={durdur}>
+      <div className="inline-flex items-center justify-center gap-1">
         {gecmis ? <SaatGecmisDugmesi sayi={gecmis.sayi} onClick={gecmis.onClick} title={gecmis.title} /> : null}
         {duzenle ? (
           duzenle.href ? (
-            <KalemDuzenleLink href={duzenle.href} title={duzenle.title} />
+            <KalemDuzenleLink href={duzenle.href} title={duzenle.title} yeniSekme={duzenle.yeniSekme !== false} />
           ) : (
             <KalemDuzenleDugmesi onClick={duzenle.onClick!} title={duzenle.title} />
           )
         ) : null}
         {detay ? (
           detay.href ? (
-            <GozDetayLink href={detay.href} title={detay.title} />
+            <GozDetayLink href={detay.href} title={detay.title} yeniSekme={detay.yeniSekme !== false} />
           ) : (
             <GozDetayDugmesi onClick={detay.onClick!} title={detay.title} />
           )

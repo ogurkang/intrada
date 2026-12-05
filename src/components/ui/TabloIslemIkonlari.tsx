@@ -106,15 +106,19 @@ export function GozDetayLink({
   href,
   title = 'Detay',
   onClick,
+  yeniSekme,
 }: {
   href: string
   title?: string
   onClick?: (e: MouseEvent<HTMLAnchorElement>) => void
+  yeniSekme?: boolean
 }) {
   return (
     <a
       href={href}
       onClick={onClick}
+      target={yeniSekme ? '_blank' : undefined}
+      rel={yeniSekme ? 'noreferrer' : undefined}
       className={`${IKON_BTN} text-indigo-600 hover:bg-indigo-50`}
       title={title}
       aria-label={title}>
@@ -150,15 +154,19 @@ export function KalemDuzenleLink({
   href,
   title = 'Düzenle',
   onClick,
+  yeniSekme,
 }: {
   href: string
   title?: string
   onClick?: (e: MouseEvent<HTMLAnchorElement>) => void
+  yeniSekme?: boolean
 }) {
   return (
     <a
       href={href}
       onClick={onClick}
+      target={yeniSekme ? '_blank' : undefined}
+      rel={yeniSekme ? 'noreferrer' : undefined}
       className={`${IKON_BTN} text-slate-600 hover:bg-slate-100`}
       title={title}
       aria-label={title}>

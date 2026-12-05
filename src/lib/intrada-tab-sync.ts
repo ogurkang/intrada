@@ -5,7 +5,19 @@ import { useEffect } from 'react'
 /** Aynı kökteki diğer sekmelerde `router.refresh()` tetiklemek için */
 export const INTRADA_TAB_CHANNEL = 'intrada'
 
-export type IntradaTabScope = 'izin' | 'aile' | 'mal' | 'kesintiler' | 'ogrenim' | 'sendika' | 'kazanc' | 'terfi' | 'firma-calisanlar' | 'performans' | 'derece-yukseltme'
+export type IntradaTabScope =
+  | 'izin'
+  | 'aile'
+  | 'mal'
+  | 'kesintiler'
+  | 'ogrenim'
+  | 'sendika'
+  | 'kazanc'
+  | 'terfi'
+  | 'firma-calisanlar'
+  | 'performans'
+  | 'derece-yukseltme'
+  | 'sablon'
 
 export type IntradaTabMsg = { type: 'router-refresh'; scope: IntradaTabScope }
 
@@ -29,6 +41,29 @@ export function broadcastIntradaRefresh(scope: IntradaTabScope) {
 }
 
 type RouterRefresh = { refresh: () => void }
+
+/**
+ * Yeni / düzenle sekmesinde Kaydet sonrası: listeyi yenile ve bu sekmeyi kapat.
+ * Opener yoksa (doğrudan açıldıysa) geriHref’e dönülür.
+ */
+export function kaydetSonrasiKapatVeYenile(scope: IntradaTabScope, geriHref?: string) {
+  if (typeof window === 'undefined') return
+  broadcastIntradaRefresh(scope)
+  if (window.opener && !window.opener.closed) {
+    try {
+      window.opener.postMessage({ source: `intrada-${scope}`, type: 'refresh' }, window.location.origin)
+    } catch {
+      try {
+        window.opener.postMessage({ source: `intrada-${scope}`, type: 'refresh' }, '*')
+      } catch {
+        /* ignore */
+      }
+    }
+    window.close()
+    return
+  }
+  if (geriHref) window.location.href = geriHref
+}
 
 /** Liste sayfası bileşeninde: başka sekmede kayıt olunca veya storage ile yenileme */
 export function useIntradaTabRefresh(scope: IntradaTabScope, router: RouterRefresh) {
