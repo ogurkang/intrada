@@ -1,8 +1,8 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { useRouter } from 'next/navigation'
-import { useState, useTransition, useRef } from 'react'
+import { Suspense, useMemo, useState, useTransition, useRef } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
 import {
@@ -17,7 +17,8 @@ import {
   SaltOkunurBandi,
   SayfaBasligi,
   SiraNoTh,
-  Th,
+  SiralanabilirTh,
+  SiralamaYon,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
@@ -49,7 +50,17 @@ interface Props<T extends BasitTanimItem> {
   ustBaglantilar?: ReactNode
 }
 
-export default function BasitTanimClient<T extends BasitTanimItem>({
+type SiralamaAnahtar = 'ad' | 'durum' | string
+
+export default function BasitTanimClient<T extends BasitTanimItem>(props: Props<T>) {
+  return (
+    <Suspense fallback={<div className="text-sm text-slate-500 py-8">Yükleniyor…</div>}>
+      <BasitTanimClientIc {...props} />
+    </Suspense>
+  )
+}
+
+function BasitTanimClientIc<T extends BasitTanimItem>({
   baslik,
   data,
   nameField,
@@ -62,34 +73,59 @@ export default function BasitTanimClient<T extends BasitTanimItem>({
   ustBaglantilar,
 }: Props<T>) {
   const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
   const saltOkunur = useTanimlarSaltOkunur()
-  const [modalAcik, setModalAcik] = useState(false)
-  const [secili, setSecili] = useState<T | null>(null)
   const [sunucuHata, setSunucuHata] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('ad')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
   const formRef = useRef<HTMLFormElement>(null)
+
+  const yeniMod = !saltOkunur && searchParams.get('yeni') === '1'
+  const duzenleId = searchParams.get('duzenle')
+  const secili = useMemo(() => {
+    if (!duzenleId || saltOkunur) return null
+    return data.find(d => String(d.id) === duzenleId) ?? null
+  }, [data, duzenleId, saltOkunur])
+  const modalAcik = yeniMod || secili != null
 
   useListeOtomatikYenile(router, { duraklat: modalAcik })
 
+  const yeniHref = `${pathname}?yeni=1`
   const colSpan = 3 + (middleSelectFields?.length ?? 0) + (extraSelectFields?.length ?? 0)
 
-  function yeniEkle() {
-    setSecili(null)
-    setSunucuHata(null)
-    setModalAcik(true)
-  }
-
-  function duzenle(item: T) {
-    setSecili(item)
-    setSunucuHata(null)
-    setModalAcik(true)
-  }
-
   function kapat() {
-    setModalAcik(false)
-    setSecili(null)
     setSunucuHata(null)
+    router.replace(pathname)
   }
+
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) {
+      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+    setSiralama(anahtar)
+    setYon('asc')
+  }
+
+  const satirlar = useMemo(() => {
+    const list = [...data]
+    list.sort((a, b) => {
+      let cmp = 0
+      if (siralama === 'ad') {
+        cmp = String(a[nameField] ?? '').localeCompare(String(b[nameField] ?? ''), 'tr')
+      } else if (siralama === 'durum') {
+        cmp = Number(b.aktif) - Number(a.aktif)
+      } else {
+        const ak = middleSelectFields?.find(f => f.key === siralama || f.listKey === siralama)
+        const key = ak?.listKey ?? siralama
+        cmp = String(a[key] ?? '').localeCompare(String(b[key] ?? ''), 'tr')
+      }
+      return yon === 'asc' ? cmp : -cmp
+    })
+    return list
+  }, [data, siralama, yon, nameField, middleSelectFields])
 
   function handleToggle(item: T) {
     startTransition(async () => {
@@ -105,7 +141,10 @@ export default function BasitTanimClient<T extends BasitTanimItem>({
     startTransition(async () => {
       const res = secili ? await onUpdate(secili.id, fd) : await onAdd(fd)
       if (res?.hata) setSunucuHata(res.hata)
-      else kapat()
+      else {
+        kapat()
+        router.refresh()
+      }
     })
   }
 
@@ -113,11 +152,11 @@ export default function BasitTanimClient<T extends BasitTanimItem>({
     <div>
       <SayfaBasligi baslik={baslik}>
         {ustBaglantilar}
-        {!saltOkunur ? <YeniKayitDugmesi etiket="Yeni Kayıt" onClick={yeniEkle} /> : null}
+        {!saltOkunur ? <YeniKayitDugmesi etiket="Yeni Kayıt" href={yeniHref} yeniSekme /> : null}
       </SayfaBasligi>
 
       {saltOkunur ? <SaltOkunurBandi /> : null}
-      {sunucuHata ? (
+      {sunucuHata && !modalAcik ? (
         <DurumBandi tur="hata" onKapat={() => setSunucuHata(null)}>
           {sunucuHata}
         </DurumBandi>
@@ -126,29 +165,50 @@ export default function BasitTanimClient<T extends BasitTanimItem>({
       <ListeKarti>
         <ListeBaslikSatiri>
           <SiraNoTh />
-          <Th>{nameLabel}</Th>
+          <SiralanabilirTh aktif={siralama === 'ad'} yon={yon} onClick={() => siralamaDegistir('ad')}>
+            {nameLabel}
+          </SiralanabilirTh>
           {(middleSelectFields ?? []).map(f => (
-            <Th key={f.key}>{f.label}</Th>
+            <SiralanabilirTh
+              key={f.key}
+              aktif={siralama === f.key}
+              yon={yon}
+              onClick={() => siralamaDegistir(f.key)}
+            >
+              {f.label}
+            </SiralanabilirTh>
           ))}
           {(extraSelectFields ?? []).map(f => (
-            <Th key={f.key} className="w-28">
+            <SiralanabilirTh
+              key={f.key}
+              className="w-28"
+              aktif={siralama === f.key}
+              yon={yon}
+              onClick={() => siralamaDegistir(f.key)}
+            >
               {f.label}
-            </Th>
+            </SiralanabilirTh>
           ))}
-          <Th hiza="center" className="w-28">
+          <SiralanabilirTh
+            hiza="center"
+            className="w-28"
+            aktif={siralama === 'durum'}
+            yon={yon}
+            onClick={() => siralamaDegistir('durum')}
+          >
             Durum
-          </Th>
+          </SiralanabilirTh>
           <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
-          {data.length === 0 ? (
+          {satirlar.length === 0 ? (
             <BosListeCta
               colSpan={colSpan}
               metin="Henüz kayıt yok."
-              dugme={!saltOkunur ? <YeniKayitDugmesi etiket="Yeni Kayıt" onClick={yeniEkle} /> : null}
+              dugme={!saltOkunur ? <YeniKayitDugmesi etiket="Yeni Kayıt" href={yeniHref} yeniSekme /> : null}
             />
           ) : null}
-          {data.map((item, i) => (
+          {satirlar.map((item, i) => (
             <tr key={item.id} className="hover:bg-slate-50 transition-colors">
               <td className="px-4 py-3 text-slate-500 tabular-nums">{i + 1}</td>
               <td className="px-4 py-3 font-medium text-slate-800">{String(item[nameField] ?? '')}</td>
@@ -178,15 +238,19 @@ export default function BasitTanimClient<T extends BasitTanimItem>({
                 </button>
               </td>
               <IslemlerHucresi
-                duzenle={saltOkunur ? undefined : { onClick: () => duzenle(item), title: 'Düzenle' }}
+                duzenle={
+                  saltOkunur
+                    ? undefined
+                    : { href: `${pathname}?duzenle=${item.id}`, title: 'Düzenle', yeniSekme: true }
+                }
               />
             </tr>
           ))}
         </tbody>
       </ListeKarti>
 
-      {data.length > 0 ? (
-        <p className="mt-3 text-xs text-slate-400">Toplam {data.length} kayıt</p>
+      {satirlar.length > 0 ? (
+        <p className="mt-3 text-xs text-slate-400">Toplam {satirlar.length} kayıt</p>
       ) : null}
 
       <Modal

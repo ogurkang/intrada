@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useRef, useState, useTransition } from 'react'
+import { useMemo, useRef, useState, useTransition } from 'react'
 import Modal from '@/components/ui/Modal'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import TanimAktifSecim from '@/components/tanimlar/TanimAktifSecim'
@@ -17,6 +17,8 @@ import {
   SaltOkunurBandi,
   SayfaBasligi,
   SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
   Th,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
@@ -34,6 +36,8 @@ type Props = {
   auditLoglarByRefId?: Record<string, Tables<'personel_audit_log'>[]>
 }
 
+type SiralamaAnahtar = 'kisa_ad' | 'durum'
+
 export default function SendikaBilgileriTanimClient({ data, auditLoglarByRefId = {} }: Props) {
   const router = useRouter()
   const saltOkunur = useTanimlarSaltOkunur()
@@ -42,8 +46,33 @@ export default function SendikaBilgileriTanimClient({ data, auditLoglarByRefId =
   const [sunuciHata, setSunuciHata] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const formRef = useRef<HTMLFormElement>(null)
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('kisa_ad')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
 
   useListeOtomatikYenile(router, { duraklat: !!duzenleSatir })
+
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) {
+      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+    setSiralama(anahtar)
+    setYon('asc')
+  }
+
+  const satirlar = useMemo(() => {
+    const list = [...data]
+    list.sort((a, b) => {
+      let cmp = 0
+      if (siralama === 'kisa_ad') {
+        cmp = String(a.kisa_ad ?? '').localeCompare(String(b.kisa_ad ?? ''), 'tr')
+      } else {
+        cmp = Number(b.aktif) - Number(a.aktif)
+      }
+      return yon === 'asc' ? cmp : -cmp
+    })
+    return list
+  }, [data, siralama, yon])
 
   function duzenleKaydet(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -81,15 +110,23 @@ export default function SendikaBilgileriTanimClient({ data, auditLoglarByRefId =
         <ListeBaslikSatiri>
           <SiraNoTh />
           <Th className="w-28">Statü</Th>
-          <Th>Kısa Ad</Th>
+          <SiralanabilirTh aktif={siralama === 'kisa_ad'} yon={yon} onClick={() => siralamaDegistir('kisa_ad')}>
+            Kısa Ad
+          </SiralanabilirTh>
           <Th>Uzun Ad</Th>
-          <Th hiza="center" className="w-28">
+          <SiralanabilirTh
+            hiza="center"
+            className="w-28"
+            aktif={siralama === 'durum'}
+            yon={yon}
+            onClick={() => siralamaDegistir('durum')}
+          >
             Durum
-          </Th>
+          </SiralanabilirTh>
           <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
-          {data.length === 0 ? (
+          {satirlar.length === 0 ? (
             <BosListeCta
               colSpan={6}
               dugme={
@@ -99,7 +136,7 @@ export default function SendikaBilgileriTanimClient({ data, auditLoglarByRefId =
               }
             />
           ) : null}
-            {data.map((row, i) => (
+            {satirlar.map((row, i) => (
               <tr key={row.id} className={!row.aktif ? 'bg-slate-50/80' : ''}>
                 <td className="px-5 py-3 text-slate-500 tabular-nums">{i + 1}</td>
                 <td className="px-5 py-3 text-slate-700">{row.statu}</td>

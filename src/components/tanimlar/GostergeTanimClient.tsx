@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useRef, useState, useTransition } from 'react'
+import { useMemo, useRef, useState, useTransition } from 'react'
 import Modal from '@/components/ui/Modal'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
 import {
@@ -15,6 +15,8 @@ import {
   SaltOkunurBandi,
   SayfaBasligi,
   SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
   Th,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
@@ -27,6 +29,8 @@ type GostergeRow = Tables<'tanim_gosterge'>
 const DERECE_SEC = Array.from({ length: 15 }, (_, i) => i + 1)
 const KADEME_SEC = Array.from({ length: 9 }, (_, i) => i + 1)
 
+type SiralamaAnahtar = 'gosterge' | 'durum'
+
 export default function GostergeTanimClient({ data }: { data: GostergeRow[] }) {
   const router = useRouter()
   const saltOkunur = useTanimlarSaltOkunur()
@@ -34,8 +38,33 @@ export default function GostergeTanimClient({ data }: { data: GostergeRow[] }) {
   const [duzenleSatir, setDuzenleSatir] = useState<GostergeRow | null>(null)
   const [sunuciHata, setSunuciHata] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('gosterge')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
 
   useListeOtomatikYenile(router, { duraklat: !!duzenleSatir })
+
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) {
+      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+    setSiralama(anahtar)
+    setYon('asc')
+  }
+
+  const satirlar = useMemo(() => {
+    const list = [...data]
+    list.sort((a, b) => {
+      let cmp = 0
+      if (siralama === 'gosterge') {
+        cmp = Number(a.gosterge ?? 0) - Number(b.gosterge ?? 0)
+      } else {
+        cmp = Number(b.aktif) - Number(a.aktif)
+      }
+      return yon === 'asc' ? cmp : -cmp
+    })
+    return list
+  }, [data, siralama, yon])
 
   function duzenleKaydet(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -67,14 +96,22 @@ export default function GostergeTanimClient({ data }: { data: GostergeRow[] }) {
           <SiraNoTh />
           <Th>Derece</Th>
           <Th>Kademe</Th>
-          <Th>Gösterge</Th>
-          <Th hiza="center" className="w-28">
+          <SiralanabilirTh aktif={siralama === 'gosterge'} yon={yon} onClick={() => siralamaDegistir('gosterge')}>
+            Gösterge
+          </SiralanabilirTh>
+          <SiralanabilirTh
+            hiza="center"
+            className="w-28"
+            aktif={siralama === 'durum'}
+            yon={yon}
+            onClick={() => siralamaDegistir('durum')}
+          >
             Durum
-          </Th>
+          </SiralanabilirTh>
           <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
-          {data.length === 0 ? (
+          {satirlar.length === 0 ? (
             <BosListeCta
               colSpan={6}
               metin='Henüz kayıt yok. "Gösterge Ekle" yeni sekmede açılır.'
@@ -83,7 +120,7 @@ export default function GostergeTanimClient({ data }: { data: GostergeRow[] }) {
               }
             />
           ) : null}
-            {data.map((row, i) => (
+            {satirlar.map((row, i) => (
               <tr key={row.id} className={!row.aktif ? 'bg-slate-50/80' : ''}>
                 <td className="px-5 py-3 text-slate-500">{i + 1}</td>
                 <td className="px-5 py-3 font-medium text-slate-800">{row.derece}</td>

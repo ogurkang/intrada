@@ -1,7 +1,7 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
-import { useMemo, useRef, useState, useTransition } from 'react'
+import { Suspense, useMemo, useRef, useState, useTransition } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
 import SutunAciklama from '@/components/ui/SutunAciklama'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
@@ -18,6 +18,8 @@ import {
   SayfaBasligi,
   SekmeCubugu,
   SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
   Th,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
@@ -61,6 +63,8 @@ interface Props {
   onTopluKaydet: (satirlar: UnvanTopluSatir[]) => Promise<{ hata?: string; adet?: number }>
 }
 
+type SiralamaAnahtar = 'unvan_adi' | 'durum'
+
 const SINIFLAR = ['GİH', 'TH', 'SHS', 'AH', 'EH', 'DH', 'YH', 'ZB']
 
 function draftFrom(u: Unvan): TopluDraft {
@@ -92,20 +96,40 @@ function draftDegisti(u: Unvan, d: TopluDraft): boolean {
   )
 }
 
-export default function UnvanClient({ data, onAdd, onUpdate, onToggle, onTopluKaydet }: Props) {
+export default function UnvanClient(props: Props) {
+  return (
+    <Suspense fallback={<div className="text-sm text-slate-500 py-8">Yükleniyor…</div>}>
+      <UnvanClientIc {...props} />
+    </Suspense>
+  )
+}
+
+function UnvanClientIc({ data, onAdd, onUpdate, onToggle, onTopluKaydet }: Props) {
   const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
   const saltOkunur = useTanimlarSaltOkunur()
   const formRef = useRef<HTMLFormElement>(null)
-  const [modalAcik, setModalAcik]    = useState(false)
-  const [secili, setSecili]          = useState<Unvan | null>(null)
   const [sunuciHata, setSunuciHata]  = useState<string | null>(null)
   const [topluMesaj, setTopluMesaj]  = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const [arama, setArama]            = useState('')
   const [sekme, setSekme]            = useState<'liste' | 'toplu'>('liste')
   const [toplu, setToplu]            = useState<Record<number, TopluDraft>>({})
+  const [siralama, setSiralama]      = useState<SiralamaAnahtar>('unvan_adi')
+  const [yon, setYon]                = useState<SiralamaYon>('asc')
+
+  const yeniMod = !saltOkunur && searchParams.get('yeni') === '1'
+  const duzenleId = searchParams.get('duzenle')
+  const secili = useMemo(() => {
+    if (!duzenleId || saltOkunur) return null
+    return data.find(d => String(d.id) === duzenleId) ?? null
+  }, [data, duzenleId, saltOkunur])
+  const modalAcik = yeniMod || secili != null
 
   useListeOtomatikYenile(router, { duraklat: modalAcik })
+
+  const yeniHref = `${pathname}?yeni=1`
 
   const filtreli = useMemo(() => {
     const q = trNormalize(arama)
@@ -115,9 +139,34 @@ export default function UnvanClient({ data, onAdd, onUpdate, onToggle, onTopluKa
     )
   }, [data, arama])
 
-  function yeniEkle()       { setSecili(null);  setSunuciHata(null); setModalAcik(true) }
-  function duzenle(u: Unvan){ setSecili(u);     setSunuciHata(null); setModalAcik(true) }
-  function kapat()           { setModalAcik(false); setSecili(null); setSunuciHata(null) }
+  function kapat() {
+    setSunuciHata(null)
+    router.replace(pathname)
+  }
+
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) {
+      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+    setSiralama(anahtar)
+    setYon('asc')
+  }
+
+  const tabloSatirlari = useMemo(() => {
+    const list = [...filtreli]
+    if (sekme !== 'liste') return list
+    list.sort((a, b) => {
+      let cmp = 0
+      if (siralama === 'unvan_adi') {
+        cmp = String(a.unvan_adi ?? '').localeCompare(String(b.unvan_adi ?? ''), 'tr')
+      } else {
+        cmp = Number(b.aktif) - Number(a.aktif)
+      }
+      return yon === 'asc' ? cmp : -cmp
+    })
+    return list
+  }, [filtreli, sekme, siralama, yon])
 
   function handleToggle(u: Unvan) {
     startTransition(async () => {
@@ -200,7 +249,7 @@ export default function UnvanClient({ data, onAdd, onUpdate, onToggle, onTopluKa
             {isPending ? 'Kaydediliyor…' : 'Toplu Kaydet'}
           </button>
         ) : null}
-        {!saltOkunur ? <YeniKayitDugmesi onClick={yeniEkle} /> : null}
+        {!saltOkunur ? <YeniKayitDugmesi href={yeniHref} yeniSekme /> : null}
       </SayfaBasligi>
 
       {saltOkunur ? <SaltOkunurBandi /> : null}
@@ -246,7 +295,13 @@ export default function UnvanClient({ data, onAdd, onUpdate, onToggle, onTopluKa
             <ListeBaslikSatiri>
               <SiraNoTh />
               <Th className="w-20">Kod</Th>
-              <Th>Unvan Adı</Th>
+              {sekme === 'liste' ? (
+                <SiralanabilirTh aktif={siralama === 'unvan_adi'} yon={yon} onClick={() => siralamaDegistir('unvan_adi')}>
+                  Unvan Adı
+                </SiralanabilirTh>
+              ) : (
+                <Th>Unvan Adı</Th>
+              )}
               <Th className="w-20">
                 <SutunAciklama
                   baslik="Sınıf"
@@ -283,22 +338,34 @@ export default function UnvanClient({ data, onAdd, onUpdate, onToggle, onTopluKa
                   aciklama="Unvana bağlı katsayı alanı (varsa hesaplamalarda kullanılır)."
                 />
               </Th>
-              <Th hiza="center" className="w-24">
-                <SutunAciklama
-                  baslik="Durum"
-                  aciklama="Aktif unvanlar seçim listelerinde görünür; pasif olanlar kullanılmaz."
-                />
-              </Th>
+              {sekme === 'liste' ? (
+                <SiralanabilirTh
+                  hiza="center"
+                  className="w-24"
+                  aktif={siralama === 'durum'}
+                  yon={yon}
+                  onClick={() => siralamaDegistir('durum')}
+                >
+                  Durum
+                </SiralanabilirTh>
+              ) : (
+                <Th hiza="center" className="w-24">
+                  <SutunAciklama
+                    baslik="Durum"
+                    aciklama="Aktif unvanlar seçim listelerinde görünür; pasif olanlar kullanılmaz."
+                  />
+                </Th>
+              )}
               <IslemlerTh />
             </ListeBaslikSatiri>
             <tbody className="divide-y divide-slate-100">
-              {filtreli.length === 0 ? (
+              {tabloSatirlari.length === 0 ? (
                 <BosSatir
                   colSpan={11}
                   metin={data.length === 0 ? 'Henüz unvan kaydı yok.' : 'Aramaya uyan unvan yok.'}
                 />
               ) : null}
-              {filtreli.map((u, i) => {
+              {tabloSatirlari.map((u, i) => {
                 const d = topluDeger(u)
                 const degisti = sekme === 'toplu' && draftDegisti(u, d)
                 return (
@@ -436,7 +503,11 @@ export default function UnvanClient({ data, onAdd, onUpdate, onToggle, onTopluKa
                   </td>
                   {sekme === 'liste' ? (
                     <IslemlerHucresi
-                      duzenle={saltOkunur ? undefined : { onClick: () => duzenle(u), title: 'Düzenle' }}
+                      duzenle={
+                        saltOkunur
+                          ? undefined
+                          : { href: `${pathname}?duzenle=${u.id}`, title: 'Düzenle', yeniSekme: true }
+                      }
                     />
                   ) : (
                     <td className="px-4 py-3 text-center text-xs text-slate-400">—</td>
@@ -461,7 +532,7 @@ export default function UnvanClient({ data, onAdd, onUpdate, onToggle, onTopluKa
         title={secili ? 'Unvan Düzenle' : 'Yeni Unvan Ekle'}
         size="md"
       >
-        <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
+        <form key={secili?.id ?? 'yeni'} ref={formRef} onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Sıra No</label>

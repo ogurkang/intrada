@@ -1,7 +1,7 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
-import { useRef, useState, useTransition } from 'react'
+import { Suspense, useMemo, useRef, useState, useTransition } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
 import {
@@ -16,6 +16,8 @@ import {
   SaltOkunurBandi,
   SayfaBasligi,
   SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
   Th,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
@@ -54,8 +56,20 @@ interface Props {
   onToggle: (id: number, durum: boolean) => Promise<{ hata?: string }>
 }
 
-export default function TatilClient({ data, tatilTurSecenekleri, onAdd, onUpdate, onToggle }: Props) {
+type SiralamaAnahtar = 'tatil_adi' | 'durum'
+
+export default function TatilClient(props: Props) {
+  return (
+    <Suspense fallback={<div className="text-sm text-slate-500 py-8">Yükleniyor…</div>}>
+      <TatilClientIc {...props} />
+    </Suspense>
+  )
+}
+
+function TatilClientIc({ data, tatilTurSecenekleri, onAdd, onUpdate, onToggle }: Props) {
   const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
   const saltOkunur = useTanimlarSaltOkunur()
   const formRef = useRef<HTMLFormElement>(null)
   const thisYear = new Date().getFullYear()
@@ -70,16 +84,43 @@ export default function TatilClient({ data, tatilTurSecenekleri, onAdd, onUpdate
     ),
   )
   const [aktifYil, setAktifYil] = useState<number>(thisYear)
-  const [modalAcik, setModalAcik]    = useState(false)
-  const [secili, setSecili]          = useState<Tatil | null>(null)
   const [sunuciHata, setSunuciHata]  = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('tatil_adi')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
+
+  const yeniMod = !saltOkunur && searchParams.get('yeni') === '1'
+  const duzenleId = searchParams.get('duzenle')
+  const secili = useMemo(() => {
+    if (!duzenleId || saltOkunur) return null
+    return data.find(d => String(d.id) === duzenleId) ?? null
+  }, [data, duzenleId, saltOkunur])
+  const modalAcik = yeniMod || secili != null
+
+  const duzenleYil = useMemo(() => {
+    if (!secili?.tatil_baslangici) return null
+    return yilDegeri(secili.tatil_baslangici)
+  }, [secili])
+
+  const sekmeYil = duzenleYil ?? aktifYil
 
   useListeOtomatikYenile(router, { duraklat: modalAcik })
 
-  function yeniEkle()       { setSecili(null); setSunuciHata(null); setModalAcik(true) }
-  function duzenle(t: Tatil){ setSecili(t);    setSunuciHata(null); setModalAcik(true) }
-  function kapat()           { setModalAcik(false); setSecili(null); setSunuciHata(null) }
+  const yeniHref = `${pathname}?yeni=1`
+
+  function kapat() {
+    setSunuciHata(null)
+    router.replace(pathname)
+  }
+
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) {
+      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+    setSiralama(anahtar)
+    setYon('asc')
+  }
 
   function handleToggle(t: Tatil) {
     startTransition(async () => {
@@ -99,7 +140,19 @@ export default function TatilClient({ data, tatilTurSecenekleri, onAdd, onUpdate
     })
   }
 
-  const gorunenData = data.filter(t => yilDegeri(t.tatil_baslangici) === aktifYil)
+  const gorunenData = useMemo(() => {
+    const list = data.filter(t => yilDegeri(t.tatil_baslangici) === sekmeYil)
+    list.sort((a, b) => {
+      let cmp = 0
+      if (siralama === 'tatil_adi') {
+        cmp = String(a.tatil_adi ?? '').localeCompare(String(b.tatil_adi ?? ''), 'tr')
+      } else {
+        cmp = Number(b.durum) - Number(a.durum)
+      }
+      return yon === 'asc' ? cmp : -cmp
+    })
+    return list
+  }, [data, sekmeYil, siralama, yon])
 
   return (
     <div>
@@ -107,7 +160,7 @@ export default function TatilClient({ data, tatilTurSecenekleri, onAdd, onUpdate
         baslik="Tatil Tanımları"
         aciklama="Bu ekrandaki tatil tür tanımları 2429 sayılı Ulusal Bayram ve Genel Tatiller Hakkında Kanun hükümlerine göre belirlenmiştir."
       >
-        {!saltOkunur ? <YeniKayitDugmesi onClick={yeniEkle} /> : null}
+        {!saltOkunur ? <YeniKayitDugmesi href={yeniHref} yeniSekme /> : null}
       </SayfaBasligi>
 
       {saltOkunur ? <SaltOkunurBandi /> : null}
@@ -125,7 +178,7 @@ export default function TatilClient({ data, tatilTurSecenekleri, onAdd, onUpdate
               type="button"
               onClick={() => setAktifYil(y)}
               className={`px-3 py-2 text-xs sm:text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${
-                aktifYil === y ? 'border-teal-600 text-teal-800 bg-teal-50/50' : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                sekmeYil === y ? 'border-teal-600 text-teal-800 bg-teal-50/50' : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
               {y}
@@ -137,7 +190,9 @@ export default function TatilClient({ data, tatilTurSecenekleri, onAdd, onUpdate
       <ListeKarti>
         <ListeBaslikSatiri>
           <SiraNoTh />
-          <Th>Tatil Adı</Th>
+          <SiralanabilirTh aktif={siralama === 'tatil_adi'} yon={yon} onClick={() => siralamaDegistir('tatil_adi')}>
+            Tatil Adı
+          </SiralanabilirTh>
           <Th className="w-32">Tatil Yapısı</Th>
           <Th className="w-32">Tür</Th>
           <Th hiza="center" className="w-28">
@@ -150,14 +205,20 @@ export default function TatilClient({ data, tatilTurSecenekleri, onAdd, onUpdate
             Süre
           </Th>
           <Th className="w-32">Tatil Yapısı</Th>
-          <Th hiza="center" className="w-24">
+          <SiralanabilirTh
+            hiza="center"
+            className="w-24"
+            aktif={siralama === 'durum'}
+            yon={yon}
+            onClick={() => siralamaDegistir('durum')}
+          >
             Durum
-          </Th>
+          </SiralanabilirTh>
           <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
           {gorunenData.length === 0 ? (
-            <BosListeCta colSpan={9} metin="Seçili yıl için tatil kaydı yok." dugme={!saltOkunur ? <YeniKayitDugmesi onClick={yeniEkle} /> : undefined} />
+            <BosListeCta colSpan={9} metin="Seçili yıl için tatil kaydı yok." dugme={!saltOkunur ? <YeniKayitDugmesi href={yeniHref} yeniSekme /> : undefined} />
           ) : null}
             {gorunenData.map((t, i) => (
               <tr key={t.id} className="hover:bg-slate-50 transition-colors">
@@ -176,7 +237,13 @@ export default function TatilClient({ data, tatilTurSecenekleri, onAdd, onUpdate
                     {t.durum ? 'Aktif' : 'Pasif'}
                   </button>
                 </td>
-                <IslemlerHucresi duzenle={saltOkunur ? undefined : { onClick: () => duzenle(t), title: 'Düzenle' }} />
+                <IslemlerHucresi
+                  duzenle={
+                    saltOkunur
+                      ? undefined
+                      : { href: `${pathname}?duzenle=${t.id}`, title: 'Düzenle', yeniSekme: true }
+                  }
+                />
               </tr>
             ))}
           </tbody>
@@ -184,12 +251,12 @@ export default function TatilClient({ data, tatilTurSecenekleri, onAdd, onUpdate
 
       {gorunenData.length > 0 ? (
         <p className="mt-3 text-xs text-slate-400">
-          {aktifYil} yılı için toplam {gorunenData.length} kayıt
+          {sekmeYil} yılı için toplam {gorunenData.length} kayıt
         </p>
       ) : null}
 
       <Modal open={modalAcik} onClose={kapat} title={secili ? 'Tatil Düzenle' : 'Yeni Tatil Ekle'} size="md">
-        <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
+        <form key={secili?.id ?? 'yeni'} ref={formRef} onSubmit={handleSubmit} className="space-y-4">
           <div>
             <AlanEtiketi zorunlu>Tatil Adı</AlanEtiketi>
             <input name="tatil_adi" type="text" required defaultValue={secili?.tatil_adi ?? ''}

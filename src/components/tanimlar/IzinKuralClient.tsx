@@ -1,7 +1,7 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
-import { useRef, useState, useTransition } from 'react'
+import { Suspense, useMemo, useRef, useState, useTransition } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
 import {
@@ -14,6 +14,8 @@ import {
   ListeKarti,
   SaltOkunurBandi,
   SayfaBasligi,
+  SiralanabilirTh,
+  SiralamaYon,
   Th,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
@@ -22,10 +24,12 @@ import type { Tables } from '@/types/database'
 
 type IzinKural = Tables<'tanim_izin_kural'>
 
+type SiralamaAnahtar = 'statu' | 'durum'
+
 interface Props {
   data: IzinKural[]
   statuler: string[]
-  onAdd:    (fd: FormData) => Promise<{ hata?: string }>
+  onAdd: (fd: FormData) => Promise<{ hata?: string }>
   onUpdate: (id: number, fd: FormData) => Promise<{ hata?: string }>
   onToggle: (id: number, durum: boolean) => Promise<{ hata?: string }>
 }
@@ -49,20 +53,65 @@ function CheckRow({ name, label, defaultChecked }: { name: string; label: string
   )
 }
 
-export default function IzinKuralClient({ data, statuler, onAdd, onUpdate, onToggle }: Props) {
+export default function IzinKuralClient(props: Props) {
+  return (
+    <Suspense fallback={<div className="text-sm text-slate-500 py-8">Yükleniyor…</div>}>
+      <IzinKuralClientIc {...props} />
+    </Suspense>
+  )
+}
+
+function IzinKuralClientIc({ data, statuler, onAdd, onUpdate, onToggle }: Props) {
   const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
   const saltOkunur = useTanimlarSaltOkunur()
   const formRef = useRef<HTMLFormElement>(null)
-  const [modalAcik, setModalAcik]    = useState(false)
-  const [secili, setSecili]          = useState<IzinKural | null>(null)
-  const [sunuciHata, setSunuciHata]  = useState<string | null>(null)
+  const [sunuciHata, setSunuciHata] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('statu')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
+
+  const yeniMod = !saltOkunur && searchParams.get('yeni') === '1'
+  const duzenleId = searchParams.get('duzenle')
+  const secili = useMemo(() => {
+    if (!duzenleId || saltOkunur) return null
+    return data.find(d => String(d.id) === duzenleId) ?? null
+  }, [data, duzenleId, saltOkunur])
+  const modalAcik = yeniMod || secili != null
 
   useListeOtomatikYenile(router, { duraklat: modalAcik })
 
-  function yeniEkle()          { setSecili(null); setSunuciHata(null); setModalAcik(true) }
-  function duzenle(k: IzinKural){ setSecili(k);   setSunuciHata(null); setModalAcik(true) }
-  function kapat()              { setModalAcik(false); setSecili(null); setSunuciHata(null) }
+  const yeniHref = `${pathname}?yeni=1`
+  const colSpan = 7
+
+  function kapat() {
+    setSunuciHata(null)
+    router.replace(pathname)
+  }
+
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) {
+      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+    setSiralama(anahtar)
+    setYon('asc')
+  }
+
+  const satirlar = useMemo(() => {
+    const list = [...data]
+    list.sort((a, b) => {
+      let cmp = 0
+      if (siralama === 'statu') {
+        cmp = String(a.statu ?? '').localeCompare(String(b.statu ?? ''), 'tr')
+      } else {
+        cmp = Number(b.durum) - Number(a.durum)
+      }
+      return yon === 'asc' ? cmp : -cmp
+    })
+    return list
+  }, [data, siralama, yon])
 
   function handleToggle(k: IzinKural) {
     startTransition(async () => {
@@ -82,15 +131,13 @@ export default function IzinKuralClient({ data, statuler, onAdd, onUpdate, onTog
     })
   }
 
-  const colSpan = 7
-
   return (
     <div>
       <SayfaBasligi
         baslik="Yıllık İzin Kuralları"
         aciklama="Bu kurallar yıllık izin türüne ait kurallardır. Hangi günlerin izin süresinden sayılacağını belirler."
       >
-        {!saltOkunur ? <YeniKayitDugmesi etiket="Tanım Ekle" onClick={yeniEkle} /> : null}
+        {!saltOkunur ? <YeniKayitDugmesi etiket="Tanım Ekle" href={yeniHref} yeniSekme /> : null}
       </SayfaBasligi>
 
       {saltOkunur ? <SaltOkunurBandi /> : null}
@@ -102,21 +149,33 @@ export default function IzinKuralClient({ data, statuler, onAdd, onUpdate, onTog
 
       <ListeKarti>
         <ListeBaslikSatiri>
-          <Th>Statü</Th>
+          <SiralanabilirTh aktif={siralama === 'statu'} yon={yon} onClick={() => siralamaDegistir('statu')}>
+            Statü
+          </SiralanabilirTh>
           <Th hiza="center">Cumartesi</Th>
           <Th hiza="center">Pazar</Th>
           <Th hiza="center">Hft.içi Tatil</Th>
           <Th hiza="center">Tatil/Hft.sonu</Th>
-          <Th hiza="center" className="w-24">
+          <SiralanabilirTh
+            hiza="center"
+            className="w-24"
+            aktif={siralama === 'durum'}
+            yon={yon}
+            onClick={() => siralamaDegistir('durum')}
+          >
             Durum
-          </Th>
+          </SiralanabilirTh>
           <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
-          {data.length === 0 ? (
-            <BosListeCta colSpan={colSpan} metin="Henüz kural tanımlanmamış." dugme={!saltOkunur ? <YeniKayitDugmesi etiket="Tanım Ekle" onClick={yeniEkle} /> : undefined} />
+          {satirlar.length === 0 ? (
+            <BosListeCta
+              colSpan={colSpan}
+              metin="Henüz kural tanımlanmamış."
+              dugme={!saltOkunur ? <YeniKayitDugmesi etiket="Tanım Ekle" href={yeniHref} yeniSekme /> : undefined}
+            />
           ) : null}
-          {data.map(k => (
+          {satirlar.map(k => (
             <tr key={k.id} className="hover:bg-slate-50 transition-colors">
               <td className="px-4 py-3 font-medium text-slate-800">{k.statu}</td>
               <td className="px-4 py-3 text-center">
@@ -144,16 +203,22 @@ export default function IzinKuralClient({ data, statuler, onAdd, onUpdate, onTog
                   {k.durum ? 'Aktif' : 'Pasif'}
                 </button>
               </td>
-              <IslemlerHucresi duzenle={saltOkunur ? undefined : { onClick: () => duzenle(k), title: 'Düzenle' }} />
+              <IslemlerHucresi
+                duzenle={
+                  saltOkunur
+                    ? undefined
+                    : { href: `${pathname}?duzenle=${k.id}`, title: 'Düzenle', yeniSekme: true }
+                }
+              />
             </tr>
           ))}
         </tbody>
       </ListeKarti>
 
-      {data.length > 0 ? <p className="mt-3 text-xs text-slate-400">Toplam {data.length} kural</p> : null}
+      {satirlar.length > 0 ? <p className="mt-3 text-xs text-slate-400">Toplam {satirlar.length} kural</p> : null}
 
       <Modal open={modalAcik} onClose={kapat} title={secili ? 'İzin Kuralı Düzenle' : 'Yeni İzin Kuralı Ekle'} size="sm">
-        <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
+        <form key={secili?.id ?? 'yeni'} ref={formRef} onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1.5">Statü <span className="text-red-500">*</span></label>
             <select name="statu" required defaultValue={secili?.statu ?? ''}
@@ -165,9 +230,9 @@ export default function IzinKuralClient({ data, statuler, onAdd, onUpdate, onTog
 
           <div className="space-y-2">
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">İzin süresinden sayılacak günler</p>
-            <CheckRow name="cumartesi"       label="Cumartesi günleri"          defaultChecked={secili?.cumartesi ?? false} />
-            <CheckRow name="pazar"           label="Pazar günleri"              defaultChecked={secili?.pazar ?? false} />
-            <CheckRow name="haftaici_tatil"  label="Hafta içi resmi tatil günleri" defaultChecked={secili?.haftaici_tatil ?? false} />
+            <CheckRow name="cumartesi" label="Cumartesi günleri" defaultChecked={secili?.cumartesi ?? false} />
+            <CheckRow name="pazar" label="Pazar günleri" defaultChecked={secili?.pazar ?? false} />
+            <CheckRow name="haftaici_tatil" label="Hafta içi resmi tatil günleri" defaultChecked={secili?.haftaici_tatil ?? false} />
             <CheckRow name="tatil_haftasonu" label="Tatile denk gelen hafta sonu" defaultChecked={secili?.tatil_haftasonu ?? false} />
           </div>
 

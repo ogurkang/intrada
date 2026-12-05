@@ -1,7 +1,7 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
-import { useRef, useState, useTransition } from 'react'
+import { Suspense, useMemo, useRef, useState, useTransition } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
 import {
@@ -16,6 +16,8 @@ import {
   SaltOkunurBandi,
   SayfaBasligi,
   SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
   Th,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
@@ -23,6 +25,8 @@ import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { Tables } from '@/types/database'
 
 type IzinHak = Tables<'tanim_izin_hak'>
+
+type SiralamaAnahtar = 'statu' | 'durum'
 
 interface Props {
   data: IzinHak[]
@@ -32,34 +36,65 @@ interface Props {
   onToggle: (id: number, durum: boolean) => Promise<{ hata?: string }>
 }
 
-export default function IzinHakClient({ data, statuler, onAdd, onUpdate, onToggle }: Props) {
+export default function IzinHakClient(props: Props) {
+  return (
+    <Suspense fallback={<div className="text-sm text-slate-500 py-8">Yükleniyor…</div>}>
+      <IzinHakClientIc {...props} />
+    </Suspense>
+  )
+}
+
+function IzinHakClientIc({ data, statuler, onAdd, onUpdate, onToggle }: Props) {
   const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
   const saltOkunur = useTanimlarSaltOkunur()
-  const [modalAcik, setModalAcik] = useState(false)
-  const [secili, setSecili] = useState<IzinHak | null>(null)
   const [sunuciHata, setSunuciHata] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('statu')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
   const formRef = useRef<HTMLFormElement>(null)
+
+  const yeniMod = !saltOkunur && searchParams.get('yeni') === '1'
+  const duzenleId = searchParams.get('duzenle')
+  const secili = useMemo(() => {
+    if (!duzenleId || saltOkunur) return null
+    return data.find(d => String(d.id) === duzenleId) ?? null
+  }, [data, duzenleId, saltOkunur])
+  const modalAcik = yeniMod || secili != null
 
   useListeOtomatikYenile(router, { duraklat: modalAcik })
 
+  const yeniHref = `${pathname}?yeni=1`
   const colSpan = 8
 
-  function yeniEkle() {
-    setSecili(null)
-    setSunuciHata(null)
-    setModalAcik(true)
-  }
-  function duzenle(h: IzinHak) {
-    setSecili(h)
-    setSunuciHata(null)
-    setModalAcik(true)
-  }
   function kapat() {
-    setModalAcik(false)
-    setSecili(null)
     setSunuciHata(null)
+    router.replace(pathname)
   }
+
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) {
+      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+    setSiralama(anahtar)
+    setYon('asc')
+  }
+
+  const satirlar = useMemo(() => {
+    const list = [...data]
+    list.sort((a, b) => {
+      let cmp = 0
+      if (siralama === 'statu') {
+        cmp = String(a.statu ?? '').localeCompare(String(b.statu ?? ''), 'tr')
+      } else {
+        cmp = Number(b.durum) - Number(a.durum)
+      }
+      return yon === 'asc' ? cmp : -cmp
+    })
+    return list
+  }, [data, siralama, yon])
 
   function handleToggle(h: IzinHak) {
     startTransition(async () => {
@@ -82,7 +117,7 @@ export default function IzinHakClient({ data, statuler, onAdd, onUpdate, onToggl
   return (
     <div>
       <SayfaBasligi baslik="İzin Tanımları" aciklama="Statüye göre yıllık izin gün hakları">
-        {!saltOkunur ? <YeniKayitDugmesi onClick={yeniEkle} /> : null}
+        {!saltOkunur ? <YeniKayitDugmesi href={yeniHref} yeniSekme /> : null}
       </SayfaBasligi>
 
       {saltOkunur ? <SaltOkunurBandi /> : null}
@@ -95,7 +130,9 @@ export default function IzinHakClient({ data, statuler, onAdd, onUpdate, onToggl
       <ListeKarti>
         <ListeBaslikSatiri>
           <SiraNoTh />
-          <Th>Statü</Th>
+          <SiralanabilirTh aktif={siralama === 'statu'} yon={yon} onClick={() => siralamaDegistir('statu')}>
+            Statü
+          </SiralanabilirTh>
           <Th hiza="center" className="w-24">
             En Az (yıl)
           </Th>
@@ -108,19 +145,25 @@ export default function IzinHakClient({ data, statuler, onAdd, onUpdate, onToggl
           <Th hiza="center" className="w-28">
             Geçerlilik (yıl)
           </Th>
-          <Th hiza="center" className="w-24">
+          <SiralanabilirTh
+            hiza="center"
+            className="w-24"
+            aktif={siralama === 'durum'}
+            yon={yon}
+            onClick={() => siralamaDegistir('durum')}
+          >
             Durum
-          </Th>
+          </SiralanabilirTh>
           <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
-          {data.length === 0 ? (
+          {satirlar.length === 0 ? (
             <BosListeCta
               colSpan={colSpan}
-              dugme={!saltOkunur ? <YeniKayitDugmesi onClick={yeniEkle} /> : undefined}
+              dugme={!saltOkunur ? <YeniKayitDugmesi href={yeniHref} yeniSekme /> : undefined}
             />
           ) : null}
-          {data.map((h, i) => (
+          {satirlar.map((h, i) => (
             <tr key={h.id} className="hover:bg-slate-50 transition-colors">
               <td className="px-4 py-3 text-slate-500 tabular-nums">{i + 1}</td>
               <td className="px-4 py-3 font-medium text-slate-800">{h.statu}</td>
@@ -146,17 +189,21 @@ export default function IzinHakClient({ data, statuler, onAdd, onUpdate, onToggl
                 </button>
               </td>
               <IslemlerHucresi
-                duzenle={saltOkunur ? undefined : { onClick: () => duzenle(h), title: 'Düzenle' }}
+                duzenle={
+                  saltOkunur
+                    ? undefined
+                    : { href: `${pathname}?duzenle=${h.id}`, title: 'Düzenle', yeniSekme: true }
+                }
               />
             </tr>
           ))}
         </tbody>
       </ListeKarti>
 
-      {data.length > 0 ? <p className="mt-3 text-xs text-slate-400">Toplam {data.length} kural</p> : null}
+      {satirlar.length > 0 ? <p className="mt-3 text-xs text-slate-400">Toplam {satirlar.length} kural</p> : null}
 
       <Modal open={modalAcik} onClose={kapat} title={secili ? 'İzin Hakkı Düzenle' : 'Yeni İzin Hakkı Ekle'} size="md">
-        <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
+        <form key={secili?.id ?? 'yeni'} ref={formRef} onSubmit={handleSubmit} className="space-y-4">
           <div>
             <AlanEtiketi zorunlu>Statü</AlanEtiketi>
             <select

@@ -1,7 +1,7 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
-import { useMemo, useRef, useState, useTransition } from 'react'
+import { Suspense, useMemo, useRef, useState, useTransition } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
@@ -17,6 +17,8 @@ import {
   SaltOkunurBandi,
   SayfaBasligi,
   SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
   Th,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
@@ -39,6 +41,115 @@ type Props = {
   loadHata?: string
 }
 
+type SiralamaAnahtar = 'mahalle_adi' | 'durum'
+
+function MahalleEkleForm({
+  hata,
+  isPending,
+  onKapat,
+  onEkle,
+}: {
+  hata: string | null
+  isPending: boolean
+  onKapat: () => void
+  onEkle: (fd: FormData) => void
+}) {
+  const formRef = useRef<HTMLFormElement>(null)
+  const [ekleIl, setEkleIl] = useState('Sakarya')
+  const [ekleIlce, setEkleIlce] = useState('')
+
+  function handleEkle(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const fd = new FormData(e.currentTarget)
+    onEkle(fd)
+  }
+
+  return (
+    <form ref={formRef} onSubmit={handleEkle} className="space-y-4">
+      <AdresIlIlceSecim
+        il={ekleIl}
+        ilce={ekleIlce}
+        onIlChange={v => {
+          setEkleIl(v)
+          setEkleIlce('')
+        }}
+        onIlceChange={setEkleIlce}
+      />
+      <div>
+        <label className="block text-sm font-medium text-slate-700 mb-1.5">Mahalle adı</label>
+        <input
+          name="mahalle_adi"
+          required
+          autoFocus
+          placeholder="Örn. Camili"
+          className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
+        />
+      </div>
+      <AktifSecim defaultAktif />
+      {hata ? <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{hata}</p> : null}
+      <FormAltCubugu
+        vazgec={{ onClick: onKapat }}
+        kaydet={() => formRef.current?.requestSubmit()}
+        kaydediliyor={isPending}
+      />
+    </form>
+  )
+}
+
+function MahalleDuzenleForm({
+  row,
+  hata,
+  isPending,
+  onKapat,
+  onGuncelle,
+}: {
+  row: Row
+  hata: string | null
+  isPending: boolean
+  onKapat: () => void
+  onGuncelle: (id: number, fd: FormData) => void
+}) {
+  const formRef = useRef<HTMLFormElement>(null)
+  const [duzenleIl, setDuzenleIl] = useState(row.il)
+  const [duzenleIlce, setDuzenleIlce] = useState(row.ilce)
+
+  function handleDuzenle(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const fd = new FormData(e.currentTarget)
+    onGuncelle(row.id, fd)
+  }
+
+  return (
+    <form ref={formRef} onSubmit={handleDuzenle} className="space-y-4">
+      <AdresIlIlceSecim
+        il={duzenleIl}
+        ilce={duzenleIlce}
+        onIlChange={v => {
+          setDuzenleIl(v)
+          setDuzenleIlce('')
+        }}
+        onIlceChange={setDuzenleIlce}
+      />
+      <div>
+        <label className="block text-sm font-medium text-slate-700 mb-1.5">Mahalle adı</label>
+        <input
+          name="mahalle_adi"
+          required
+          defaultValue={row.mahalle_adi}
+          className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
+        />
+      </div>
+      <AktifSecim defaultAktif={row.aktif} />
+      {hata ? <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{hata}</p> : null}
+      <FormAltCubugu
+        vazgec={{ onClick: onKapat }}
+        kaydet={() => formRef.current?.requestSubmit()}
+        kaydediliyor={isPending}
+      />
+    </form>
+  )
+}
+
 function AktifSecim({ defaultAktif }: { defaultAktif: boolean }) {
   return (
     <div>
@@ -55,7 +166,15 @@ function AktifSecim({ defaultAktif }: { defaultAktif: boolean }) {
   )
 }
 
-export default function AdresMahalleTanimClient({
+export default function AdresMahalleTanimClient(props: Props) {
+  return (
+    <Suspense fallback={<div className="text-sm text-slate-500 py-8">Yükleniyor…</div>}>
+      <AdresMahalleTanimClientIc {...props} />
+    </Suspense>
+  )
+}
+
+function AdresMahalleTanimClientIc({
   data,
   auditLoglarByRefId = {},
   onEkle,
@@ -64,22 +183,26 @@ export default function AdresMahalleTanimClient({
   loadHata,
 }: Props) {
   const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
   const saltOkunur = useTanimlarSaltOkunur()
-  const ekleFormRef = useRef<HTMLFormElement>(null)
-  const duzenleFormRef = useRef<HTMLFormElement>(null)
   const [arama, setArama] = useState('')
-  const [ekleAcik, setEkleAcik] = useState(false)
-  const [duzenleSatir, setDuzenleSatir] = useState<Row | null>(null)
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
   const [hata, setHata] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('mahalle_adi')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
 
-  useListeOtomatikYenile(router, { duraklat: ekleAcik || !!duzenleSatir })
+  const yeniMod = !saltOkunur && searchParams.get('yeni') === '1'
+  const duzenleId = searchParams.get('duzenle')
+  const duzenleSatir = useMemo(() => {
+    if (!duzenleId || saltOkunur) return null
+    return data.find(r => String(r.id) === duzenleId) ?? null
+  }, [data, duzenleId, saltOkunur])
 
-  const [ekleIl, setEkleIl] = useState('Sakarya')
-  const [ekleIlce, setEkleIlce] = useState('')
-  const [duzenleIl, setDuzenleIl] = useState('')
-  const [duzenleIlce, setDuzenleIlce] = useState('')
+  useListeOtomatikYenile(router, { duraklat: yeniMod || duzenleSatir != null })
+
+  const yeniHref = `${pathname}?yeni=1`
 
   const filtreli = useMemo(() => {
     const q = trNormalize(arama)
@@ -92,40 +215,54 @@ export default function AdresMahalleTanimClient({
     )
   }, [data, arama])
 
-  function ekleAc() {
-    setHata(null)
-    setEkleIl('Sakarya')
-    setEkleIlce('')
-    setEkleAcik(true)
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) {
+      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+    setSiralama(anahtar)
+    setYon('asc')
   }
 
-  function duzenleAc(row: Row) {
+  const satirlar = useMemo(() => {
+    const list = [...filtreli]
+    list.sort((a, b) => {
+      let cmp = 0
+      if (siralama === 'mahalle_adi') {
+        cmp = String(a.mahalle_adi ?? '').localeCompare(String(b.mahalle_adi ?? ''), 'tr')
+      } else {
+        cmp = Number(b.aktif) - Number(a.aktif)
+      }
+      return yon === 'asc' ? cmp : -cmp
+    })
+    return list
+  }, [filtreli, siralama, yon])
+
+  function ekleKapat() {
     setHata(null)
-    setDuzenleIl(row.il)
-    setDuzenleIlce(row.ilce)
-    setDuzenleSatir(row)
+    router.replace(pathname)
   }
 
-  function handleEkle(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
+  function duzenleKapat() {
     setHata(null)
-    const fd = new FormData(e.currentTarget)
+    router.replace(pathname)
+  }
+
+  function handleEkle(fd: FormData) {
+    setHata(null)
     startTransition(async () => {
       const res = await onEkle(fd)
       if (res.hata) setHata(res.hata)
-      else setEkleAcik(false)
+      else ekleKapat()
     })
   }
 
-  function handleDuzenle(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    if (!duzenleSatir) return
+  function handleDuzenle(id: number, fd: FormData) {
     setHata(null)
-    const fd = new FormData(e.currentTarget)
     startTransition(async () => {
-      const res = await onGuncelle(duzenleSatir.id, fd)
+      const res = await onGuncelle(id, fd)
       if (res.hata) setHata(res.hata)
-      else setDuzenleSatir(null)
+      else duzenleKapat()
     })
   }
 
@@ -137,11 +274,11 @@ export default function AdresMahalleTanimClient({
         baslik="Adres Tanımları"
         aciklama="İl, ilçe ve mahalle kayıtları personel adres seçiminde kullanılır."
       >
-        {!saltOkunur ? <YeniKayitDugmesi etiket="Ekle" onClick={ekleAc} /> : null}
+        {!saltOkunur ? <YeniKayitDugmesi etiket="Ekle" href={yeniHref} yeniSekme /> : null}
       </SayfaBasligi>
 
       {saltOkunur ? <SaltOkunurBandi /> : null}
-      {(loadHata || hata) && !ekleAcik && !duzenleSatir ? (
+      {(loadHata || hata) && !yeniMod && !duzenleSatir ? (
         <DurumBandi tur="hata" onKapat={() => setHata(null)}>
           {loadHata || hata}
         </DurumBandi>
@@ -162,17 +299,25 @@ export default function AdresMahalleTanimClient({
               <SiraNoTh />
               <Th>İl</Th>
               <Th>İlçe</Th>
-              <Th>Mahalle</Th>
-              <Th hiza="center" className="w-24">
+              <SiralanabilirTh aktif={siralama === 'mahalle_adi'} yon={yon} onClick={() => siralamaDegistir('mahalle_adi')}>
+                Mahalle
+              </SiralanabilirTh>
+              <SiralanabilirTh
+                hiza="center"
+                className="w-24"
+                aktif={siralama === 'durum'}
+                yon={yon}
+                onClick={() => siralamaDegistir('durum')}
+              >
                 Durum
-              </Th>
+              </SiralanabilirTh>
               <IslemlerTh />
             </ListeBaslikSatiri>
             <tbody className="divide-y divide-slate-100">
-              {filtreli.length === 0 ? (
+              {satirlar.length === 0 ? (
                 <BosListeCta colSpan={6} metin="Kayıt bulunamadı." />
               ) : (
-                filtreli.map((row, i) => (
+                satirlar.map((row, i) => (
                   <tr key={row.id} className={!row.aktif ? 'bg-slate-50/80' : 'hover:bg-slate-50'}>
                     <td className="px-4 py-3 text-slate-500 tabular-nums">{i + 1}</td>
                     <td className="px-4 py-3 text-slate-800">{row.il}</td>
@@ -192,7 +337,11 @@ export default function AdresMahalleTanimClient({
                         sayi: (auditLoglarByRefId[String(row.id)] ?? []).length,
                         onClick: () => setGecmisRefId(String(row.id)),
                       }}
-                      duzenle={saltOkunur ? undefined : { onClick: () => duzenleAc(row), title: 'Düzenle' }}
+                      duzenle={
+                        saltOkunur
+                          ? undefined
+                          : { href: `${pathname}?duzenle=${row.id}`, title: 'Düzenle', yeniSekme: true }
+                      }
                     />
                   </tr>
                 ))
@@ -202,67 +351,23 @@ export default function AdresMahalleTanimClient({
         </div>
       </ListeKarti>
 
-      <Modal open={ekleAcik} onClose={() => setEkleAcik(false)} title="Mahalle Tanımı Ekle">
-        <form ref={ekleFormRef} onSubmit={handleEkle} className="space-y-4">
-          <AdresIlIlceSecim
-            il={ekleIl}
-            ilce={ekleIlce}
-            onIlChange={v => {
-              setEkleIl(v)
-              setEkleIlce('')
-            }}
-            onIlceChange={setEkleIlce}
-          />
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">Mahalle adı</label>
-            <input
-              name="mahalle_adi"
-              required
-              autoFocus
-              placeholder="Örn. Camili"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
-            />
-          </div>
-          <AktifSecim defaultAktif />
-          {hata && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{hata}</p>}
-          <FormAltCubugu
-            vazgec={{ onClick: () => setEkleAcik(false) }}
-            kaydet={() => ekleFormRef.current?.requestSubmit()}
-            kaydediliyor={isPending}
-          />
-        </form>
+      <Modal open={yeniMod} onClose={ekleKapat} title="Mahalle Tanımı Ekle">
+        {yeniMod ? (
+          <MahalleEkleForm key="yeni" hata={hata} isPending={isPending} onKapat={ekleKapat} onEkle={handleEkle} />
+        ) : null}
       </Modal>
 
-      <Modal open={!!duzenleSatir} onClose={() => setDuzenleSatir(null)} title="Mahalle Tanımı Düzenle">
-        {duzenleSatir && (
-          <form ref={duzenleFormRef} onSubmit={handleDuzenle} className="space-y-4">
-            <AdresIlIlceSecim
-              il={duzenleIl}
-              ilce={duzenleIlce}
-              onIlChange={v => {
-                setDuzenleIl(v)
-                setDuzenleIlce('')
-              }}
-              onIlceChange={setDuzenleIlce}
-            />
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Mahalle adı</label>
-              <input
-                name="mahalle_adi"
-                required
-                defaultValue={duzenleSatir.mahalle_adi}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
-              />
-            </div>
-            <AktifSecim defaultAktif={duzenleSatir.aktif} />
-            {hata && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{hata}</p>}
-            <FormAltCubugu
-              vazgec={{ onClick: () => setDuzenleSatir(null) }}
-              kaydet={() => duzenleFormRef.current?.requestSubmit()}
-              kaydediliyor={isPending}
-            />
-          </form>
-        )}
+      <Modal open={duzenleSatir != null} onClose={duzenleKapat} title="Mahalle Tanımı Düzenle">
+        {duzenleSatir ? (
+          <MahalleDuzenleForm
+            key={duzenleSatir.id}
+            row={duzenleSatir}
+            hata={hata}
+            isPending={isPending}
+            onKapat={duzenleKapat}
+            onGuncelle={handleDuzenle}
+          />
+        ) : null}
       </Modal>
 
       <AuditGecmisPanel

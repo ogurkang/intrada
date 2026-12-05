@@ -1,7 +1,7 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
-import { useEffect, useState, useTransition, useRef } from 'react'
+import { Suspense, useMemo, useRef, useState, useTransition } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
 import {
@@ -15,6 +15,8 @@ import {
   SaltOkunurBandi,
   SayfaBasligi,
   SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
   Th,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
@@ -47,6 +49,8 @@ interface Props {
   onToggle: (id: number, aktif: boolean) => Promise<{ hata?: string }>
 }
 
+type SiralamaAnahtar = 'sirket_adi' | 'durum'
+
 const KONUM_SEC = [
   { value: 'İç', label: 'İç' },
   { value: 'Dış', label: 'Dış' },
@@ -67,64 +71,40 @@ function yerleskeSatirlariniHazirla(
   }))
 }
 
-export default function SirketTanimClient({
-  data,
+type SirketModalFormProps = {
+  secili: SirketKayit | null
+  yerleskeSecenekleri: YerleskeSecenek[]
+  saltOkunur: boolean
+  sunuciHata: string | null
+  onHata: (hata: string | null) => void
+  onKapat: () => void
+  onAdd: Props['onAdd']
+  onUpdate: Props['onUpdate']
+}
+
+function SirketTanimModalForm({
+  secili,
   yerleskeSecenekleri,
+  saltOkunur,
+  sunuciHata,
+  onHata,
+  onKapat,
   onAdd,
   onUpdate,
-  onToggle,
-}: Props) {
-  const router = useRouter()
-  const saltOkunur = useTanimlarSaltOkunur()
-  const [modalAcik, setModalAcik] = useState(false)
-  const [secili, setSecili] = useState<SirketKayit | null>(null)
-  const [sunuciHata, setSunuciHata] = useState<string | null>(null)
-  const [isPending, startTransition] = useTransition()
-  const [yerleskeSatirlar, setYerleskeSatirlar] = useState<YerleskeFormSatir[]>([])
+}: SirketModalFormProps) {
   const formRef = useRef<HTMLFormElement>(null)
-
-  useListeOtomatikYenile(router, { duraklat: modalAcik })
-
-  useEffect(() => {
-    if (modalAcik) {
-      setYerleskeSatirlar(yerleskeSatirlariniHazirla(yerleskeSecenekleri, secili))
-    }
-  }, [modalAcik, secili, yerleskeSecenekleri])
-
-  function yeniEkle() {
-    setSecili(null)
-    setSunuciHata(null)
-    setModalAcik(true)
-  }
-
-  function duzenle(item: SirketKayit) {
-    setSecili(item)
-    setSunuciHata(null)
-    setModalAcik(true)
-  }
-
-  function kapat() {
-    setModalAcik(false)
-    setSecili(null)
-    setSunuciHata(null)
-  }
-
-  function handleToggle(item: SirketKayit) {
-    startTransition(async () => {
-      const res = await onToggle(item.id, item.aktif)
-      if (res?.hata) setSunuciHata(res.hata)
-    })
-  }
+  const [isPending, startTransition] = useTransition()
+  const [yerleskeSatirlar, setYerleskeSatirlar] = useState(() =>
+    yerleskeSatirlariniHazirla(yerleskeSecenekleri, secili),
+  )
 
   function yerleskeSatirGuncelle(id: number, patch: Partial<Pick<YerleskeFormSatir, 'secili' | 'konum'>>) {
-    setYerleskeSatirlar(prev =>
-      prev.map(s => (s.id === id ? { ...s, ...patch } : s)),
-    )
+    setYerleskeSatirlar(prev => prev.map(s => (s.id === id ? { ...s, ...patch } : s)))
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    setSunuciHata(null)
+    onHata(null)
     const fd = new FormData(e.currentTarget)
     for (const s of yerleskeSatirlar) {
       if (!s.secili) continue
@@ -133,15 +113,156 @@ export default function SirketTanimClient({
     }
     startTransition(async () => {
       const res = secili ? await onUpdate(secili.id, fd) : await onAdd(fd)
+      if (res?.hata) onHata(res.hata)
+      else onKapat()
+    })
+  }
+
+  return (
+    <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
+      <div>
+        <label className="block text-sm font-medium text-slate-700 mb-1.5">Şirket Adı</label>
+        <input
+          name="sirket_adi"
+          type="text"
+          required
+          defaultValue={secili?.sirket_adi ?? ''}
+          className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
+          placeholder="Şirket adı girin"
+        />
+      </div>
+
+      <div>
+        <p className="block text-sm font-medium text-slate-700 mb-2">Yerleşke Adresi ve Konum</p>
+        <p className="text-xs text-slate-500 mb-2">
+          Her yerleşke için ayrı İç/Dış konumu seçin. Aynı şirket farklı yerleşkelerde farklı konumda olabilir.
+        </p>
+        {yerleskeSecenekleri.length === 0 ? (
+          <p className="text-sm text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+            Aktif yerleşke adresi tanımı yok. Önce{' '}
+            <a href="/tanimlar/yerleske-adresi" className="text-sky-600 hover:underline">
+              Yerleşke Adresleri
+            </a>{' '}
+            ekranından ekleyin.
+          </p>
+        ) : (
+          <div className="max-h-56 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
+            {yerleskeSatirlar.map(s => (
+              <div key={s.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5 hover:bg-slate-50">
+                <label className="flex items-center gap-2 min-w-[10rem] flex-1 cursor-pointer text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={s.secili}
+                    onChange={e => yerleskeSatirGuncelle(s.id, { secili: e.target.checked })}
+                    className="rounded border-slate-300 text-slate-800 focus:ring-slate-500"
+                  />
+                  {s.label}
+                </label>
+                <select
+                  value={s.konum}
+                  disabled={!s.secili}
+                  onChange={e => yerleskeSatirGuncelle(s.id, { konum: e.target.value as 'İç' | 'Dış' })}
+                  className="border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white disabled:opacity-40 min-w-[5.5rem]"
+                >
+                  {KONUM_SEC.map(o => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {sunuciHata ? <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{sunuciHata}</p> : null}
+
+      <FormAltCubugu
+        vazgec={{ onClick: onKapat }}
+        kaydet={() => formRef.current?.requestSubmit()}
+        kaydetEtiket={isPending ? 'Kaydediliyor…' : secili ? 'Güncelle' : 'Kaydet'}
+        kaydediliyor={isPending || saltOkunur}
+      />
+    </form>
+  )
+}
+
+export default function SirketTanimClient(props: Props) {
+  return (
+    <Suspense fallback={<div className="text-sm text-slate-500 py-8">Yükleniyor…</div>}>
+      <SirketTanimClientIc {...props} />
+    </Suspense>
+  )
+}
+
+function SirketTanimClientIc({
+  data,
+  yerleskeSecenekleri,
+  onAdd,
+  onUpdate,
+  onToggle,
+}: Props) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const saltOkunur = useTanimlarSaltOkunur()
+  const [sunuciHata, setSunuciHata] = useState<string | null>(null)
+  const [isPending, startTransition] = useTransition()
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('sirket_adi')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
+
+  const yeniMod = !saltOkunur && searchParams.get('yeni') === '1'
+  const duzenleId = searchParams.get('duzenle')
+  const secili = useMemo(() => {
+    if (!duzenleId || saltOkunur) return null
+    return data.find(d => String(d.id) === duzenleId) ?? null
+  }, [data, duzenleId, saltOkunur])
+  const modalAcik = yeniMod || secili != null
+
+  useListeOtomatikYenile(router, { duraklat: modalAcik })
+
+  const yeniHref = `${pathname}?yeni=1`
+
+  function kapat() {
+    setSunuciHata(null)
+    router.replace(pathname)
+  }
+
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) {
+      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+    setSiralama(anahtar)
+    setYon('asc')
+  }
+
+  const satirlar = useMemo(() => {
+    const list = [...data]
+    list.sort((a, b) => {
+      let cmp = 0
+      if (siralama === 'sirket_adi') {
+        cmp = String(a.sirket_adi ?? '').localeCompare(String(b.sirket_adi ?? ''), 'tr')
+      } else {
+        cmp = Number(b.aktif) - Number(a.aktif)
+      }
+      return yon === 'asc' ? cmp : -cmp
+    })
+    return list
+  }, [data, siralama, yon])
+
+  function handleToggle(item: SirketKayit) {
+    startTransition(async () => {
+      const res = await onToggle(item.id, item.aktif)
       if (res?.hata) setSunuciHata(res.hata)
-      else kapat()
     })
   }
 
   return (
     <div>
       <SayfaBasligi baslik="Şirketler">
-        {!saltOkunur ? <YeniKayitDugmesi onClick={yeniEkle} /> : null}
+        {!saltOkunur ? <YeniKayitDugmesi href={yeniHref} yeniSekme /> : null}
       </SayfaBasligi>
 
       {saltOkunur ? <SaltOkunurBandi /> : null}
@@ -154,22 +275,30 @@ export default function SirketTanimClient({
       <ListeKarti>
         <ListeBaslikSatiri>
           <SiraNoTh />
-          <Th>Şirket Adı</Th>
+          <SiralanabilirTh aktif={siralama === 'sirket_adi'} yon={yon} onClick={() => siralamaDegistir('sirket_adi')}>
+            Şirket Adı
+          </SiralanabilirTh>
           <Th>Yerleşke Adresi (Konum)</Th>
-          <Th hiza="center" className="w-28">
+          <SiralanabilirTh
+            hiza="center"
+            className="w-28"
+            aktif={siralama === 'durum'}
+            yon={yon}
+            onClick={() => siralamaDegistir('durum')}
+          >
             Durum
-          </Th>
+          </SiralanabilirTh>
           <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
-          {data.length === 0 ? (
+          {satirlar.length === 0 ? (
             <BosListeCta
               colSpan={5}
               metin='Henüz kayıt yok. "Yeni Kayıt" ile başlayın.'
-              dugme={!saltOkunur ? <YeniKayitDugmesi onClick={yeniEkle} /> : undefined}
+              dugme={!saltOkunur ? <YeniKayitDugmesi href={yeniHref} yeniSekme /> : undefined}
             />
           ) : null}
-            {data.map((item, i) => (
+            {satirlar.map((item, i) => (
               <tr key={item.id} className="hover:bg-slate-50 transition-colors">
                 <td className="px-5 py-3 text-slate-400 tabular-nums">{i + 1}</td>
                 <td className="px-5 py-3 font-medium text-slate-800">{item.sirket_adi}</td>
@@ -189,14 +318,18 @@ export default function SirketTanimClient({
                   </button>
                 </td>
                 <IslemlerHucresi
-                  duzenle={saltOkunur ? undefined : { onClick: () => duzenle(item), title: 'Düzenle' }}
+                  duzenle={
+                    saltOkunur
+                      ? undefined
+                      : { href: `${pathname}?duzenle=${item.id}`, title: 'Düzenle', yeniSekme: true }
+                  }
                 />
               </tr>
             ))}
           </tbody>
       </ListeKarti>
 
-      {data.length > 0 ? <p className="mt-3 text-xs text-slate-400">Toplam {data.length} kayıt</p> : null}
+      {satirlar.length > 0 ? <p className="mt-3 text-xs text-slate-400">Toplam {satirlar.length} kayıt</p> : null}
 
       <Modal
         open={modalAcik}
@@ -204,75 +337,19 @@ export default function SirketTanimClient({
         title={secili ? 'Şirket Düzenle' : 'Yeni Şirket Ekle'}
         size="md"
       >
-        <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">Şirket Adı</label>
-            <input
-              name="sirket_adi"
-              type="text"
-              required
-              defaultValue={secili?.sirket_adi ?? ''}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
-              placeholder="Şirket adı girin"
-            />
-          </div>
-
-          <div>
-            <p className="block text-sm font-medium text-slate-700 mb-2">Yerleşke Adresi ve Konum</p>
-            <p className="text-xs text-slate-500 mb-2">
-              Her yerleşke için ayrı İç/Dış konumu seçin. Aynı şirket farklı yerleşkelerde farklı konumda olabilir.
-            </p>
-            {yerleskeSecenekleri.length === 0 ? (
-              <p className="text-sm text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
-                Aktif yerleşke adresi tanımı yok. Önce{' '}
-                <a href="/tanimlar/yerleske-adresi" className="text-sky-600 hover:underline">
-                  Yerleşke Adresleri
-                </a>{' '}
-                ekranından ekleyin.
-              </p>
-            ) : (
-              <div className="max-h-56 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
-                {yerleskeSatirlar.map(s => (
-                  <div
-                    key={s.id}
-                    className="flex flex-wrap items-center gap-3 px-3 py-2.5 hover:bg-slate-50"
-                  >
-                    <label className="flex items-center gap-2 min-w-[10rem] flex-1 cursor-pointer text-sm text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={s.secili}
-                        onChange={e => yerleskeSatirGuncelle(s.id, { secili: e.target.checked })}
-                        className="rounded border-slate-300 text-slate-800 focus:ring-slate-500"
-                      />
-                      {s.label}
-                    </label>
-                    <select
-                      value={s.konum}
-                      disabled={!s.secili}
-                      onChange={e => yerleskeSatirGuncelle(s.id, { konum: e.target.value as 'İç' | 'Dış' })}
-                      className="border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white disabled:opacity-40 min-w-[5.5rem]"
-                    >
-                      {KONUM_SEC.map(o => (
-                        <option key={o.value} value={o.value}>{o.label}</option>
-                      ))}
-                    </select>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {sunuciHata && (
-            <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{sunuciHata}</p>
-          )}
-
-          <FormAltCubugu
-            vazgec={{ onClick: kapat }}
-            kaydet={() => formRef.current?.requestSubmit()}
-            kaydetEtiket={isPending ? 'Kaydediliyor…' : secili ? 'Güncelle' : 'Kaydet'}
-            kaydediliyor={isPending || saltOkunur}
+        {modalAcik ? (
+          <SirketTanimModalForm
+            key={secili?.id ?? 'yeni'}
+            secili={secili}
+            yerleskeSecenekleri={yerleskeSecenekleri}
+            saltOkunur={saltOkunur}
+            sunuciHata={sunuciHata}
+            onHata={setSunuciHata}
+            onKapat={kapat}
+            onAdd={onAdd}
+            onUpdate={onUpdate}
           />
-        </form>
+        ) : null}
       </Modal>
     </div>
   )

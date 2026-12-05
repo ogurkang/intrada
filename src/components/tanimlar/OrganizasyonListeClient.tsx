@@ -1,7 +1,7 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
-import { useRef, useState, useTransition } from 'react'
+import { Suspense, useMemo, useRef, useState, useTransition } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
@@ -16,6 +16,8 @@ import {
   SaltOkunurBandi,
   SayfaBasligi,
   SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
   Th,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
@@ -32,7 +34,17 @@ interface Props {
   onToggle: (id: number, aktif: boolean) => Promise<{ hata?: string }>
 }
 
-export default function OrganizasyonListeClient({
+type SiralamaAnahtar = 'organizasyon_adi' | 'durum'
+
+export default function OrganizasyonListeClient(props: Props) {
+  return (
+    <Suspense fallback={<div className="text-sm text-slate-500 py-8">Yükleniyor…</div>}>
+      <OrganizasyonListeClientIc {...props} />
+    </Suspense>
+  )
+}
+
+function OrganizasyonListeClientIc({
   data,
   auditLoglarByRefId = {},
   onAdd,
@@ -40,35 +52,56 @@ export default function OrganizasyonListeClient({
   onToggle,
 }: Props) {
   const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
   const saltOkunur = useTanimlarSaltOkunur()
   const formRef = useRef<HTMLFormElement>(null)
-  const [modalAcik, setModalAcik] = useState(false)
-  const [secili, setSecili] = useState<OrganizasyonKayit | null>(null)
   const [sunuciHata, setSunuciHata] = useState<string | null>(null)
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('organizasyon_adi')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
+
+  const yeniMod = !saltOkunur && searchParams.get('yeni') === '1'
+  const duzenleId = searchParams.get('duzenle')
+  const secili = useMemo(() => {
+    if (!duzenleId || saltOkunur) return null
+    return data.find(d => String(d.id) === duzenleId) ?? null
+  }, [data, duzenleId, saltOkunur])
+  const modalAcik = yeniMod || secili != null
 
   useListeOtomatikYenile(router, { duraklat: modalAcik })
 
+  const yeniHref = `${pathname}?yeni=1`
   const gecmisLoglar = gecmisRefId ? auditLoglarByRefId[gecmisRefId] ?? [] : []
 
-  function yeniEkle() {
-    setSecili(null)
-    setSunuciHata(null)
-    setModalAcik(true)
-  }
-
-  function duzenle(item: OrganizasyonKayit) {
-    setSecili(item)
-    setSunuciHata(null)
-    setModalAcik(true)
-  }
-
   function kapat() {
-    setModalAcik(false)
-    setSecili(null)
     setSunuciHata(null)
+    router.replace(pathname)
   }
+
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) {
+      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+    setSiralama(anahtar)
+    setYon('asc')
+  }
+
+  const satirlar = useMemo(() => {
+    const list = [...data]
+    list.sort((a, b) => {
+      let cmp = 0
+      if (siralama === 'organizasyon_adi') {
+        cmp = String(a.organizasyon_adi ?? '').localeCompare(String(b.organizasyon_adi ?? ''), 'tr')
+      } else {
+        cmp = Number(b.aktif) - Number(a.aktif)
+      }
+      return yon === 'asc' ? cmp : -cmp
+    })
+    return list
+  }, [data, siralama, yon])
 
   function handleToggle(item: OrganizasyonKayit) {
     startTransition(async () => {
@@ -91,7 +124,7 @@ export default function OrganizasyonListeClient({
   return (
     <div>
       <SayfaBasligi baslik="Organizasyon">
-        {!saltOkunur ? <YeniKayitDugmesi etiket="Oluştur" onClick={yeniEkle} /> : null}
+        {!saltOkunur ? <YeniKayitDugmesi etiket="Oluştur" href={yeniHref} yeniSekme /> : null}
       </SayfaBasligi>
 
       {saltOkunur ? <SaltOkunurBandi /> : null}
@@ -104,24 +137,36 @@ export default function OrganizasyonListeClient({
       <ListeKarti>
         <ListeBaslikSatiri>
           <SiraNoTh />
-          <Th>Organizasyon Adı</Th>
+          <SiralanabilirTh
+            aktif={siralama === 'organizasyon_adi'}
+            yon={yon}
+            onClick={() => siralamaDegistir('organizasyon_adi')}
+          >
+            Organizasyon Adı
+          </SiralanabilirTh>
           <Th hiza="center" className="w-28">
             Birim Sayısı
           </Th>
-          <Th hiza="center" className="w-28">
+          <SiralanabilirTh
+            hiza="center"
+            className="w-28"
+            aktif={siralama === 'durum'}
+            yon={yon}
+            onClick={() => siralamaDegistir('durum')}
+          >
             Durum
-          </Th>
+          </SiralanabilirTh>
           <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
-          {data.length === 0 ? (
+          {satirlar.length === 0 ? (
             <BosListeCta
               colSpan={5}
               metin='Henüz kayıt yok. "Oluştur" ile başlayın.'
-              dugme={!saltOkunur ? <YeniKayitDugmesi etiket="Oluştur" onClick={yeniEkle} /> : undefined}
+              dugme={!saltOkunur ? <YeniKayitDugmesi etiket="Oluştur" href={yeniHref} yeniSekme /> : undefined}
             />
           ) : null}
-            {data.map((item, i) => (
+            {satirlar.map((item, i) => (
               <tr key={item.id} className="hover:bg-slate-50 transition-colors">
                 <td className="px-5 py-3 text-slate-400 tabular-nums">{i + 1}</td>
                 <td className="px-5 py-3 font-medium text-slate-800">{item.organizasyon_adi}</td>
@@ -150,14 +195,18 @@ export default function OrganizasyonListeClient({
                     title: 'Detay',
                     yeniSekme: false,
                   }}
-                  duzenle={saltOkunur ? undefined : { onClick: () => duzenle(item), title: 'Düzenle' }}
+                  duzenle={
+                    saltOkunur
+                      ? undefined
+                      : { href: `${pathname}?duzenle=${item.id}`, title: 'Düzenle', yeniSekme: true }
+                  }
                 />
               </tr>
             ))}
           </tbody>
       </ListeKarti>
 
-      {data.length > 0 ? <p className="mt-3 text-xs text-slate-400">Toplam {data.length} kayıt</p> : null}
+      {satirlar.length > 0 ? <p className="mt-3 text-xs text-slate-400">Toplam {satirlar.length} kayıt</p> : null}
 
       <Modal
         open={modalAcik}
@@ -165,7 +214,7 @@ export default function OrganizasyonListeClient({
         title={secili ? 'Organizasyon Düzenle' : 'Yeni Organizasyon'}
         size="md"
       >
-        <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
+        <form key={secili?.id ?? 'yeni'} ref={formRef} onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1.5">Organizasyon Adı</label>
             <input

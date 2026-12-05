@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useRef, useState, useTransition } from 'react'
+import { useMemo, useRef, useState, useTransition } from 'react'
 import Modal from '@/components/ui/Modal'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import TanimAktifSecim from '@/components/tanimlar/TanimAktifSecim'
@@ -17,6 +17,8 @@ import {
   SaltOkunurBandi,
   SayfaBasligi,
   SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
   Th,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
@@ -32,6 +34,8 @@ type Props = {
   auditLoglarByRefId?: Record<string, Tables<'personel_audit_log'>[]>
 }
 
+type SiralamaAnahtar = 'yerleske_adi' | 'durum'
+
 export default function YerleskeAdresiTanimClient({ data, auditLoglarByRefId = {} }: Props) {
   const router = useRouter()
   const saltOkunur = useTanimlarSaltOkunur()
@@ -40,8 +44,33 @@ export default function YerleskeAdresiTanimClient({ data, auditLoglarByRefId = {
   const [sunuciHata, setSunuciHata] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const formRef = useRef<HTMLFormElement>(null)
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('yerleske_adi')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
 
   useListeOtomatikYenile(router, { duraklat: !!duzenleSatir })
+
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) {
+      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+    setSiralama(anahtar)
+    setYon('asc')
+  }
+
+  const satirlar = useMemo(() => {
+    const list = [...data]
+    list.sort((a, b) => {
+      let cmp = 0
+      if (siralama === 'yerleske_adi') {
+        cmp = String(a.yerleske_adi ?? '').localeCompare(String(b.yerleske_adi ?? ''), 'tr')
+      } else {
+        cmp = Number(b.aktif) - Number(a.aktif)
+      }
+      return yon === 'asc' ? cmp : -cmp
+    })
+    return list
+  }, [data, siralama, yon])
 
   function duzenleKaydet(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -78,15 +107,23 @@ export default function YerleskeAdresiTanimClient({ data, auditLoglarByRefId = {
       <ListeKarti>
         <ListeBaslikSatiri>
           <SiraNoTh />
-          <Th>Yerleşke Adı</Th>
+          <SiralanabilirTh aktif={siralama === 'yerleske_adi'} yon={yon} onClick={() => siralamaDegistir('yerleske_adi')}>
+            Yerleşke Adı
+          </SiralanabilirTh>
           <Th>Adresi</Th>
-          <Th hiza="center" className="w-28">
+          <SiralanabilirTh
+            hiza="center"
+            className="w-28"
+            aktif={siralama === 'durum'}
+            yon={yon}
+            onClick={() => siralamaDegistir('durum')}
+          >
             Durum
-          </Th>
+          </SiralanabilirTh>
           <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
-          {data.length === 0 ? (
+          {satirlar.length === 0 ? (
             <BosListeCta
               colSpan={5}
               dugme={
@@ -96,7 +133,7 @@ export default function YerleskeAdresiTanimClient({ data, auditLoglarByRefId = {
               }
             />
           ) : null}
-            {data.map((row, i) => (
+            {satirlar.map((row, i) => (
               <tr key={row.id} className={!row.aktif ? 'bg-slate-50/80' : ''}>
                 <td className="px-5 py-3 text-slate-500 tabular-nums">{i + 1}</td>
                 <td className="px-5 py-3 font-medium text-slate-800">{row.yerleske_adi}</td>
