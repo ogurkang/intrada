@@ -1,32 +1,40 @@
 'use client'
 
-import { useState, useTransition, useMemo, useEffect } from 'react'
-import Link from 'next/link'
+import { useRef, useState, useTransition, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
-import { SaatGecmisDugmesi } from '@/components/ui/TabloIslemIkonlari'
+import {
+  AlanEtiketi,
+  AramaKutusu,
+  BosListeCta,
+  DurumBandi,
+  ExcelDugmesi,
+  FormAltCubugu,
+  FiltrelenebilirTh,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SayfaBasligi,
+  Sayfalama,
+  SilOnayIcerik,
+  SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
+  Th,
+  YazdirDugmesi,
+  YeniKayitDugmesi,
+} from '@/components/ui/ListeSayfasi'
 import { kesintiDonemAuditDiffSatirlari, kesintiDonemAuditDegerGoster } from '@/lib/kesinti-donem-audit'
-import { broadcastIntradaRefresh } from '@/lib/intrada-tab-sync'
+import { broadcastIntradaRefresh, useIntradaTabRefresh } from '@/lib/intrada-tab-sync'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { Tables } from '@/types/database'
 
 type DonemSortSutun = 'sira_no' | 'donem_adi' | 'donem_turu' | 'baslangic_tarihi' | 'bitis_tarihi' | 'durum'
-type SortYon = 'asc' | 'desc'
-
-function SortIkon({ aktif, yon }: { aktif: boolean; yon: SortYon }) {
-  if (!aktif) {
-    return (
-      <span className="ml-1 text-slate-300">
-        <svg className="inline w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4" />
-        </svg>
-      </span>
-    )
-  }
-  return yon === 'asc'
-    ? <span className="ml-1 text-blue-500">↑</span>
-    : <span className="ml-1 text-blue-500">↓</span>
-}
+type OnayIslem = { tur: 'kapat' | 'ac'; id: number; etiket: string }
 
 // ─── Tipler ──────────────────────────────────────────────────────────────────
 
@@ -109,7 +117,11 @@ function SecimModal({
   }
 
   // Modal açıldığında izinleri yükle
-  useEffect(() => { if (open && donem) yukle() }, [open, donem?.id])
+  useEffect(() => {
+    if (!open || !donem) return
+    void yukle()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- donem kimliği yeterli
+  }, [open, donem?.id])
 
   function toggle(sira_no: string) {
     setSecimler(prev => {
@@ -228,37 +240,42 @@ function DonemForm({
 }) {
   const d = secili
   const buYil = new Date().getFullYear()
+  const formRef = useRef<HTMLFormElement>(null)
 
   return (
     <Modal open={open} onClose={onClose} title={d ? 'Dönem Düzenle' : 'Yeni Dönem Ekle'} size="sm">
-      <form onSubmit={async e => { e.preventDefault(); await onSubmit(new FormData(e.currentTarget)) }} className="space-y-4">
+      <form
+        ref={formRef}
+        onSubmit={async e => { e.preventDefault(); await onSubmit(new FormData(e.currentTarget)) }}
+        className="space-y-4"
+      >
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">Yıl *</label>
+            <AlanEtiketi zorunlu>Yıl</AlanEtiketi>
             <input name="yil" type="number" required defaultValue={d?.yil ?? buYil} min={2000} max={2100}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">Sıra No</label>
+            <AlanEtiketi>Sıra No</AlanEtiketi>
             <input name="sira_no" type="text" defaultValue={d?.sira_no ?? ''}
               placeholder="2024/1"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500" />
           </div>
         </div>
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1.5">Dönem Adı</label>
+          <AlanEtiketi>Dönem Adı</AlanEtiketi>
           <input name="donem_adi" type="text" defaultValue={d?.donem_adi ?? ''}
             placeholder="Ocak 2024"
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500" />
         </div>
         {showDonemTuru && (
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">Dönem Türü *</label>
+            <AlanEtiketi zorunlu>Dönem Türü</AlanEtiketi>
             <select
               name="donem_turu"
               required
               defaultValue={String(d?.donem_turu ?? 'normal')}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-500"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
             >
               <option value="normal">Normal</option>
               <option value="fark">Fark</option>
@@ -268,27 +285,25 @@ function DonemForm({
         )}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">Başlangıç *</label>
+            <AlanEtiketi zorunlu>Başlangıç</AlanEtiketi>
             <input name="baslangic_tarihi" type="date" required defaultValue={d?.baslangic_tarihi ?? ''}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">Bitiş *</label>
+            <AlanEtiketi zorunlu>Bitiş</AlanEtiketi>
             <input name="bitis_tarihi" type="date" required defaultValue={d?.bitis_tarihi ?? ''}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500" />
           </div>
         </div>
 
-        {hata && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{hata}</p>}
+        {hata ? <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{hata}</p> : null}
 
-        <div className="flex justify-end gap-3 pt-1">
-          <button type="button" onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-600 border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors">İptal</button>
-          <button type="submit" disabled={isPending}
-            className="px-4 py-2 text-sm font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-700 transition-colors disabled:opacity-50">
-            {isPending ? 'Kaydediliyor…' : d ? 'Güncelle' : 'Kaydet'}
-          </button>
-        </div>
+        <FormAltCubugu
+          vazgec={{ onClick: onClose }}
+          kaydet={() => formRef.current?.requestSubmit()}
+          kaydetEtiket={isPending ? 'Kaydediliyor…' : d ? 'Güncelle' : 'Kaydet'}
+          kaydediliyor={isPending}
+        />
       </form>
     </Modal>
   )
@@ -300,12 +315,18 @@ export default function DonemListClient({
   auditLoglarByRefId = {},
 }: Props) {
   const showDonemTuru = kod === 'AYY'
+  const router = useRouter()
+  useIntradaTabRefresh('kesintiler', router)
+
   const [yilFiltre, setYilFiltre]     = useState(new Date().getFullYear())
-  const [durumFiltre, setDurumFiltre] = useState<'Tümü' | 'Açık' | 'Kapalı'>('Tümü')
+  const [arama, setArama]             = useState('')
+  const [durumFiltre, setDurumFiltre] = useState<string[]>([])
+  const [turFiltre, setTurFiltre]     = useState<string[]>([])
   const [formAcik, setFormAcik]       = useState(false)
   const [secimAcik, setSecimAcik]     = useState(false)
   const [seciliDonem, setSeciliDonem] = useState<Donem | null>(null)
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
+  const [onayIslem, setOnayIslem]     = useState<OnayIslem | null>(null)
   const [sunuciHata, setSunuciHata]   = useState<string | null>(null)
   const [uyariPopup, setUyariPopup]   = useState<{
     baslik?: string
@@ -315,18 +336,38 @@ export default function DonemListClient({
   } | null>(null)
   const [isPending, startTransition]  = useTransition()
   const [sortSutun, setSortSutun]     = useState<DonemSortSutun>('baslangic_tarihi')
-  const [sortYon, setSortYon]         = useState<SortYon>('desc')
-  const router = useRouter()
+  const [sortYon, setSortYon]         = useState<SiralamaYon>('desc')
+  const [sayfa, setSayfa]             = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
+
+  const modalAcik = formAcik || secimAcik || onayIslem != null || gecmisRefId != null || uyariPopup != null
+  useListeOtomatikYenile(router, { duraklat: modalAcik })
+
+  const durumSecenekleri = useMemo(() => ['Açık', 'Kapalı'], [])
+  const turSecenekleri = useMemo(() => ['Normal', 'Fark'], [])
 
   function handleSutunTikla(sutun: DonemSortSutun) {
     if (sortSutun === sutun) setSortYon(y => y === 'asc' ? 'desc' : 'asc')
     else { setSortSutun(sutun); setSortYon('asc') }
+    setSayfa(1)
   }
 
   const filtreli = useMemo(() => {
-    let list = donemler
-    if (durumFiltre !== 'Tümü') list = list.filter(d => d.durum === durumFiltre)
-    list = list.filter(d => d.yil === yilFiltre)
+    const q = arama.trim().toLocaleLowerCase('tr-TR')
+    let list = donemler.filter(d => d.yil === yilFiltre)
+    if (durumFiltre.length) list = list.filter(d => durumFiltre.includes(d.durum))
+    if (showDonemTuru && turFiltre.length) {
+      list = list.filter(d => {
+        const etiket = String(d.donem_turu ?? 'normal') === 'fark' ? 'Fark' : 'Normal'
+        return turFiltre.includes(etiket)
+      })
+    }
+    if (q) {
+      list = list.filter(d =>
+        (d.donem_adi ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
+        (d.sira_no ?? '').toLocaleLowerCase('tr-TR').includes(q)
+      )
+    }
     return [...list].sort((a, b) => {
       let fark = 0
       if (sortSutun === 'sira_no') {
@@ -344,7 +385,11 @@ export default function DonemListClient({
       }
       return sortYon === 'asc' ? fark : -fark
     })
-  }, [donemler, yilFiltre, durumFiltre, sortSutun, sortYon])
+  }, [donemler, yilFiltre, arama, durumFiltre, turFiltre, showDonemTuru, sortSutun, sortYon])
+
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
 
   const tumYillar = useMemo(() => {
     const yillar = new Set(donemler.map(d => d.yil))
@@ -388,7 +433,7 @@ export default function DonemListClient({
     })
   }
 
-  function handleKapat(id: number) {
+  function kapatTikla(d: Donem) {
     if (kapaliDonemAcilamaz) {
       setUyariPopup({
         baslik: 'Dönem Kapatma',
@@ -396,18 +441,10 @@ export default function DonemListClient({
       })
       return
     }
-    if (!confirm('Bu dönem kapatılacak. Onaylıyor musunuz?')) return
-    startTransition(async () => {
-      const res = await onKapat(id)
-      if (res.hata) alert(res.hata)
-      else {
-        broadcastIntradaRefresh('kesintiler')
-        router.refresh()
-      }
-    })
+    setOnayIslem({ tur: 'kapat', id: d.id, etiket: d.donem_adi ?? `${d.yil} Dönemi` })
   }
 
-  function handleAc(id: number) {
+  function acTikla(d: Donem) {
     if (kapaliDonemAcilamaz) {
       setUyariPopup({
         baslik: 'Dönem Açma',
@@ -415,10 +452,16 @@ export default function DonemListClient({
       })
       return
     }
-    if (!confirm('Bu dönem tekrar açılacak. Onaylıyor musunuz?')) return
+    setOnayIslem({ tur: 'ac', id: d.id, etiket: d.donem_adi ?? `${d.yil} Dönemi` })
+  }
+
+  function onaylaDurumIslem() {
+    if (!onayIslem) return
+    const { tur, id } = onayIslem
     startTransition(async () => {
-      const res = await onAc(id)
-      if (res.hata) alert(res.hata)
+      const res = tur === 'kapat' ? await onKapat(id) : await onAc(id)
+      setOnayIslem(null)
+      if (res.hata) setSunuciHata(res.hata)
       else {
         broadcastIntradaRefresh('kesintiler')
         router.refresh()
@@ -426,88 +469,127 @@ export default function DonemListClient({
     })
   }
 
-  const acikSayisi = donemler.filter(d => d.durum === 'Açık').length
+  function excelIndir() {
+    const basliklar = showDonemTuru
+      ? ['Sıra No', 'Dönem Adı', 'Tür', 'Başlangıç', 'Bitiş', 'Durum', 'Seçim']
+      : ['Sıra No', 'Dönem Adı', 'Başlangıç', 'Bitiş', 'Durum', 'Seçim']
+    listeCsvIndir(
+      `kesinti-donem-${kod}-${yilFiltre}`,
+      hideSecimColumn ? basliklar.slice(0, -1) : basliklar,
+      filtreli.map(d => {
+        const turEtiket = String(d.donem_turu ?? 'normal') === 'fark' ? 'Fark' : 'Normal'
+        const row = [
+          d.sira_no ?? '',
+          d.donem_adi ?? `${d.yil} Dönemi`,
+          ...(showDonemTuru ? [turEtiket] : []),
+          tarih(d.baslangic_tarihi),
+          tarih(d.bitis_tarihi),
+          d.durum,
+        ]
+        if (!hideSecimColumn) row.push(d.secim_sayisi != null ? String(d.secim_sayisi) : '')
+        return row
+      }),
+    )
+  }
+
+  const acikSayisi = donemler.filter(d => d.durum === 'Açık' && d.yil === yilFiltre).length
+  const colSpan = 7 + (showDonemTuru ? 1 : 0) + (hideSecimColumn ? 0 : 1)
 
   return (
     <div>
-      {/* Başlık */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-6">
-        <div className="flex-1">
-          <h1 className="text-2xl font-bold text-slate-800">{baslik}</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            {acikSayisi > 0
-              ? <span className="text-amber-600 font-medium">{acikSayisi} açık dönem</span>
-              : 'Açık dönem yok'}
-          </p>
-          {kuralMetni && (
-            <p className="text-sm leading-6 text-slate-600 mt-2 max-w-4xl">{kuralMetni}</p>
-          )}
-        </div>
-        <button onClick={yeniEkleAc}
-          className="flex items-center gap-2 bg-slate-800 text-white text-sm px-4 py-2 rounded-lg hover:bg-slate-700 transition-colors font-medium">
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-          Yeni Dönem
-        </button>
+      <SayfaBasligi
+        baslik={baslik}
+        aciklama={
+          acikSayisi > 0
+            ? `${yilFiltre} yılı — ${acikSayisi} açık dönem`
+            : `${yilFiltre} yılı — açık dönem yok`
+        }
+      >
+        <ExcelDugmesi onClick={excelIndir} />
+        <PdfDugmesi onClick={listeYazdir} />
+        <YazdirDugmesi onClick={listeYazdir} />
+        <YeniKayitDugmesi etiket="Yeni Dönem" onClick={yeniEkleAc} />
+      </SayfaBasligi>
+
+      {kuralMetni ? (
+        <p className="text-sm leading-6 text-slate-600 mb-4 max-w-4xl">{kuralMetni}</p>
+      ) : null}
+
+      {sunuciHata && !formAcik && !onayIslem ? (
+        <DurumBandi tur="hata" onKapat={() => setSunuciHata(null)}>{sunuciHata}</DurumBandi>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <label className="inline-flex items-center gap-2 text-sm text-slate-600">
+          Yıl
+          <select
+            value={yilFiltre}
+            onChange={e => { setYilFiltre(Number(e.target.value)); setSayfa(1) }}
+            className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
+          >
+            {tumYillar.map(y => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </label>
       </div>
 
-      {/* Filtreler */}
-      <div className="flex items-center gap-3 mb-4 flex-wrap">
-        <select value={yilFiltre} onChange={e => setYilFiltre(Number(e.target.value))}
-          className="px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-slate-500">
-          {tumYillar.map(y => <option key={y} value={y}>{y}</option>)}
-        </select>
-        {(['Tümü', 'Açık', 'Kapalı'] as const).map(d => (
-          <button key={d} onClick={() => setDurumFiltre(d)}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors ${
-              durumFiltre === d ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-300 hover:border-slate-400'
-            }`}>
-            {d}
-          </button>
-        ))}
-        <span className="text-xs text-slate-400">{filtreli.length} dönem</span>
-      </div>
+      <AramaKutusu
+        value={arama}
+        onChange={v => { setArama(v); setSayfa(1) }}
+        placeholder="Dönem adı veya sıra no…"
+      />
 
-      {/* Tablo */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200">
-                {((showDonemTuru
-                  ? ['sira_no', 'donem_adi', 'donem_turu', 'baslangic_tarihi', 'bitis_tarihi']
-                  : ['sira_no', 'donem_adi', 'baslangic_tarihi', 'bitis_tarihi']) as DonemSortSutun[]).map((s) => {
-                  const labels: Record<string, string> = { sira_no: 'Sıra No', donem_adi: 'Dönem Adı', donem_turu: 'Tür', baslangic_tarihi: 'Başlangıç', bitis_tarihi: 'Bitiş' }
-                  const widths: Record<string, string> = { sira_no: 'w-24', donem_turu: 'w-24', baslangic_tarihi: 'w-28', bitis_tarihi: 'w-28' }
-                  const center = s === 'baslangic_tarihi' || s === 'bitis_tarihi' || s === 'donem_turu'
-                  const aktif = sortSutun === s
-                  return (
-                    <th key={s}
-                      onClick={() => handleSutunTikla(s)}
-                      className={`px-4 py-3 font-semibold text-slate-600 cursor-pointer select-none hover:bg-slate-100 transition-colors ${center ? 'text-center' : 'text-left'} ${widths[s] ?? ''} ${aktif ? 'text-blue-600 bg-blue-50' : ''}`}>
-                      {labels[s]}<SortIkon aktif={aktif} yon={sortYon} />
-                    </th>
-                  )
-                })}
-                {!hideSecimColumn && <th className="text-center px-4 py-3 font-semibold text-slate-600 w-20">Seçim</th>}
-                {(() => {
-                  const aktif = sortSutun === 'durum'
-                  return (
-                    <th onClick={() => handleSutunTikla('durum')}
-                      className={`text-center px-4 py-3 font-semibold text-slate-600 w-24 cursor-pointer select-none hover:bg-slate-100 transition-colors ${aktif ? 'text-blue-600 bg-blue-50' : ''}`}>
-                      Durum<SortIkon aktif={aktif} yon={sortYon} />
-                    </th>
-                  )
-                })()}
-                <th className="text-center px-4 py-3 font-semibold text-slate-600 w-40">İşlemler</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filtreli.length === 0 && (
-                <tr><td colSpan={hideSecimColumn ? (showDonemTuru ? 7 : 6) : (showDonemTuru ? 8 : 7)} className="text-center py-14 text-slate-400">{yilFiltre} yılında dönem kaydı yok.</td></tr>
-              )}
-              {filtreli.map(d => (
+      <ListeKarti>
+        <ListeBaslikSatiri>
+          <SiraNoTh />
+          <SiralanabilirTh className="w-24" aktif={sortSutun === 'sira_no'} yon={sortYon} onClick={() => handleSutunTikla('sira_no')}>
+            Dönem Sıra
+          </SiralanabilirTh>
+          <SiralanabilirTh aktif={sortSutun === 'donem_adi'} yon={sortYon} onClick={() => handleSutunTikla('donem_adi')}>
+            Dönem Adı
+          </SiralanabilirTh>
+          {showDonemTuru ? (
+            <FiltrelenebilirTh
+              hiza="center"
+              className="w-24"
+              secenekler={turSecenekleri}
+              secili={turFiltre}
+              onChange={v => { setTurFiltre(v); setSayfa(1) }}
+              sirala={{ aktif: sortSutun === 'donem_turu', yon: sortYon, onClick: () => handleSutunTikla('donem_turu') }}
+            >
+              Tür
+            </FiltrelenebilirTh>
+          ) : null}
+          <SiralanabilirTh hiza="center" className="w-28" aktif={sortSutun === 'baslangic_tarihi'} yon={sortYon} onClick={() => handleSutunTikla('baslangic_tarihi')}>
+            Başlangıç
+          </SiralanabilirTh>
+          <SiralanabilirTh hiza="center" className="w-28" aktif={sortSutun === 'bitis_tarihi'} yon={sortYon} onClick={() => handleSutunTikla('bitis_tarihi')}>
+            Bitiş
+          </SiralanabilirTh>
+          {!hideSecimColumn ? <Th hiza="center" className="w-20">Seçim</Th> : null}
+          <FiltrelenebilirTh
+            hiza="center"
+            className="w-24"
+            secenekler={durumSecenekleri}
+            secili={durumFiltre}
+            onChange={v => { setDurumFiltre(v); setSayfa(1) }}
+            sirala={{ aktif: sortSutun === 'durum', yon: sortYon, onClick: () => handleSutunTikla('durum') }}
+          >
+            Durum
+          </FiltrelenebilirTh>
+          <IslemlerTh />
+        </ListeBaslikSatiri>
+        <tbody className="divide-y divide-slate-100">
+          {sayfaSatirlari.length === 0 ? (
+            <BosListeCta
+              colSpan={colSpan}
+              metin={`${yilFiltre} yılında dönem kaydı yok.`}
+              dugme={<YeniKayitDugmesi etiket="Yeni Dönem" onClick={yeniEkleAc} />}
+            />
+          ) : (
+            sayfaSatirlari.map((d, i) => {
+              const etiket = d.donem_adi ?? `${d.yil} Dönemi`
+              const auditSayi = (auditLoglarByRefId[String(d.id)] ?? []).length
+              return (
                 <tr
                   key={d.id}
                   className={`hover:bg-slate-50 transition-colors ${detayBase ? 'cursor-pointer' : ''}`}
@@ -516,9 +598,12 @@ export default function DonemListClient({
                     router.push(`${detayBase}/${d.id}`)
                   } : undefined}
                 >
+                  <td className="px-4 py-3 text-center text-xs text-slate-400 tabular-nums">
+                    {(guvenliSayfa - 1) * sayfaBoyutu + i + 1}
+                  </td>
                   <td className="px-4 py-3 font-mono text-xs text-slate-500">{d.sira_no ?? '—'}</td>
-                  <td className="px-4 py-3 font-medium text-slate-800">{d.donem_adi ?? `${d.yil} Dönemi`}</td>
-                  {showDonemTuru && (
+                  <td className="px-4 py-3 font-medium text-slate-800">{etiket}</td>
+                  {showDonemTuru ? (
                     <td className="px-4 py-3 text-center">
                       <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${
                         String(d.donem_turu ?? 'normal') === 'fark' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'
@@ -526,17 +611,20 @@ export default function DonemListClient({
                         {String(d.donem_turu ?? 'normal') === 'fark' ? 'Fark' : 'Normal'}
                       </span>
                     </td>
-                  )}
+                  ) : null}
                   <td className="px-4 py-3 text-center text-xs text-slate-500 tabular-nums">{tarih(d.baslangic_tarihi)}</td>
                   <td className="px-4 py-3 text-center text-xs text-slate-500 tabular-nums">{tarih(d.bitis_tarihi)}</td>
-                  {!hideSecimColumn && (
-                    <td className="px-4 py-3 text-center" onClick={e => e.stopPropagation()}>
-                      <button onClick={() => secimAc(d)}
-                        className="text-xs text-blue-600 hover:text-blue-800 font-medium">
+                  {!hideSecimColumn ? (
+                    <td className="px-4 py-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => secimAc(d)}
+                        className="text-xs text-blue-600 hover:text-blue-800 font-medium"
+                      >
                         {d.secim_sayisi != null ? `${d.secim_sayisi} kayıt` : 'Yönet'}
                       </button>
                     </td>
-                  )}
+                  ) : null}
                   <td className="px-4 py-3 text-center">
                     <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium ${
                       d.durum === 'Açık' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'
@@ -544,56 +632,80 @@ export default function DonemListClient({
                       {d.durum}
                     </span>
                   </td>
-                  <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
-                    <div className="flex items-center justify-center gap-1">
-                      <SaatGecmisDugmesi
-                        sayi={(auditLoglarByRefId[String(d.id)] ?? []).length}
-                        onClick={() => setGecmisRefId(String(d.id))}
-                        title="Dönem işlem geçmişi"
-                      />
-                      {detayBase && (
-                        <Link href={`${detayBase}/${d.id}`}
-                          className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-indigo-600 hover:bg-indigo-50 transition-colors"
-                          title="Detay">
-                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                          </svg>
-                        </Link>
-                      )}
-                      <button onClick={() => duzenleAc(d)}
-                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors"
-                        title="Düzenle">
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                        </svg>
-                      </button>
-                      {d.durum === 'Açık' && (
-                        <button onClick={() => handleKapat(d.id)} disabled={isPending}
+                  <IslemlerHucresi
+                    gecmis={{
+                      sayi: auditSayi,
+                      onClick: () => setGecmisRefId(String(d.id)),
+                      title: 'Dönem işlem geçmişi',
+                    }}
+                    duzenle={{ onClick: () => duzenleAc(d), title: 'Düzenle' }}
+                    detay={
+                      detayBase
+                        ? { href: `${detayBase}/${d.id}`, title: 'Detay', yeniSekme: false }
+                        : undefined
+                    }
+                    ek={
+                      d.durum === 'Açık' ? (
+                        <button
+                          type="button"
+                          onClick={() => kapatTikla(d)}
+                          disabled={isPending}
                           className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-red-600 hover:bg-red-50 transition-colors disabled:opacity-40"
-                          title="Kapat">
+                          title="Kapat"
+                        >
                           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
                           </svg>
                         </button>
-                      )}
-                      {d.durum === 'Kapalı' && (
-                        <button onClick={() => handleAc(d.id)} disabled={isPending}
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => acTikla(d)}
+                          disabled={isPending}
                           className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-green-600 hover:bg-green-50 transition-colors disabled:opacity-40"
-                          title="Aç">
+                          title="Aç"
+                        >
                           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                           </svg>
                         </button>
-                      )}
-                    </div>
-                  </td>
+                      )
+                    }
+                  />
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+              )
+            })
+          )}
+        </tbody>
+      </ListeKarti>
+
+      {filtreli.length > 0 ? (
+        <Sayfalama
+          sayfa={guvenliSayfa}
+          toplamSayfa={toplamSayfa}
+          sayfaBoyutu={sayfaBoyutu}
+          toplamKayit={filtreli.length}
+          onSayfa={setSayfa}
+          onBoyut={n => { setSayfaBoyutu(n); setSayfa(1) }}
+        />
+      ) : null}
+
+      <Modal open={onayIslem != null} onClose={() => !isPending && setOnayIslem(null)} title="Onay" size="sm">
+        {onayIslem ? (
+          <SilOnayIcerik
+            kayitAdi={onayIslem.etiket}
+            aciklama={
+              onayIslem.tur === 'kapat'
+                ? `«${onayIslem.etiket}» kapatılacak. Onaylıyor musunuz?`
+                : `«${onayIslem.etiket}» tekrar açılacak. Onaylıyor musunuz?`
+            }
+            onIptal={() => setOnayIslem(null)}
+            onOnay={onaylaDurumIslem}
+            yukleniyor={isPending}
+            onayEtiket={onayIslem.tur === 'kapat' ? 'Kapat' : 'Aç'}
+          />
+        ) : null}
+      </Modal>
 
       <DonemForm
         open={formAcik} onClose={formKapat} secili={seciliDonem}

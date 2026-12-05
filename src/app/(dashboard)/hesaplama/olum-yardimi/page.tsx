@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { getAppAccess, isAdminLike } from '@/lib/app-access'
 import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
@@ -46,40 +45,23 @@ export default async function OlumYardimiPage() {
   )
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Ölüm Yardımı Hesaplama</h1>
-          <p className="text-sm text-slate-600 mt-1 max-w-3xl">
-            657 sayılı Kanun m. 208. Oluşturulan hesaplar burada durur. Önizleme, düzenleme, PDF ve silme satırın işlemler sütunundadır.
-          </p>
-        </div>
-        <Link
-          href="/hesaplama/olum-yardimi/yeni"
-          className="inline-flex items-center gap-2 rounded-lg bg-slate-800 text-white px-4 py-2 text-sm font-medium hover:bg-slate-700 whitespace-nowrap"
-        >
-          Hesap Oluştur
-        </Link>
-      </div>
-      {tabloYok ? (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          Kayıt tablosu henüz yok. supabase/migrations/20261014150000_emeklilik_olum_kayitlari.sql dosyasını çalıştırın.
-        </p>
-      ) : null}
-      <HesaplamaKayitListe
-        kayitlar={kayitlar}
-        ortaBaslik="Varis"
-        tutarBaslik="Yardım"
-        bosMetin="Henüz ölüm yardımı oluşturulmadı."
-        detayKok="/hesaplama/olum-yardimi"
-        pdfKok="/api/hesaplama/olum-yardimi/pdf"
-        gecmisBaslik="Ölüm Yardımı Geçmişi"
-        auditLoglarByRefId={auditLoglarByRefId}
-        tur="olum"
-        canDelete={canDelete}
-        onSil={canDelete ? olumSil : undefined}
-        imzaPersonel={imzaPersonel}
-      />
-    </div>
+    <HesaplamaKayitListe
+      baslik="Ölüm Yardımı Hesaplama"
+      aciklama="657 sayılı Kanun m. 208. Oluşturulan hesaplar burada durur. Önizleme, düzenleme, PDF ve silme satırın işlemler sütunundadır."
+      yeniHref="/hesaplama/olum-yardimi/yeni"
+      tabloYokMesaj={tabloYok ? 'Kayıt tablosu henüz yok. supabase/migrations/20261014150000_emeklilik_olum_kayitlari.sql dosyasını çalıştırın.' : null}
+      kayitlar={kayitlar}
+      ortaBaslik="Varis"
+      tutarBaslik="Yardım"
+      bosMetin="Henüz ölüm yardımı oluşturulmadı."
+      detayKok="/hesaplama/olum-yardimi"
+      pdfKok="/api/hesaplama/olum-yardimi/pdf"
+      gecmisBaslik="Ölüm Yardımı Geçmişi"
+      auditLoglarByRefId={auditLoglarByRefId}
+      tur="olum"
+      canDelete={canDelete}
+      onSil={canDelete ? olumSil : undefined}
+      imzaPersonel={imzaPersonel}
+    />
   )
 }

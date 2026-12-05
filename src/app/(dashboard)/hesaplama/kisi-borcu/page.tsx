@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { getAppAccess, isAdminLike } from '@/lib/app-access'
 import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
@@ -45,33 +44,16 @@ export default async function KisiBorcuPage() {
   )
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <Link href="/hesaplama" className="text-sm text-slate-500 hover:text-slate-800">← Hesaplama Yönetimi</Link>
-          <h1 className="mt-1 text-2xl font-bold text-slate-800">Kişi Borcu Hesaplama</h1>
-          <p className="mt-1 max-w-3xl text-sm text-slate-600">
-            Personelin borcu taksit sayısına bölünür. İlk taksit faizsizdir. Sonraki taksitlere kanuni veya temerrüt faizi eklenir.
-          </p>
-        </div>
-        <Link
-          href="/hesaplama/kisi-borcu/yeni"
-          className="inline-flex items-center whitespace-nowrap rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
-        >
-          Form Oluştur
-        </Link>
-      </div>
-      {tabloYok ? (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          Kayıt tablosu henüz yok. supabase/migrations/20261103160000_kisi_borcu.sql dosyasını çalıştırın.
-        </p>
-      ) : null}
-      <KisiBorcuListe
-        kayitlar={kayitlar}
-        auditLoglarByRefId={auditLoglarByRefId}
-        canDelete={canDelete}
-        onSil={canDelete ? kisiBorcuSil : undefined}
-      />
-    </div>
+    <KisiBorcuListe
+      kayitlar={kayitlar}
+      auditLoglarByRefId={auditLoglarByRefId}
+      canDelete={canDelete}
+      onSil={canDelete ? kisiBorcuSil : undefined}
+      tabloYokMesaj={
+        tabloYok
+          ? 'Kayıt tablosu henüz yok. supabase/migrations/20261103160000_kisi_borcu.sql dosyasını çalıştırın.'
+          : null
+      }
+    />
   )
 }

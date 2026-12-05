@@ -1,6 +1,25 @@
 'use client'
 
-import Link from 'next/link'
+import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import {
+  AramaKutusu,
+  BosListeCta,
+  ExcelDugmesi,
+  GeriDugmesi,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SaltOkunurBandi,
+  SayfaBasligi,
+  Sayfalama,
+  SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
+  YazdirDugmesi,
+} from '@/components/ui/ListeSayfasi'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 
 export interface ToplamRaporluSatir {
   siraNo: number
@@ -16,6 +35,8 @@ interface Props {
   satirlar: ToplamRaporluSatir[]
 }
 
+type SiralamaAnahtar = 'sicil_no' | 'ad_soyad' | 'rapor_gun'
+
 function tarihTr(s: string) {
   if (!s) return '—'
   const d = new Date(s)
@@ -23,70 +44,138 @@ function tarihTr(s: string) {
 }
 
 export default function ToplamRaporluMemurlarClient({ yil, baslangicStr, bitisStr, satirlar }: Props) {
-  function handleExcelIndir() {
-    window.location.href = '/api/kesintiler/toplam-raporlu/excel'
+  const router = useRouter()
+  const [arama, setArama] = useState('')
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('rapor_gun')
+  const [yon, setYon] = useState<SiralamaYon>('desc')
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
+
+  useListeOtomatikYenile(router)
+
+  const aciklama = `Statü: Zabıta Müdürlüğü personeli. İzin türü: Cari yılda en az 1 gün Rapor veya Heyet Raporu almış olanlar. Cari yıl: ${yil} (${tarihTr(baslangicStr)} – ${tarihTr(bitisStr)}).`
+
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSiralama(anahtar)
+      setYon(anahtar === 'rapor_gun' ? 'desc' : 'asc')
+    }
+    setSayfa(1)
   }
 
-  return (
-    <div>
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Toplam Raporlu Memurlar</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            <strong>Statü:</strong> Zabıta Müdürlüğü personeli. <strong>İzin türü:</strong> Cari yılda en az 1 gün Rapor veya Heyet Raporu almış olanlar; toplam güne göre azalan sırada listelenir.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link href="/kesintiler"
-            className="text-sm font-medium text-slate-600 border border-slate-300 px-4 py-2 rounded-lg hover:bg-slate-50">
-            ← Kesintiler
-          </Link>
-          <button
-            type="button"
-            onClick={handleExcelIndir}
-            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            Excel İndir
-          </button>
-        </div>
-      </div>
+  const filtreli = useMemo(() => {
+    const q = arama.trim().toLocaleLowerCase('tr-TR')
+    const list = satirlar.filter(r => {
+      if (!q) return true
+      return (
+        r.sicil_no.toLocaleLowerCase('tr-TR').includes(q) ||
+        r.ad_soyad.toLocaleLowerCase('tr-TR').includes(q)
+      )
+    })
+    return [...list].sort((a, b) => {
+      let cmp = 0
+      if (siralama === 'sicil_no') cmp = a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+      else if (siralama === 'rapor_gun') cmp = a.rapor_gun - b.rapor_gun
+      else cmp = a.ad_soyad.localeCompare(b.ad_soyad, 'tr')
+      return yon === 'asc' ? cmp : -cmp
+    })
+  }, [satirlar, arama, siralama, yon])
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <p className="px-4 py-2 text-sm text-slate-500">
-          Cari yıl: <strong>{yil}</strong> ({tarihTr(baslangicStr)} – {tarihTr(bitisStr)})
-        </p>
-        {satirlar.length === 0 ? (
-          <div className="px-4 py-12 text-center text-slate-500">
-            Cari yılda ({yil}) en az 1 gün Rapor veya Heyet Raporu alan Zabıta Müdürlüğü personeli bulunamadı.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200">
-                  <th className="px-4 py-3 text-left font-semibold text-slate-600 w-20">Sıra No</th>
-                  <th className="px-4 py-3 text-left font-semibold text-slate-600 w-28">Sicil No</th>
-                  <th className="px-4 py-3 text-left font-semibold text-slate-600">Adı Soyadı</th>
-                  <th className="px-4 py-3 text-right font-semibold text-slate-600 w-36">Toplam Rapor/Heyet Günü</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {satirlar.map(s => (
-                  <tr key={s.sicil_no} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-4 py-3 text-slate-600">{s.siraNo}</td>
-                    <td className="px-4 py-3 font-mono text-slate-700">{s.sicil_no}</td>
-                    <td className="px-4 py-3 font-medium text-slate-800">{s.ad_soyad}</td>
-                    <td className="px-4 py-3 text-right font-bold text-indigo-600 tabular-nums">{s.rapor_gun}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
+
+  function excelIndir() {
+    listeCsvIndir(
+      `toplam-raporlu-memurlar-${yil}`,
+      ['Sicil No', 'Adı Soyadı', 'Toplam Rapor/Heyet Günü'],
+      filtreli.map(r => [r.sicil_no, r.ad_soyad, String(r.rapor_gun)]),
+    )
+  }
+
+  const bosMetin =
+    satirlar.length === 0
+      ? `Cari yılda (${yil}) en az 1 gün Rapor veya Heyet Raporu alan Zabıta Müdürlüğü personeli bulunamadı.`
+      : arama.trim()
+        ? 'Aramaya uyan kayıt yok.'
+        : 'Kayıt bulunamadı.'
+
+  return (
+    <div className="space-y-4">
+      <SayfaBasligi baslik="Toplam Raporlu Memurlar" aciklama={aciklama}>
+        <GeriDugmesi hedef="Kesintiler" href="/kesintiler" />
+        <ExcelDugmesi onClick={excelIndir} />
+        <PdfDugmesi onClick={listeYazdir} />
+        <YazdirDugmesi onClick={listeYazdir} />
+      </SayfaBasligi>
+
+      <SaltOkunurBandi />
+
+      <AramaKutusu
+        value={arama}
+        onChange={v => {
+          setArama(v)
+          setSayfa(1)
+        }}
+        placeholder="Sicil no veya ad soyad ara…"
+      />
+
+      <ListeKarti>
+        <ListeBaslikSatiri>
+          <SiraNoTh />
+          <SiralanabilirTh
+            className="w-28"
+            aktif={siralama === 'sicil_no'}
+            yon={yon}
+            onClick={() => siralamaDegistir('sicil_no')}
+          >
+            Sicil No
+          </SiralanabilirTh>
+          <SiralanabilirTh aktif={siralama === 'ad_soyad'} yon={yon} onClick={() => siralamaDegistir('ad_soyad')}>
+            Adı Soyadı
+          </SiralanabilirTh>
+          <SiralanabilirTh
+            hiza="right"
+            className="w-40"
+            aktif={siralama === 'rapor_gun'}
+            yon={yon}
+            onClick={() => siralamaDegistir('rapor_gun')}
+          >
+            Toplam Rapor/Heyet Günü
+          </SiralanabilirTh>
+        </ListeBaslikSatiri>
+        <tbody className="divide-y divide-slate-100">
+          {sayfaSatirlari.length === 0 ? (
+            <BosListeCta colSpan={4} metin={bosMetin} />
+          ) : (
+            sayfaSatirlari.map((r, i) => (
+              <tr key={r.sicil_no} className="hover:bg-slate-50 transition-colors">
+                <td className="px-3 py-2.5 text-center tabular-nums text-slate-600">
+                  {(guvenliSayfa - 1) * sayfaBoyutu + i + 1}
+                </td>
+                <td className="px-3 py-2.5 font-mono text-xs text-slate-700">{r.sicil_no}</td>
+                <td className="px-3 py-2.5 font-medium text-slate-800">{r.ad_soyad}</td>
+                <td className="px-3 py-2.5 text-right font-bold text-indigo-600 tabular-nums">{r.rapor_gun}</td>
+              </tr>
+            ))
+          )}
+        </tbody>
+      </ListeKarti>
+
+      {filtreli.length > 0 ? (
+        <Sayfalama
+          sayfa={guvenliSayfa}
+          toplamSayfa={toplamSayfa}
+          sayfaBoyutu={sayfaBoyutu}
+          toplamKayit={filtreli.length}
+          onSayfa={setSayfa}
+          onBoyut={n => {
+            setSayfaBoyutu(n)
+            setSayfa(1)
+          }}
+        />
+      ) : null}
     </div>
   )
 }

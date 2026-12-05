@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { getAppAccess, isAdminLike } from '@/lib/app-access'
 import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
@@ -51,29 +50,12 @@ export default async function AyliktanKesmePage() {
   )
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Aylıktan Kesme İşlemleri</h1>
-          <p className="text-sm text-slate-600 mt-1 max-w-3xl">
-            Oluşturulan bordrolar burada durur. PDF, düzenleme ve işlem geçmişi satırın işlemler sütunundadır.
-          </p>
-        </div>
-        <Link
-          href="/kesintiler/ayliktan-kesme/yeni"
-          className="inline-flex items-center gap-2 rounded-lg bg-slate-800 text-white px-4 py-2 text-sm font-medium hover:bg-slate-700 transition-colors whitespace-nowrap"
-        >
-          Bordro Oluştur
-        </Link>
-      </div>
-
-      <AyliktanKesmeListeClient
-        kayitlar={kayitlar}
-        auditLoglarByRefId={auditLoglarByRefId}
-        canDelete={canDelete}
-        onSil={canDelete ? ayliktanKesmeSil : undefined}
-        imzaPersonel={imzaPersonel}
-      />
-    </div>
+    <AyliktanKesmeListeClient
+      kayitlar={kayitlar}
+      auditLoglarByRefId={auditLoglarByRefId}
+      canDelete={canDelete}
+      onSil={canDelete ? ayliktanKesmeSil : undefined}
+      imzaPersonel={imzaPersonel}
+    />
   )
 }

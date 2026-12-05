@@ -1,9 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import IzinListClient from '@/components/izin/IzinListClient'
+import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
 import { fetchAllIzinHareketleriByYil } from '@/lib/izin-hareketleri-load'
 import type { Tables } from '@/types/database'
-
-type IzinHareketi = Tables<'izin_hareketleri'>
 
 interface Props {
   searchParams: Promise<{ yil?: string }>
@@ -54,6 +53,12 @@ export default async function IzinPage({ searchParams }: Props) {
   const hakMap: Record<string, number> = {}
   ;(hakRaw ?? []).forEach(h => { hakMap[h.sicil_no] = h.kalan_gun })
 
+  const auditLoglarByRefId = await loadAuditLoglarGroupedByRefId(
+    supabase,
+    'izin_hareketleri',
+    hareketler.map(h => String(h.id)),
+  )
+
   return (
     <>
       {error && (
@@ -68,6 +73,7 @@ export default async function IzinPage({ searchParams }: Props) {
         personeller={personeller}
         izinTurleri={izinTurleri}
         hakMap={hakMap}
+        auditLoglarByRefId={auditLoglarByRefId}
       />
     </>
   )
