@@ -1,33 +1,52 @@
 'use client'
 
-import { useState, useTransition, useMemo } from 'react'
+import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import Modal from '@/components/ui/Modal'
 import { malBildirimDetayHref, malBildirimYeniKopyalaHref } from '@/lib/mal-bildirim-route'
 import DashboardAnaSayfaLink from '@/components/ui/DashboardAnaSayfaLink'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
+import { KopyalaDugmesi } from '@/components/ui/TabloIslemIkonlari'
 import {
-  CopKutusuSilDugmesi,
-  KalemDuzenleLink,
-  KopyalaDugmesi,
-  SaatGecmisDugmesi,
-} from '@/components/ui/TabloIslemIkonlari'
+  AramaKutusu,
+  BosListeCta,
+  ExcelDugmesi,
+  GeriDugmesi,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SayfaBasligi,
+  SilOnayIcerik,
+  SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
+  Th,
+  YazdirDugmesi,
+  YeniKayitDugmesi,
+} from '@/components/ui/ListeSayfasi'
 import { malAuditDegerGoster, malAuditDiffSatirlari } from '@/lib/mal-audit'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { Tables } from '@/types/database'
 
 export interface MalBildirimi {
-  id:           number
+  id: number
   public_id?: string | null
-  sicil_no:     string
-  ad_soyad?:    string | null
-  beyan_turu:   string | null
-  onay_tarihi:  string | null
+  sicil_no: string
+  ad_soyad?: string | null
+  beyan_turu: string | null
+  onay_tarihi: string | null
   son_net_maas: number | null
   kayit_zamani: string
 }
 
+type SiralamaAnahtar = 'sicil_no' | 'ad_soyad'
+
 interface Props {
   kayitlar: MalBildirimi[]
-  onSil:    (id: number) => Promise<{ hata?: string }>
+  onSil: (id: number) => Promise<{ hata?: string }>
   kullaniciModu?: boolean
   auditLoglarByRefId?: Record<string, Tables<'personel_audit_log'>[]>
 }
@@ -36,86 +55,128 @@ export default function MalClient({ kayitlar, onSil, kullaniciModu = false, audi
   const router = useRouter()
   const [arama, setArama] = useState('')
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
+  const [silinecek, setSilinecek] = useState<MalBildirimi | null>(null)
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('ad_soyad')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
   const [isPending, startTransition] = useTransition()
+
+  useListeOtomatikYenile(router, { duraklat: gecmisRefId != null || silinecek != null })
+
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) {
+      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+    setSiralama(anahtar)
+    setYon('asc')
+  }
 
   const filtreli = useMemo(() => {
     const q = arama.toLocaleLowerCase('tr-TR')
-    return kayitlar.filter(k =>
-      !q ||
-      (k.ad_soyad ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
-      k.sicil_no.toLocaleLowerCase('tr-TR').includes(q) ||
-      (k.beyan_turu ?? '').toLocaleLowerCase('tr-TR').includes(q),
+    const list = kayitlar.filter(
+      k =>
+        !q ||
+        (k.ad_soyad ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
+        k.sicil_no.toLocaleLowerCase('tr-TR').includes(q) ||
+        (k.beyan_turu ?? '').toLocaleLowerCase('tr-TR').includes(q),
     )
-  }, [kayitlar, arama])
+    return [...list].sort((a, b) => {
+      const cmp =
+        siralama === 'sicil_no'
+          ? a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+          : String(a.ad_soyad ?? '').localeCompare(String(b.ad_soyad ?? ''), 'tr')
+      return yon === 'asc' ? cmp : -cmp
+    })
+  }, [kayitlar, arama, siralama, yon])
 
-  function handleSil(id: number) {
-    if (!confirm('Bu mal beyanı kaydı silinecek. Onaylıyor musunuz?')) return
+  function silOnay() {
+    if (!silinecek) return
+    const id = silinecek.id
     startTransition(async () => {
       const r = await onSil(id)
       if (r.hata) alert(r.hata)
-      else router.refresh()
+      else {
+        setSilinecek(null)
+        router.refresh()
+      }
     })
   }
 
-  function yeniSekmedeAc() {
-    window.open('/bildirim/mal/yeni', '_blank')
+  const colSpan = kullaniciModu ? 5 : 6
+
+  function excelIndir() {
+    listeCsvIndir(
+      'mal-bildirimi',
+      ['Sicil No', 'Ad Soyad', 'Beyan Türü', 'Onay Tarihi'],
+      filtreli.map(k => [
+        k.sicil_no,
+        k.ad_soyad ?? '',
+        k.beyan_turu ?? '',
+        k.onay_tarihi ? new Date(k.onay_tarihi).toLocaleDateString('tr-TR') : '',
+      ]),
+    )
   }
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Mal Bildirimi</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Bu sayfa 3628 sayılı Kanun ile Mal Bildiriminde Bulunulması Hakkında Yönetmeliğin 18. Maddesi ve 2000/16 sayılı Başbakanlık Genelgesi hükümlerine uygun beyan verilmesi için hazırlanmıştır.
-          </p>
-          <p className="text-sm text-slate-500 mt-0.5">Taşınmaz, taşıt, banka ve diğer servet beyanları</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {kullaniciModu && <DashboardAnaSayfaLink />}
-          <button type="button" onClick={yeniSekmedeAc}
-            className="flex items-center gap-2 bg-slate-800 text-white text-sm px-4 py-2 rounded-lg hover:bg-slate-700 transition-colors font-medium">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            Yeni Beyan
-          </button>
-        </div>
-      </div>
+      <SayfaBasligi
+        baslik="Mal Bildirimi"
+        aciklama="3628 sayılı Kanun ve ilgili mevzuat kapsamında servet beyanları"
+      >
+        <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
+        <ExcelDugmesi onClick={excelIndir} />
+        <PdfDugmesi onClick={listeYazdir} />
+        <YazdirDugmesi onClick={listeYazdir} />
+        {kullaniciModu ? <DashboardAnaSayfaLink /> : null}
+        {!kullaniciModu ? (
+          <YeniKayitDugmesi etiket="Yeni Beyan" href="/bildirim/mal/yeni" yeniSekme />
+        ) : null}
+      </SayfaBasligi>
 
-      <div className="mb-4">
-        <input value={arama} onChange={e => setArama(e.target.value)}
-          placeholder="Ad, sicil veya beyan türü ara…"
-          className="w-full max-w-sm px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
-      </div>
+      <AramaKutusu value={arama} onChange={setArama} placeholder="Ad, sicil veya beyan türü ara…" />
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 w-20">Sıra No</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 w-32">Sicil No</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600">Ad Soyad</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 w-44">Beyan Türü</th>
-              <th className="text-center px-4 py-3 font-semibold text-slate-600 w-28">Onay Tarihi</th>
-              {!kullaniciModu && (
-                <th className="text-center px-4 py-3 font-semibold text-slate-600 w-28">İşlem</th>
-              )}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {filtreli.length === 0 && (
-              <tr><td colSpan={kullaniciModu ? 5 : 6} className="text-center py-14 text-slate-400">Kayıt bulunamadı.</td></tr>
-            )}
-            {filtreli.map((kayit, idx) => {
-              const refId = String(kayit.id)
-              const auditLoglar = auditLoglarByRefId[refId] ?? []
-              const duzenleHref = `${malBildirimDetayHref(kayit)}/duzenle`
-              return (
+      <ListeKarti>
+        <ListeBaslikSatiri>
+          <SiraNoTh />
+          <SiralanabilirTh
+            className="w-32"
+            aktif={siralama === 'sicil_no'}
+            yon={yon}
+            onClick={() => siralamaDegistir('sicil_no')}
+          >
+            Sicil No
+          </SiralanabilirTh>
+          <SiralanabilirTh aktif={siralama === 'ad_soyad'} yon={yon} onClick={() => siralamaDegistir('ad_soyad')}>
+            Ad Soyad
+          </SiralanabilirTh>
+          <Th className="w-44">Beyan Türü</Th>
+          <Th hiza="center" className="w-28">
+            Onay Tarihi
+          </Th>
+          {!kullaniciModu ? <IslemlerTh /> : null}
+        </ListeBaslikSatiri>
+        <tbody className="divide-y divide-slate-100">
+          {filtreli.length === 0 ? (
+            <BosListeCta
+              colSpan={colSpan}
+              metin="Kayıt bulunamadı."
+              dugme={
+                !kullaniciModu ? (
+                  <YeniKayitDugmesi etiket="Yeni Beyan" href="/bildirim/mal/yeni" yeniSekme />
+                ) : undefined
+              }
+            />
+          ) : null}
+          {filtreli.map((kayit, idx) => {
+            const refId = String(kayit.id)
+            const auditLoglar = auditLoglarByRefId[refId] ?? []
+            const duzenleHref = `${malBildirimDetayHref(kayit)}/duzenle`
+            const detayHref = malBildirimDetayHref(kayit)
+            return (
               <tr
                 key={kayit.id}
                 className="hover:bg-slate-50 transition-colors cursor-pointer"
-                onClick={() => router.push(malBildirimDetayHref(kayit))}
+                onClick={() => router.push(detayHref)}
               >
                 <td className="px-4 py-3 text-slate-500 tabular-nums">{idx + 1}</td>
                 <td className="px-4 py-3 font-mono text-xs text-slate-500">{kayit.sicil_no}</td>
@@ -125,41 +186,47 @@ export default function MalClient({ kayitlar, onSil, kullaniciModu = false, audi
                     <span className="inline-flex px-2 py-0.5 bg-amber-50 text-amber-700 rounded text-xs font-medium">
                       {kayit.beyan_turu}
                     </span>
-                  ) : '—'}
+                  ) : (
+                    '—'
+                  )}
                 </td>
                 <td className="px-4 py-3 text-center text-xs text-slate-500 tabular-nums">
                   {kayit.onay_tarihi ? new Date(kayit.onay_tarihi).toLocaleDateString('tr-TR') : '—'}
                 </td>
-                {!kullaniciModu && (
-                <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
-                  <div className="flex items-center justify-center gap-1">
-                    <SaatGecmisDugmesi
-                      sayi={auditLoglar.length}
-                      onClick={() => setGecmisRefId(refId)}
-                      title="Mal beyanı değişiklik geçmişi"
-                    />
-                    <KopyalaDugmesi
-                      title="Mal beyanını kopyala"
-                      onClick={() => router.push(malBildirimYeniKopyalaHref(kayit))}
-                    />
-                    <KalemDuzenleLink
-                      href={duzenleHref}
-                      title="Düzenle"
-                      onClick={e => e.stopPropagation()}
-                    />
-                    <CopKutusuSilDugmesi
-                      onClick={() => handleSil(kayit.id)}
-                      disabled={isPending}
-                      title="Sil"
-                    />
-                  </div>
-                </td>
-                )}
+                {!kullaniciModu ? (
+                  <IslemlerHucresi
+                    gecmis={{
+                      sayi: auditLoglar.length,
+                      onClick: () => setGecmisRefId(refId),
+                      title: 'Mal beyanı değişiklik geçmişi',
+                    }}
+                    duzenle={{ href: duzenleHref, title: 'Düzenle', yeniSekme: true }}
+                    detay={{ href: detayHref, title: 'Detay', yeniSekme: true }}
+                    ek={
+                      <KopyalaDugmesi
+                        title="Mal beyanını kopyala"
+                        onClick={() => router.push(malBildirimYeniKopyalaHref(kayit))}
+                      />
+                    }
+                    sil={{ onClick: () => setSilinecek(kayit), disabled: isPending, title: 'Sil' }}
+                  />
+                ) : null}
               </tr>
-            )})}
-          </tbody>
-        </table>
-      </div>
+            )
+          })}
+        </tbody>
+      </ListeKarti>
+
+      <Modal open={silinecek != null} onClose={() => setSilinecek(null)} title="Kaydı Sil" size="sm">
+        {silinecek ? (
+          <SilOnayIcerik
+            kayitAdi={silinecek.ad_soyad ?? silinecek.sicil_no}
+            onIptal={() => setSilinecek(null)}
+            onOnay={silOnay}
+            yukleniyor={isPending}
+          />
+        ) : null}
+      </Modal>
 
       <AuditGecmisPanel
         acik={gecmisRefId != null}

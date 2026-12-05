@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useMemo, useRef, useState, useTransition } from 'react'
 import Modal from '@/components/ui/Modal'
+import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
 import {
   BosListeCta,
@@ -21,6 +22,7 @@ import {
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
+import { tanimGostergeAuditDegerGoster, tanimGostergeAuditDiffSatirlari } from '@/lib/tanim-gosterge-audit'
 import type { Tables } from '@/types/database'
 import { gostergeGuncelle, gostergeToggleAktif } from '@/app/(dashboard)/tanimlar/gosterge/actions'
 
@@ -31,17 +33,26 @@ const KADEME_SEC = Array.from({ length: 9 }, (_, i) => i + 1)
 
 type SiralamaAnahtar = 'gosterge' | 'durum'
 
-export default function GostergeTanimClient({ data }: { data: GostergeRow[] }) {
+export default function GostergeTanimClient({
+  data,
+  auditLoglarByRefId = {},
+}: {
+  data: GostergeRow[]
+  auditLoglarByRefId?: Record<string, Tables<'personel_audit_log'>[]>
+}) {
   const router = useRouter()
   const saltOkunur = useTanimlarSaltOkunur()
   const formRef = useRef<HTMLFormElement>(null)
   const [duzenleSatir, setDuzenleSatir] = useState<GostergeRow | null>(null)
+  const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
   const [sunuciHata, setSunuciHata] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const [siralama, setSiralama] = useState<SiralamaAnahtar>('gosterge')
   const [yon, setYon] = useState<SiralamaYon>('asc')
 
   useListeOtomatikYenile(router, { duraklat: !!duzenleSatir })
+
+  const gecmisLoglar = gecmisRefId ? auditLoglarByRefId[gecmisRefId] ?? [] : []
 
   const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
     if (siralama === anahtar) {
@@ -136,6 +147,10 @@ export default function GostergeTanimClient({ data }: { data: GostergeRow[] }) {
                   </span>
                 </td>
                 <IslemlerHucresi
+                  gecmis={{
+                    sayi: (auditLoglarByRefId[String(row.id)] ?? []).length,
+                    onClick: () => setGecmisRefId(String(row.id)),
+                  }}
                   duzenle={
                     saltOkunur
                       ? undefined
@@ -247,6 +262,15 @@ export default function GostergeTanimClient({ data }: { data: GostergeRow[] }) {
           </form>
         )}
       </Modal>
+
+      <AuditGecmisPanel
+        acik={gecmisRefId != null}
+        onKapat={() => setGecmisRefId(null)}
+        auditLoglar={gecmisLoglar}
+        baslik="Gösterge tanımı — işlem geçmişi"
+        diffSatirlari={tanimGostergeAuditDiffSatirlari}
+        degerGoster={tanimGostergeAuditDegerGoster}
+      />
     </div>
   )
 }

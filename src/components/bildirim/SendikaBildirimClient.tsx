@@ -4,8 +4,28 @@ import { useState, useTransition, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
-import { CopKutusuSilDugmesi, KalemDuzenleDugmesi, SaatGecmisDugmesi } from '@/components/ui/TabloIslemIkonlari'
+import {
+  AramaKutusu,
+  BosListeCta,
+  ExcelDugmesi,
+  GeriDugmesi,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SayfaBasligi,
+  SilOnayIcerik,
+  SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
+  Th,
+  YazdirDugmesi,
+  YeniKayitDugmesi,
+} from '@/components/ui/ListeSayfasi'
 import { useIntradaTabRefresh } from '@/lib/intrada-tab-sync'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import { sendikaAuditDegerGoster, sendikaAuditDiffSatirlari } from '@/lib/sendika-audit'
 import { sortBildirimSendikaList } from '@/lib/sendika-sira'
 import type { SendikaStatuGrubu } from '@/lib/sendika-statu'
@@ -90,7 +110,23 @@ export default function SendikaBildirimClient({
   const [istifaKayit, setIstifaKayit] = useState<SendikaKayit | null>(null)
   const [istifaTarih, setIstifaTarih] = useState('')
   const [istifaHata, setIstifaHata] = useState<string | null>(null)
+  const [silinecek, setSilinecek] = useState<SendikaKayit | null>(null)
+  const [siralama, setSiralama] = useState<'sicil_no' | 'ad_soyad'>('ad_soyad')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
   const [isPending, startTransition] = useTransition()
+
+  useListeOtomatikYenile(router, {
+    duraklat: formAcik || istifaKayit != null || gecmisRefId != null || silinecek != null,
+  })
+
+  const siralamaDegistir = (anahtar: 'sicil_no' | 'ad_soyad') => {
+    if (siralama === anahtar) {
+      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+    setSiralama(anahtar)
+    setYon('asc')
+  }
 
   const filtreli = useMemo(() => {
     const q = arama.toLocaleLowerCase('tr-TR')
@@ -101,8 +137,18 @@ export default function SendikaBildirimClient({
         k.sicil_no.toLocaleLowerCase('tr-TR').includes(q) ||
         (k.kisa_ad ?? '').toLocaleLowerCase('tr-TR').includes(q),
     )
-    return sortBildirimSendikaList(filtered)
-  }, [kayitlar, arama])
+    const sorted = sortBildirimSendikaList(filtered)
+    if (siralama === 'sicil_no') {
+      return [...sorted].sort((a, b) => {
+        const cmp = a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+        return yon === 'asc' ? cmp : -cmp
+      })
+    }
+    return [...sorted].sort((a, b) => {
+      const cmp = String(a.ad_soyad ?? '').localeCompare(String(b.ad_soyad ?? ''), 'tr')
+      return yon === 'asc' ? cmp : -cmp
+    })
+  }, [kayitlar, arama, siralama, yon])
 
   function duzenleAc(k: SendikaKayit) {
     setSecili(k)
@@ -155,65 +201,66 @@ export default function SendikaBildirimClient({
     })
   }
 
-  function handleSil(id: number) {
-    if (!confirm('Bu kayıt silinecek. Onaylıyor musunuz?')) return
+  function silOnay() {
+    if (!silinecek) return
+    const id = silinecek.id
     startTransition(async () => {
       const res = await onSil(id)
       if (res.hata) alert(res.hata)
+      else setSilinecek(null)
     })
+  }
+
+  function excelIndir() {
+    listeCsvIndir(
+      'sendika-bildirimi',
+      ['Sicil No', 'Ad Soyad', 'Sendika'],
+      filtreli.map(k => [k.sicil_no, k.ad_soyad ?? '', k.kisa_ad ?? '']),
+    )
   }
 
   const k = secili
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Sendika Bildirimi</h1>
-          <p className="text-sm text-slate-500 mt-0.5 max-w-xl">
-            Aktif üyelikler. İşlemler sütunundaki kırmızı ok, üyeliği seçilen tarihte kapatır; dilekçe kaydı açmaz.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => window.open('/bildirim/sendika/yeni', '_blank')}
-          className="flex items-center gap-2 bg-slate-800 text-white text-sm px-4 py-2 rounded-lg hover:bg-slate-700 transition-colors font-medium"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-          Yeni Kayıt
-        </button>
-      </div>
+      <SayfaBasligi
+        baslik="Sendika Bildirimi"
+        aciklama="Aktif üyelikler. Kırmızı ok üyeliği seçilen tarihte kapatır; dilekçe kaydı açmaz."
+      >
+        <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
+        <ExcelDugmesi onClick={excelIndir} />
+        <PdfDugmesi onClick={listeYazdir} />
+        <YazdirDugmesi onClick={listeYazdir} />
+        <YeniKayitDugmesi etiket="Yeni Kayıt" href="/bildirim/sendika/yeni" yeniSekme />
+      </SayfaBasligi>
 
-      <div className="mb-4">
-        <input
-          value={arama}
-          onChange={e => setArama(e.target.value)}
-          placeholder="Ad, sicil veya sendika ara…"
-          className="w-full max-w-sm px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
-        />
-      </div>
+      <AramaKutusu value={arama} onChange={setArama} placeholder="Ad, sicil veya sendika ara…" />
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden overflow-x-auto">
-        <table className="w-full text-sm min-w-[720px]">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 w-20">Sıra No</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 w-32">Sicil No</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600">Ad Soyad</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 w-48">Sendika Kısa Adı</th>
-              <th className="text-center px-4 py-3 font-semibold text-slate-600 w-36">İşlem</th>
-            </tr>
-          </thead>
+      <ListeKarti>
+          <ListeBaslikSatiri>
+            <SiraNoTh />
+            <SiralanabilirTh
+              className="w-32"
+              aktif={siralama === 'sicil_no'}
+              yon={yon}
+              onClick={() => siralamaDegistir('sicil_no')}
+            >
+              Sicil No
+            </SiralanabilirTh>
+            <SiralanabilirTh aktif={siralama === 'ad_soyad'} yon={yon} onClick={() => siralamaDegistir('ad_soyad')}>
+              Ad Soyad
+            </SiralanabilirTh>
+            <Th className="w-48">Sendika Kısa Adı</Th>
+            <IslemlerTh />
+          </ListeBaslikSatiri>
           <tbody className="divide-y divide-slate-100">
-            {filtreli.length === 0 && (
-              <tr>
-                <td colSpan={5} className="text-center py-14 text-slate-400">
-                  Kayıt bulunamadı.
-                </td>
-              </tr>
-            )}
+            {filtreli.length === 0 ? (
+              <BosListeCta
+                colSpan={5}
+                metin="Kayıt bulunamadı."
+                dugme={<YeniKayitDugmesi etiket="Yeni Kayıt" href="/bildirim/sendika/yeni" yeniSekme />}
+              />
+            ) : null}
             {filtreli.map((row, idx) => {
               const refId = String(row.id)
               const auditLoglar = auditLoglarByRefId[refId] ?? []
@@ -227,14 +274,14 @@ export default function SendikaBildirimClient({
                       {row.kisa_ad ?? '—'}
                     </span>
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center justify-center gap-1">
-                      <SaatGecmisDugmesi
-                        sayi={auditLoglar.length}
-                        onClick={() => setGecmisRefId(refId)}
-                        title="Sendika kaydı değişiklik geçmişi"
-                      />
-                      <KalemDuzenleDugmesi onClick={() => duzenleAc(row)} title="Düzenle" />
+                  <IslemlerHucresi
+                    gecmis={{
+                      sayi: auditLoglar.length,
+                      onClick: () => setGecmisRefId(refId),
+                      title: 'Sendika kaydı değişiklik geçmişi',
+                    }}
+                    duzenle={{ onClick: () => duzenleAc(row), title: 'Düzenle' }}
+                    ek={
                       <IstifaOkDugmesi
                         disabled={isPending}
                         onClick={() => {
@@ -243,15 +290,25 @@ export default function SendikaBildirimClient({
                           setIstifaHata(null)
                         }}
                       />
-                      <CopKutusuSilDugmesi onClick={() => handleSil(row.id)} disabled={isPending} title="Sil" />
-                    </div>
-                  </td>
+                    }
+                    sil={{ onClick: () => setSilinecek(row), disabled: isPending, title: 'Sil' }}
+                  />
                 </tr>
               )
             })}
           </tbody>
-        </table>
-      </div>
+      </ListeKarti>
+
+      <Modal open={silinecek != null} onClose={() => setSilinecek(null)} title="Kaydı Sil" size="sm">
+        {silinecek ? (
+          <SilOnayIcerik
+            kayitAdi={silinecek.ad_soyad ?? silinecek.sicil_no}
+            onIptal={() => setSilinecek(null)}
+            onOnay={silOnay}
+            yukleniyor={isPending}
+          />
+        ) : null}
+      </Modal>
 
       <Modal open={formAcik && !!k} onClose={kapat} title="Kayıt Düzenle" size="lg">
         {k && (

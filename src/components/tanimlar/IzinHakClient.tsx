@@ -3,6 +3,7 @@
 import { Suspense, useMemo, useRef, useState, useTransition } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
+import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
 import {
   AlanEtiketi,
@@ -22,6 +23,7 @@ import {
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
+import { tanimIzinHakAuditDegerGoster, tanimIzinHakAuditDiffSatirlari } from '@/lib/tanim-izin-hak-audit'
 import type { Tables } from '@/types/database'
 
 type IzinHak = Tables<'tanim_izin_hak'>
@@ -30,6 +32,7 @@ type SiralamaAnahtar = 'statu' | 'durum'
 
 interface Props {
   data: IzinHak[]
+  auditLoglarByRefId?: Record<string, Tables<'personel_audit_log'>[]>
   statuler: string[]
   onAdd: (fd: FormData) => Promise<{ hata?: string }>
   onUpdate: (id: number, fd: FormData) => Promise<{ hata?: string }>
@@ -44,7 +47,7 @@ export default function IzinHakClient(props: Props) {
   )
 }
 
-function IzinHakClientIc({ data, statuler, onAdd, onUpdate, onToggle }: Props) {
+function IzinHakClientIc({ data, auditLoglarByRefId = {}, statuler, onAdd, onUpdate, onToggle }: Props) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -53,6 +56,7 @@ function IzinHakClientIc({ data, statuler, onAdd, onUpdate, onToggle }: Props) {
   const [isPending, startTransition] = useTransition()
   const [siralama, setSiralama] = useState<SiralamaAnahtar>('statu')
   const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
 
   const yeniMod = !saltOkunur && searchParams.get('yeni') === '1'
@@ -62,6 +66,7 @@ function IzinHakClientIc({ data, statuler, onAdd, onUpdate, onToggle }: Props) {
     return data.find(d => String(d.id) === duzenleId) ?? null
   }, [data, duzenleId, saltOkunur])
   const modalAcik = yeniMod || secili != null
+  const gecmisLoglar = gecmisRefId ? auditLoglarByRefId[gecmisRefId] ?? [] : []
 
   useListeOtomatikYenile(router, { duraklat: modalAcik })
 
@@ -189,6 +194,10 @@ function IzinHakClientIc({ data, statuler, onAdd, onUpdate, onToggle }: Props) {
                 </button>
               </td>
               <IslemlerHucresi
+                gecmis={{
+                  sayi: (auditLoglarByRefId[String(h.id)] ?? []).length,
+                  onClick: () => setGecmisRefId(String(h.id)),
+                }}
                 duzenle={
                   saltOkunur
                     ? undefined
@@ -280,6 +289,15 @@ function IzinHakClientIc({ data, statuler, onAdd, onUpdate, onToggle }: Props) {
           />
         </form>
       </Modal>
+
+      <AuditGecmisPanel
+        acik={gecmisRefId != null}
+        onKapat={() => setGecmisRefId(null)}
+        auditLoglar={gecmisLoglar}
+        baslik="İzin hakkı — işlem geçmişi"
+        diffSatirlari={tanimIzinHakAuditDiffSatirlari}
+        degerGoster={tanimIzinHakAuditDegerGoster}
+      />
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
 import GostergeTanimClient from '@/components/tanimlar/GostergeTanimClient'
 import type { Tables } from '@/types/database'
 
@@ -14,6 +15,8 @@ export default async function GostergeTanimPage() {
     .order('id')
 
   const kayitlar: GostergeRow[] = data ?? []
+  const ids = kayitlar.map(r => String(r.id))
+  const auditLoglarByRefId = await loadAuditLoglarGroupedByRefId(supabase, 'tanim_gosterge', ids)
 
   return (
     <>
@@ -22,7 +25,7 @@ export default async function GostergeTanimPage() {
           Veri yüklenirken hata: {error.message}
         </div>
       )}
-      <GostergeTanimClient data={kayitlar} />
+      <GostergeTanimClient data={kayitlar} auditLoglarByRefId={auditLoglarByRefId} />
     </>
   )
 }

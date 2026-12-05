@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
 import DereceYukseltmeClient, {
   type DereceYukseltmeListeSatir,
 } from '@/components/bildirim/DereceYukseltmeClient'
@@ -101,5 +102,11 @@ export default async function DereceYukseltmePage() {
     }
   })
 
-  return <DereceYukseltmeClient kayitlar={kayitlar} />
+  const auditLoglarByRefId = await loadAuditLoglarGroupedByRefId(
+    supabase,
+    'derece_yukseltme_hesap',
+    kayitlar.map(k => String(k.id)),
+  )
+
+  return <DereceYukseltmeClient kayitlar={kayitlar} auditLoglarByRefId={auditLoglarByRefId} />
 }

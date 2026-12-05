@@ -3,6 +3,7 @@
 import { Suspense, useMemo, useRef, useState, useTransition } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
+import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
 import {
   BosListeCta,
@@ -21,6 +22,8 @@ import {
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
+import { tanimSirketAuditDegerGoster, tanimSirketAuditDiffSatirlari } from '@/lib/tanim-sirket-audit'
+import type { Tables } from '@/types/database'
 import type { SirketKayit } from '@/app/(dashboard)/tanimlar/sirket/page'
 
 export type SirketYerleskeEsleme = {
@@ -43,6 +46,7 @@ type YerleskeFormSatir = {
 
 interface Props {
   data: SirketKayit[]
+  auditLoglarByRefId?: Record<string, Tables<'personel_audit_log'>[]>
   yerleskeSecenekleri: YerleskeSecenek[]
   onAdd: (formData: FormData) => Promise<{ hata?: string }>
   onUpdate: (id: number, formData: FormData) => Promise<{ hata?: string }>
@@ -198,6 +202,7 @@ export default function SirketTanimClient(props: Props) {
 
 function SirketTanimClientIc({
   data,
+  auditLoglarByRefId = {},
   yerleskeSecenekleri,
   onAdd,
   onUpdate,
@@ -211,6 +216,7 @@ function SirketTanimClientIc({
   const [isPending, startTransition] = useTransition()
   const [siralama, setSiralama] = useState<SiralamaAnahtar>('sirket_adi')
   const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
 
   const yeniMod = !saltOkunur && searchParams.get('yeni') === '1'
   const duzenleId = searchParams.get('duzenle')
@@ -219,6 +225,7 @@ function SirketTanimClientIc({
     return data.find(d => String(d.id) === duzenleId) ?? null
   }, [data, duzenleId, saltOkunur])
   const modalAcik = yeniMod || secili != null
+  const gecmisLoglar = gecmisRefId ? auditLoglarByRefId[gecmisRefId] ?? [] : []
 
   useListeOtomatikYenile(router, { duraklat: modalAcik })
 
@@ -318,6 +325,10 @@ function SirketTanimClientIc({
                   </button>
                 </td>
                 <IslemlerHucresi
+                  gecmis={{
+                    sayi: (auditLoglarByRefId[String(item.id)] ?? []).length,
+                    onClick: () => setGecmisRefId(String(item.id)),
+                  }}
                   duzenle={
                     saltOkunur
                       ? undefined
@@ -351,6 +362,15 @@ function SirketTanimClientIc({
           />
         ) : null}
       </Modal>
+
+      <AuditGecmisPanel
+        acik={gecmisRefId != null}
+        onKapat={() => setGecmisRefId(null)}
+        auditLoglar={gecmisLoglar}
+        baslik="Şirket tanımı — işlem geçmişi"
+        diffSatirlari={tanimSirketAuditDiffSatirlari}
+        degerGoster={tanimSirketAuditDegerGoster}
+      />
     </div>
   )
 }

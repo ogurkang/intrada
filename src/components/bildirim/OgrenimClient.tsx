@@ -2,10 +2,32 @@
 
 import { useState, useTransition, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import Modal from '@/components/ui/Modal'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import OgrenimIsaretAciklama from '@/components/bildirim/OgrenimIsaretAciklama'
-import { CopKutusuSilDugmesi, KalemDuzenleDugmesi, SaatGecmisDugmesi } from '@/components/ui/TabloIslemIkonlari'
+import {
+  AramaKutusu,
+  BosListeCta,
+  ExcelDugmesi,
+  GeriDugmesi,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SayfaBasligi,
+  SekmeCubugu,
+  SilOnayIcerik,
+  SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
+  Th,
+  YazdirDugmesi,
+  YeniKayitDugmesi,
+} from '@/components/ui/ListeSayfasi'
 import { useIntradaTabRefresh } from '@/lib/intrada-tab-sync'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import { ogrenimAuditDegerGoster, ogrenimAuditDiffSatirlari } from '@/lib/ogrenim-audit'
 import { sortBildirimOgrenimList } from '@/lib/ogrenim-sira'
 import type { OgrenimTopluSatir } from '@/app/(dashboard)/bildirim/ogrenim/actions'
@@ -115,17 +137,31 @@ export default function OgrenimClient({
   const [sekme, setSekme] = useState<'liste' | 'toplu'>('liste')
   const [topluMesaj, setTopluMesaj] = useState<string | null>(null)
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
+  const [silinecek, setSilinecek] = useState<Ogrenim | null>(null)
+  const [siralama, setSiralama] = useState<'sicil_no' | 'ad_soyad'>('ad_soyad')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
   const [isPending, startTransition] = useTransition()
   const [toplu, setToplu] = useState(() => topluBaslangic(kayitlar))
+
+  useListeOtomatikYenile(router, { duraklat: gecmisRefId != null || silinecek != null })
 
   useEffect(() => {
     setToplu(topluBaslangic(kayitlar))
   }, [kayitlar])
 
+  const siralamaDegistir = (anahtar: 'sicil_no' | 'ad_soyad') => {
+    if (siralama === anahtar) {
+      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+    setSiralama(anahtar)
+    setYon('asc')
+  }
+
   const filtreli = useMemo(() => {
     const q = arama.toLocaleLowerCase('tr-TR')
     const filtered = kayitlar.filter(
-      (k) =>
+      k =>
         !q ||
         (k.ad_soyad ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
         (k.tckn ?? '').includes(q) ||
@@ -134,21 +170,40 @@ export default function OgrenimClient({
         k.sicil_no.toLocaleLowerCase('tr-TR').includes(q) ||
         (k.ogrenim_turu ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
         (k.okul_adi ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
-        (k.meslegi ?? '').toLocaleLowerCase('tr-TR').includes(q)
+        (k.meslegi ?? '').toLocaleLowerCase('tr-TR').includes(q),
     )
-    return sortBildirimOgrenimList(filtered)
-  }, [kayitlar, arama])
+    const sorted = sortBildirimOgrenimList(filtered)
+    return [...sorted].sort((a, b) => {
+      const cmp =
+        siralama === 'sicil_no'
+          ? a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+          : String(a.ad_soyad ?? '').localeCompare(String(b.ad_soyad ?? ''), 'tr')
+      return yon === 'asc' ? cmp : -cmp
+    })
+  }, [kayitlar, arama, siralama, yon])
 
-  function duzenleAc(k: Ogrenim) {
-    window.open(`/bildirim/ogrenim/${k.id}/duzenle`, '_blank')
-  }
-
-  function handleSil(id: number) {
-    if (!confirm('Bu kayıt silinecek. Onaylıyor musunuz?')) return
+  function silOnay() {
+    if (!silinecek) return
+    const id = silinecek.id
     startTransition(async () => {
       const res = await onSil(id)
       if (res.hata) alert(res.hata)
+      else setSilinecek(null)
     })
+  }
+
+  function excelIndir() {
+    listeCsvIndir(
+      'ogrenim-bildirimi',
+      ['Sicil No', 'Ad Soyad', 'Öğrenim Türü', 'Okul', 'Meslek'],
+      filtreli.map(k => [
+        k.sicil_no,
+        k.ad_soyad ?? '',
+        k.ogrenim_turu ?? '',
+        k.okul_adi ?? '',
+        k.meslegi ?? '',
+      ]),
+    )
   }
 
   function handleTopluKaydet() {
@@ -194,55 +249,34 @@ export default function OgrenimClient({
     })
   }
 
+  const listeColSpan = sekme === 'liste' ? 13 : 12
+
   return (
     <div>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Öğrenim Bildirimi</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Personel öğrenim ve diploma kayıtları</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex bg-slate-100 rounded-lg p-1 gap-1">
-            <button
-              type="button"
-              className={`px-4 py-1.5 text-sm rounded-md ${sekme === 'liste' ? 'bg-white shadow' : ''}`}
-              onClick={() => setSekme('liste')}
-            >
-              Kayıt Listesi
-            </button>
-            <button
-              type="button"
-              className={`px-4 py-1.5 text-sm rounded-md ${sekme === 'toplu' ? 'bg-white shadow' : ''}`}
-              onClick={() => setSekme('toplu')}
-            >
-              Toplu Güncelle
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              window.open('/bildirim/ogrenim/yeni', '_blank')
-            }}
-            className="flex items-center gap-2 bg-slate-800 text-white text-sm px-4 py-2 rounded-lg hover:bg-slate-700 transition-colors font-medium"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            Yeni Kayıt
-          </button>
-        </div>
-      </div>
+      <SayfaBasligi baslik="Öğrenim Bildirimi" aciklama="Personel öğrenim ve diploma kayıtları">
+        <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
+        <ExcelDugmesi onClick={excelIndir} />
+        <PdfDugmesi onClick={listeYazdir} />
+        <YazdirDugmesi onClick={listeYazdir} />
+        <YeniKayitDugmesi etiket="Yeni Kayıt" href="/bildirim/ogrenim/yeni" yeniSekme />
+      </SayfaBasligi>
 
-      {sekme === 'liste' && (
-        <div className="mb-4">
-          <input
-            value={arama}
-            onChange={(e) => setArama(e.target.value)}
-            placeholder="Ad, sicil, ünvan, öğrenim türü, okul veya meslek ara…"
-            className="w-full max-w-sm px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
-          />
-        </div>
-      )}
+      <SekmeCubugu
+        sekmeler={[
+          { id: 'liste', etiket: 'Kayıt Listesi' },
+          { id: 'toplu', etiket: 'Toplu Güncelle' },
+        ]}
+        aktif={sekme}
+        onChange={id => setSekme(id as 'liste' | 'toplu')}
+      />
+
+      {sekme === 'liste' ? (
+        <AramaKutusu
+          value={arama}
+          onChange={setArama}
+          placeholder="Ad, sicil, ünvan, öğrenim türü, okul veya meslek ara…"
+        />
+      ) : null}
 
       {sekme === 'toplu' && (
         <div className="flex items-center justify-between mb-4">
@@ -259,41 +293,58 @@ export default function OgrenimClient({
       )}
       {topluMesaj && <p className="mb-4 text-sm text-slate-700 bg-slate-50 px-3 py-2 rounded-lg">{topluMesaj}</p>}
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden overflow-x-auto">
-        <table className="w-full text-sm min-w-[1180px]">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 w-20">Sıra No</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 w-32">Sicil No</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600">Ad Soyad</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 min-w-[8rem]">Kadro Ünvanı</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 min-w-[8rem]">Görev Ünvanı</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 w-36">Öğrenim Türü</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 min-w-[12rem]">{OGRENIM_YERI_BASLIK}</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 w-28">Mesleği</th>
-              <th className="text-center px-4 py-3 font-semibold text-slate-600 w-28">Mezuniyet Tarihi</th>
-              <th className="text-center px-4 py-3 font-semibold text-slate-600 w-24">
-                <span className="inline-flex items-center gap-1">Varsayılan <OgrenimIsaretAciklama tur="varsayilan" /></span>
-              </th>
-              <th className="text-center px-4 py-3 font-semibold text-slate-600 w-28">
-                <span className="inline-flex items-center gap-1">Kadrosu İle İlgili <OgrenimIsaretAciklama tur="kadrosu_ile_ilgili" /></span>
-              </th>
-              <th className="text-center px-4 py-3 font-semibold text-slate-600 w-28">
-                <span className="inline-flex items-center gap-1">Teknik Öğrenim <OgrenimIsaretAciklama tur="teknik_ogrenim" /></span>
-              </th>
-              {sekme === 'liste' && (
-                <th className="text-center px-4 py-3 font-semibold text-slate-600 w-28">İşlem</th>
-              )}
-            </tr>
-          </thead>
+      <div className="overflow-x-auto">
+      <ListeKarti>
+          <ListeBaslikSatiri>
+            <SiraNoTh />
+            <SiralanabilirTh
+              className="w-32"
+              aktif={siralama === 'sicil_no'}
+              yon={yon}
+              onClick={() => siralamaDegistir('sicil_no')}
+            >
+              Sicil No
+            </SiralanabilirTh>
+            <SiralanabilirTh aktif={siralama === 'ad_soyad'} yon={yon} onClick={() => siralamaDegistir('ad_soyad')}>
+              Ad Soyad
+            </SiralanabilirTh>
+            <Th className="min-w-[8rem]">Kadro Ünvanı</Th>
+            <Th className="min-w-[8rem]">Görev Ünvanı</Th>
+            <Th className="w-36">Öğrenim Türü</Th>
+            <Th className="min-w-[12rem]">{OGRENIM_YERI_BASLIK}</Th>
+            <Th className="w-28">Mesleği</Th>
+            <Th hiza="center" className="w-28">
+              Mezuniyet Tarihi
+            </Th>
+            <Th hiza="center" className="w-24">
+              <span className="inline-flex items-center gap-1">
+                Varsayılan <OgrenimIsaretAciklama tur="varsayilan" />
+              </span>
+            </Th>
+            <Th hiza="center" className="w-28">
+              <span className="inline-flex items-center gap-1">
+                Kadrosu İle İlgili <OgrenimIsaretAciklama tur="kadrosu_ile_ilgili" />
+              </span>
+            </Th>
+            <Th hiza="center" className="w-28">
+              <span className="inline-flex items-center gap-1">
+                Teknik Öğrenim <OgrenimIsaretAciklama tur="teknik_ogrenim" />
+              </span>
+            </Th>
+            {sekme === 'liste' ? <IslemlerTh /> : null}
+          </ListeBaslikSatiri>
           <tbody className="divide-y divide-slate-100">
-            {(sekme === 'liste' ? filtreli : kayitlar).length === 0 && (
-              <tr>
-                <td colSpan={sekme === 'liste' ? 13 : 12} className="text-center py-14 text-slate-400">
-                  Kayıt bulunamadı.
-                </td>
-              </tr>
-            )}
+            {(sekme === 'liste' ? filtreli : kayitlar).length === 0 ? (
+              <BosListeCta
+                colSpan={listeColSpan}
+                metin="Kayıt bulunamadı."
+                dugme={
+                  sekme === 'liste' ? (
+                    <YeniKayitDugmesi etiket="Yeni Kayıt" href="/bildirim/ogrenim/yeni" yeniSekme />
+                  ) : undefined
+                }
+              />
+            ) : null}
             {(sekme === 'liste' ? filtreli : kayitlar).map((row, idx) => {
               const vars = row.varsayilan ?? row.aktif
               const refId = String(row.id)
@@ -431,29 +482,38 @@ export default function OgrenimClient({
                       </td>
                     </>
                   )}
-                  {sekme === 'liste' && (
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-center gap-1">
-                        <SaatGecmisDugmesi
-                          sayi={auditLoglar.length}
-                          onClick={() => setGecmisRefId(refId)}
-                          title="Öğrenim kaydı değişiklik geçmişi"
-                        />
-                        <KalemDuzenleDugmesi onClick={() => duzenleAc(row)} title="Düzenle" />
-                        <CopKutusuSilDugmesi
-                          onClick={() => handleSil(row.id)}
-                          disabled={isPending}
-                          title="Sil"
-                        />
-                      </div>
-                    </td>
-                  )}
+                  {sekme === 'liste' ? (
+                    <IslemlerHucresi
+                      gecmis={{
+                        sayi: auditLoglar.length,
+                        onClick: () => setGecmisRefId(refId),
+                        title: 'Öğrenim kaydı değişiklik geçmişi',
+                      }}
+                      duzenle={{
+                        href: `/bildirim/ogrenim/${row.id}/duzenle`,
+                        title: 'Düzenle',
+                        yeniSekme: true,
+                      }}
+                      sil={{ onClick: () => setSilinecek(row), disabled: isPending, title: 'Sil' }}
+                    />
+                  ) : null}
                 </tr>
               )
             })}
           </tbody>
-        </table>
+      </ListeKarti>
       </div>
+
+      <Modal open={silinecek != null} onClose={() => setSilinecek(null)} title="Kaydı Sil" size="sm">
+        {silinecek ? (
+          <SilOnayIcerik
+            kayitAdi={silinecek.ad_soyad ?? silinecek.sicil_no}
+            onIptal={() => setSilinecek(null)}
+            onOnay={silOnay}
+            yukleniyor={isPending}
+          />
+        ) : null}
+      </Modal>
 
       <AuditGecmisPanel
         acik={gecmisRefId != null}

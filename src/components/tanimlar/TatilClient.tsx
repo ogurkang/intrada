@@ -3,6 +3,7 @@
 import { Suspense, useMemo, useRef, useState, useTransition } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
+import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
 import {
   AlanEtiketi,
@@ -22,6 +23,7 @@ import {
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
+import { tanimTatilAuditDegerGoster, tanimTatilAuditDiffSatirlari } from '@/lib/tanim-tatil-audit'
 import type { Tables } from '@/types/database'
 import { tatilYapisiHesapla } from '@/lib/tatil-yapisi'
 
@@ -49,6 +51,7 @@ function tatilYapisi(t: Tatil): 'Yıllık Tatil' | 'Sabit Tatil' {
 
 interface Props {
   data: Tatil[]
+  auditLoglarByRefId?: Record<string, Tables<'personel_audit_log'>[]>
   /** Tanımlar > Tatil Tür Tanımları kaynaklı seçenekler; tabloda kullanımda olup tanımda olmayan türler sona eklenir. */
   tatilTurSecenekleri: string[]
   onAdd:    (fd: FormData) => Promise<{ hata?: string }>
@@ -66,7 +69,7 @@ export default function TatilClient(props: Props) {
   )
 }
 
-function TatilClientIc({ data, tatilTurSecenekleri, onAdd, onUpdate, onToggle }: Props) {
+function TatilClientIc({ data, auditLoglarByRefId = {}, tatilTurSecenekleri, onAdd, onUpdate, onToggle }: Props) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -88,6 +91,7 @@ function TatilClientIc({ data, tatilTurSecenekleri, onAdd, onUpdate, onToggle }:
   const [isPending, startTransition] = useTransition()
   const [siralama, setSiralama] = useState<SiralamaAnahtar>('tatil_adi')
   const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
 
   const yeniMod = !saltOkunur && searchParams.get('yeni') === '1'
   const duzenleId = searchParams.get('duzenle')
@@ -96,6 +100,7 @@ function TatilClientIc({ data, tatilTurSecenekleri, onAdd, onUpdate, onToggle }:
     return data.find(d => String(d.id) === duzenleId) ?? null
   }, [data, duzenleId, saltOkunur])
   const modalAcik = yeniMod || secili != null
+  const gecmisLoglar = gecmisRefId ? auditLoglarByRefId[gecmisRefId] ?? [] : []
 
   const duzenleYil = useMemo(() => {
     if (!secili?.tatil_baslangici) return null
@@ -238,6 +243,10 @@ function TatilClientIc({ data, tatilTurSecenekleri, onAdd, onUpdate, onToggle }:
                   </button>
                 </td>
                 <IslemlerHucresi
+                  gecmis={{
+                    sayi: (auditLoglarByRefId[String(t.id)] ?? []).length,
+                    onClick: () => setGecmisRefId(String(t.id)),
+                  }}
                   duzenle={
                     saltOkunur
                       ? undefined
@@ -294,6 +303,15 @@ function TatilClientIc({ data, tatilTurSecenekleri, onAdd, onUpdate, onToggle }:
           />
         </form>
       </Modal>
+
+      <AuditGecmisPanel
+        acik={gecmisRefId != null}
+        onKapat={() => setGecmisRefId(null)}
+        auditLoglar={gecmisLoglar}
+        baslik="Tatil tanımı — işlem geçmişi"
+        diffSatirlari={tanimTatilAuditDiffSatirlari}
+        degerGoster={tanimTatilAuditDegerGoster}
+      />
     </div>
   )
 }

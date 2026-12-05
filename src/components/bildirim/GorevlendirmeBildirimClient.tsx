@@ -2,8 +2,39 @@
 
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
+import {
+  AramaKutusu,
+  BosListeCta,
+  ExcelDugmesi,
+  GeriDugmesi,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SayfaBasligi,
+  Sayfalama,
+  SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
+  Th,
+  YazdirDugmesi,
+} from '@/components/ui/ListeSayfasi'
 import { personelDetayHref } from '@/lib/personel-link'
+import {
+  tanimGenericAuditDegerGoster,
+  tanimGenericAuditDiffSatirlari,
+} from '@/lib/tanim-generic-audit'
 import { trNormalize } from '@/lib/turkce-search'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
+
+const gorevlendirmeDiff = tanimGenericAuditDiffSatirlari({
+  gorev_yeri: 'Görev Yeri',
+  gorev_turu: 'Görev Türü',
+  gorev_durumu: 'Durum',
+})
 
 type Satir = {
   sicil_no: string
@@ -15,54 +46,99 @@ type Satir = {
   gorev_durumu: string | null
 }
 
+type SiralamaAnahtar = 'sicil_no' | 'ad_soyad' | 'gorev_yeri'
+
 export default function GorevlendirmeBildirimClient({ data }: { data: Satir[] }) {
+  const router = useRouter()
   const [arama, setArama] = useState('')
+  const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('ad_soyad')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
+
+  useListeOtomatikYenile(router, { duraklat: gecmisRefId != null })
+
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSiralama(anahtar)
+      setYon('asc')
+    }
+    setSayfa(1)
+  }
 
   const filtreli = useMemo(() => {
     const q = trNormalize(arama)
-    if (!q) return data
-    return data.filter(
-      p =>
-        trNormalize(p.ad_soyad).includes(q) ||
-        trNormalize(p.sicil_no).includes(q) ||
-        trNormalize(p.gorev_yeri ?? '').includes(q) ||
-        String(p.tckn ?? '').includes(q),
-    )
-  }, [data, arama])
+    let list = data
+    if (q) {
+      list = list.filter(
+        p =>
+          trNormalize(p.ad_soyad).includes(q) ||
+          trNormalize(p.sicil_no).includes(q) ||
+          trNormalize(p.gorev_yeri ?? '').includes(q) ||
+          String(p.tckn ?? '').includes(q),
+      )
+    }
+    return [...list].sort((a, b) => {
+      let cmp = 0
+      if (siralama === 'sicil_no') cmp = a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+      else if (siralama === 'ad_soyad') cmp = a.ad_soyad.localeCompare(b.ad_soyad, 'tr')
+      else cmp = String(a.gorev_yeri ?? '').localeCompare(String(b.gorev_yeri ?? ''), 'tr')
+      return yon === 'asc' ? cmp : -cmp
+    })
+  }, [data, arama, siralama, yon])
+
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-800">Görevlendirme Bildirimi</h1>
-        <p className="text-sm text-slate-500 mt-0.5">
-          Görev ve hizmet bilgileri bu ekrandan güncellenir. Personel kartındaki Görevlendirme sekmesi salt okunurdur.
-        </p>
-      </div>
+      <SayfaBasligi
+        baslik="Görevlendirme Bildirimi"
+        aciklama="Görev ve hizmet bilgileri bu ekrandan güncellenir. Personel kartındaki Görevlendirme sekmesi salt okunurdur."
+      >
+        <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
+        <ExcelDugmesi disabled onClick={() => {}} />
+        <PdfDugmesi disabled onClick={() => {}} />
+        <YazdirDugmesi onClick={() => typeof window !== 'undefined' && window.print()} />
+      </SayfaBasligi>
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="p-4 border-b border-slate-100">
-          <input
-            value={arama}
-            onChange={e => setArama(e.target.value)}
-            placeholder="Ad, sicil, görev yeri veya TCKN ara…"
-            className="w-full max-w-md px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
-          />
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200">
-                <th className="text-left px-4 py-3 font-semibold text-slate-600">Sicil</th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600">Adı Soyadı</th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600">Görev Yeri</th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600">Görev Türü</th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600">Durum</th>
-                <th className="text-right px-4 py-3 font-semibold text-slate-600">İşlem</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filtreli.map(p => (
+      <AramaKutusu
+        value={arama}
+        onChange={v => {
+          setArama(v)
+          setSayfa(1)
+        }}
+        placeholder="Ad, sicil, görev yeri veya TCKN ara…"
+      />
+
+      <ListeKarti>
+        <ListeBaslikSatiri>
+          <SiraNoTh />
+          <SiralanabilirTh aktif={siralama === 'sicil_no'} yon={yon} onClick={() => siralamaDegistir('sicil_no')}>
+            Sicil
+          </SiralanabilirTh>
+          <SiralanabilirTh aktif={siralama === 'ad_soyad'} yon={yon} onClick={() => siralamaDegistir('ad_soyad')}>
+            Adı Soyadı
+          </SiralanabilirTh>
+          <SiralanabilirTh aktif={siralama === 'gorev_yeri'} yon={yon} onClick={() => siralamaDegistir('gorev_yeri')}>
+            Görev Yeri
+          </SiralanabilirTh>
+          <Th>Görev Türü</Th>
+          <Th>Durum</Th>
+          <IslemlerTh />
+        </ListeBaslikSatiri>
+        <tbody className="divide-y divide-slate-100">
+          {filtreli.length === 0 ? (
+            <BosListeCta colSpan={7} metin="Kayıt yok." />
+          ) : (
+            sayfaSatirlari.map((p, idx) => {
+              const sira = (guvenliSayfa - 1) * sayfaBoyutu + idx + 1
+              return (
                 <tr key={p.sicil_no} className="hover:bg-slate-50">
+                  <td className="px-4 py-3 text-slate-500 tabular-nums">{sira}</td>
                   <td className="px-4 py-3 font-mono text-slate-700">{p.sicil_no}</td>
                   <td className="px-4 py-3">
                     <Link
@@ -75,25 +151,50 @@ export default function GorevlendirmeBildirimClient({ data }: { data: Satir[] })
                   <td className="px-4 py-3 text-slate-600">{p.gorev_yeri || '—'}</td>
                   <td className="px-4 py-3 text-slate-600">{p.gorev_turu || '—'}</td>
                   <td className="px-4 py-3 text-slate-600">{p.gorev_durumu || '—'}</td>
-                  <td className="px-4 py-3 text-right">
-                    <Link
-                      href={`/bildirim/gorevlendirme/${encodeURIComponent(p.sicil_no)}`}
-                      className="text-xs font-medium text-slate-700 border border-slate-300 px-3 py-1.5 rounded hover:bg-slate-50"
-                    >
-                      Değiştir
-                    </Link>
-                  </td>
+                  <IslemlerHucresi
+                    gecmis={{
+                      sayi: 0,
+                      onClick: () => setGecmisRefId(p.sicil_no),
+                      title: 'İşlem geçmişi',
+                    }}
+                    duzenle={{
+                      href: `/bildirim/gorevlendirme/${encodeURIComponent(p.sicil_no)}`,
+                      title: 'Değiştir',
+                    }}
+                    detay={{
+                      href: personelDetayHref(p, { sekme: 'gorevlendirme' }),
+                      title: 'Personel kartı',
+                    }}
+                  />
                 </tr>
-              ))}
-              {filtreli.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-slate-400">Kayıt yok.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+              )
+            })
+          )}
+        </tbody>
+      </ListeKarti>
+
+      {filtreli.length > 0 ? (
+        <Sayfalama
+          sayfa={guvenliSayfa}
+          toplamSayfa={toplamSayfa}
+          sayfaBoyutu={sayfaBoyutu}
+          toplamKayit={filtreli.length}
+          onSayfa={setSayfa}
+          onBoyut={n => {
+            setSayfaBoyutu(n)
+            setSayfa(1)
+          }}
+        />
+      ) : null}
+
+      <AuditGecmisPanel
+        acik={gecmisRefId != null}
+        onKapat={() => setGecmisRefId(null)}
+        auditLoglar={[]}
+        baslik="Görevlendirme Geçmişi"
+        diffSatirlari={gorevlendirmeDiff}
+        degerGoster={tanimGenericAuditDegerGoster}
+      />
     </div>
   )
 }

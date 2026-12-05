@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
 import MudurlukTanimClient from '@/components/tanimlar/MudurlukTanimClient'
 import { mudurlukEkle, mudurlukGuncelle, mudurlukToggleAktif } from './actions'
 import type { Tables } from '@/types/database'
@@ -85,10 +86,10 @@ export default async function MudurlukPage() {
   }
 
   const kayitlar: MudurlukKayit[] = (data ?? []).map((row) => {
-    const links = (row.tanim_mudurluk_yerleske ?? []) as YerleskeLinkRow[]
-    const { tanim_mudurluk_yerleske: _, ...rest } = row as typeof row & {
+    const { tanim_mudurluk_yerleske, ...rest } = row as typeof row & {
       tanim_mudurluk_yerleske?: YerleskeLinkRow[]
     }
+    const links = (tanim_mudurluk_yerleske ?? []) as YerleskeLinkRow[]
     const yerleske_eslemeleri: MudurlukYerleskeEsleme[] = links
       .filter(l => l.tanim_yerleske_adresi?.yerleske_adi)
       .map(l => ({
@@ -113,6 +114,9 @@ export default async function MudurlukPage() {
     label: y.yerleske_adi,
   }))
 
+  const ids = kayitlar.map(r => String(r.id))
+  const auditLoglarByRefId = await loadAuditLoglarGroupedByRefId(supabase, 'tanim_mudurluk', ids)
+
   return (
     <>
       {error && (
@@ -122,6 +126,7 @@ export default async function MudurlukPage() {
       )}
       <MudurlukTanimClient
         data={kayitlar}
+        auditLoglarByRefId={auditLoglarByRefId}
         yerleskeSecenekleri={yerleskeSecenekleri}
         onAdd={mudurlukEkle}
         onUpdate={mudurlukGuncelle}

@@ -3,8 +3,35 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { requireTanimlarYazma } from '@/lib/tanimlar-yazma-guard'
+import { writeTanimAuditLogSafe } from '@/lib/personel-audit'
+import { tanimGostergeAuditSnapshot } from '@/lib/tanim-gosterge-audit'
 
 const SAYFA = '/tanimlar/gosterge'
+
+const GOSTERGE_SELECT = 'id, derece, kademe, gosterge, aktif'
+
+async function auditYaz(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  id: number,
+  islem: string,
+  ozet: string,
+  onceki: unknown,
+  sonraki: unknown,
+) {
+  await writeTanimAuditLogSafe(supabase, {
+    modul: 'tanim_gosterge',
+    islem,
+    ozet,
+    ref_table: 'tanim_gosterge',
+    ref_id: String(id),
+    onceki,
+    sonraki,
+  })
+}
+
+function rowToSnap(row: Record<string, unknown>) {
+  return tanimGostergeAuditSnapshot(row)
+}
 
 function dereceKademeGosterge(
   derece: number,
@@ -38,8 +65,21 @@ export async function gostergeTopluEkle(
   }
 
   const supabase = await createClient()
-  const { error } = await supabase.from('tanim_gosterge').insert(insertRows)
+  const { data, error } = await supabase.from('tanim_gosterge').insert(insertRows).select(GOSTERGE_SELECT)
   if (error) return { hata: error.message }
+
+  for (const row of data ?? []) {
+    const snap = rowToSnap(row as Record<string, unknown>)
+    await auditYaz(
+      supabase,
+      row.id,
+      'Ekle',
+      `Derece ${row.derece} / Kademe ${row.kademe} gösterge tanımı eklendi.`,
+      null,
+      snap,
+    )
+  }
+
   revalidatePath(SAYFA)
   return {}
 }
@@ -61,6 +101,8 @@ export async function gostergeGuncelle(
   if (!v.ok) return { hata: v.hata }
 
   const supabase = await createClient()
+  const { data: oncekiRow } = await supabase.from('tanim_gosterge').select(GOSTERGE_SELECT).eq('id', id).maybeSingle()
+
   const { error } = await supabase
     .from('tanim_gosterge')
     .update({
@@ -73,6 +115,17 @@ export async function gostergeGuncelle(
     .eq('id', id)
 
   if (error) return { hata: error.message }
+
+  const sonrakiSnap = rowToSnap({ derece, kademe, gosterge, aktif })
+  await auditYaz(
+    supabase,
+    id,
+    'Güncelle',
+    `Derece ${derece} / Kademe ${kademe} gösterge tanımı güncellendi.`,
+    rowToSnap((oncekiRow ?? {}) as Record<string, unknown>),
+    sonrakiSnap,
+  )
+
   revalidatePath(SAYFA)
   return {}
 }
@@ -84,11 +137,26 @@ export async function gostergeToggleAktif(
   const g = await requireTanimlarYazma()
   if (!g.ok) return { hata: g.hata }
   const supabase = await createClient()
+  const { data: oncekiRow } = await supabase.from('tanim_gosterge').select(GOSTERGE_SELECT).eq('id', id).maybeSingle()
+
   const { error } = await supabase
     .from('tanim_gosterge')
     .update({ aktif: !mevcutAktif, updated_at: new Date().toISOString() })
     .eq('id', id)
   if (error) return { hata: error.message }
+
+  if (oncekiRow) {
+    const sonrakiSnap = rowToSnap({ ...oncekiRow, aktif: !mevcutAktif })
+    await auditYaz(
+      supabase,
+      id,
+      'Güncelle',
+      `Derece ${oncekiRow.derece} / Kademe ${oncekiRow.kademe} gösterge durumu güncellendi.`,
+      rowToSnap(oncekiRow as Record<string, unknown>),
+      sonrakiSnap,
+    )
+  }
+
   revalidatePath(SAYFA)
   return {}
 }

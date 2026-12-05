@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { Suspense, useMemo, useState, useTransition, useRef } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
+import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
 import {
   AlanEtiketi,
@@ -22,6 +23,11 @@ import {
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
+import {
+  tanimGenericAuditDegerGoster,
+  tanimGenericAuditDiffSatirlari,
+} from '@/lib/tanim-generic-audit'
+import type { Tables } from '@/types/database'
 
 export interface BasitTanimItem {
   id: number
@@ -48,6 +54,10 @@ interface Props<T extends BasitTanimItem> {
   onUpdate: (id: number, formData: FormData) => Promise<{ hata?: string }>
   onToggle: (id: number, aktif: boolean) => Promise<{ hata?: string }>
   ustBaglantilar?: ReactNode
+  /** Düzenlenebilir satırlarda Saat (asgari şablon). */
+  auditLoglarByRefId?: Record<string, Tables<'personel_audit_log'>[]>
+  /** Alan etiketi haritası; verilmezse nameField + aktif kullanılır. */
+  auditAlanEtiketleri?: Record<string, string>
 }
 
 type SiralamaAnahtar = 'ad' | 'durum' | string
@@ -71,6 +81,8 @@ function BasitTanimClientIc<T extends BasitTanimItem>({
   onUpdate,
   onToggle,
   ustBaglantilar,
+  auditLoglarByRefId = {},
+  auditAlanEtiketleri,
 }: Props<T>) {
   const router = useRouter()
   const pathname = usePathname()
@@ -80,7 +92,18 @@ function BasitTanimClientIc<T extends BasitTanimItem>({
   const [isPending, startTransition] = useTransition()
   const [siralama, setSiralama] = useState<SiralamaAnahtar>('ad')
   const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
+
+  const etiketler = useMemo(() => {
+    if (auditAlanEtiketleri) return auditAlanEtiketleri
+    const e: Record<string, string> = { [nameField]: nameLabel, aktif: 'Durum' }
+    for (const f of middleSelectFields ?? []) e[f.key] = f.label
+    for (const f of extraSelectFields ?? []) e[f.key] = f.label
+    return e
+  }, [auditAlanEtiketleri, nameField, nameLabel, middleSelectFields, extraSelectFields])
+  const diffSatirlari = useMemo(() => tanimGenericAuditDiffSatirlari(etiketler), [etiketler])
+  const gecmisLoglar = gecmisRefId ? auditLoglarByRefId[gecmisRefId] ?? [] : []
 
   const yeniMod = !saltOkunur && searchParams.get('yeni') === '1'
   const duzenleId = searchParams.get('duzenle')
@@ -238,6 +261,10 @@ function BasitTanimClientIc<T extends BasitTanimItem>({
                 </button>
               </td>
               <IslemlerHucresi
+                gecmis={{
+                  sayi: (auditLoglarByRefId[String(item.id)] ?? []).length,
+                  onClick: () => setGecmisRefId(String(item.id)),
+                }}
                 duzenle={
                   saltOkunur
                     ? undefined
@@ -253,13 +280,22 @@ function BasitTanimClientIc<T extends BasitTanimItem>({
         <p className="mt-3 text-xs text-slate-400">Toplam {satirlar.length} kayıt</p>
       ) : null}
 
+      <AuditGecmisPanel
+        acik={gecmisRefId != null}
+        onKapat={() => setGecmisRefId(null)}
+        auditLoglar={gecmisLoglar}
+        baslik={`${baslik} — işlem geçmişi`}
+        diffSatirlari={diffSatirlari}
+        degerGoster={tanimGenericAuditDegerGoster}
+      />
+
       <Modal
         open={modalAcik}
         onClose={kapat}
         title={secili ? `${baslik} Düzenle` : `Yeni ${baslik} Ekle`}
         size="sm"
       >
-        <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
+        <form key={secili?.id ?? 'yeni'} ref={formRef} onSubmit={handleSubmit} className="space-y-4">
           <div>
             <AlanEtiketi zorunlu>{nameLabel}</AlanEtiketi>
             <input

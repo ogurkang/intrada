@@ -51,6 +51,7 @@ export default function YetkinlikBildirimClient({
       auditBaslik="Yetkinlik Geçmişi"
       auditDiffSatirlari={yetkinlikAuditDiffSatirlari}
       auditDegerGoster={yetkinlikAuditDegerGoster}
+      listeSablonu
     />
   )
 }

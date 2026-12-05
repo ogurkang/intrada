@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
+import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
 import TatilClient from '@/components/tanimlar/TatilClient'
 import { tatilEkle, tatilGuncelle, tatilToggleDurum } from './actions'
 import type { Tables } from '@/types/database'
@@ -37,6 +38,8 @@ export default async function TatilPage() {
   const tatiller = (data ?? []) as Tatil[]
   const turKayitlari = (turData ?? []) as TatilTur[]
   const tatilTurSecenekleri = tatilTurSecenekleriOlustur(tatiller, turKayitlari)
+  const ids = tatiller.map(r => String(r.id))
+  const auditLoglarByRefId = await loadAuditLoglarGroupedByRefId(supabase, 'tanim_izin_tatil', ids)
 
   return (
     <>
@@ -52,6 +55,7 @@ export default async function TatilPage() {
       )}
       <TatilClient
         data={tatiller}
+        auditLoglarByRefId={auditLoglarByRefId}
         tatilTurSecenekleri={tatilTurSecenekleri}
         onAdd={tatilEkle}
         onUpdate={tatilGuncelle}

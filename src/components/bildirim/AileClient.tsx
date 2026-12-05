@@ -1,119 +1,188 @@
 'use client'
 
-import { useState, useTransition, useMemo } from 'react'
+import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import Modal from '@/components/ui/Modal'
 import DashboardAnaSayfaLink from '@/components/ui/DashboardAnaSayfaLink'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
-import { CopKutusuSilDugmesi, KalemDuzenleLink, SaatGecmisDugmesi } from '@/components/ui/TabloIslemIkonlari'
+import {
+  AramaKutusu,
+  BosListeCta,
+  ExcelDugmesi,
+  GeriDugmesi,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SayfaBasligi,
+  SilOnayIcerik,
+  SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
+  Th,
+  YazdirDugmesi,
+  YeniKayitDugmesi,
+} from '@/components/ui/ListeSayfasi'
 import { aileAuditDegerGoster, aileAuditDiffSatirlari } from '@/lib/aile-audit'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { Tables } from '@/types/database'
 
 export interface Cocuk {
-  ad_soyad:      string
-  tckn?:         string
+  ad_soyad: string
+  tckn?: string
   dogum_tarihi?: string
-  cinsiyet?:     string
-  baba_adi?:     string
-  ana_adi?:      string
+  cinsiyet?: string
+  baba_adi?: string
+  ana_adi?: string
 }
 
 export interface AileBilgisi {
-  id:            number
-  sicil_no:      string
-  ad_soyad?:     string | null
-  medeni_hal:    string | null
+  id: number
+  sicil_no: string
+  ad_soyad?: string | null
+  medeni_hal: string | null
   esin_ad_soyad: string | null
-  esin_tckn:     string | null
-  is_durumu:     string | null
-  gelir_durumu:  string | null
+  esin_tckn: string | null
+  is_durumu: string | null
+  gelir_durumu: string | null
   cocuklar_json: Cocuk[]
-  kayit_zamani:  string
+  kayit_zamani: string
 }
+
+type SiralamaAnahtar = 'sicil_no' | 'ad_soyad'
 
 interface Props {
   kayitlar: AileBilgisi[]
-  onSil:    (id: number) => Promise<{ hata?: string }>
-  /** Kullanıcı: tabloda sil yok */
+  onSil: (id: number) => Promise<{ hata?: string }>
   kullaniciModu?: boolean
   auditLoglarByRefId?: Record<string, Tables<'personel_audit_log'>[]>
 }
 
-export default function AileClient({ kayitlar, onSil, kullaniciModu = false, auditLoglarByRefId = {} }: Props) {
+export default function AileClient({
+  kayitlar,
+  onSil,
+  kullaniciModu = false,
+  auditLoglarByRefId = {},
+}: Props) {
   const router = useRouter()
   const [arama, setArama] = useState('')
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
+  const [silinecek, setSilinecek] = useState<AileBilgisi | null>(null)
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('ad_soyad')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
   const [isPending, startTransition] = useTransition()
+
+  useListeOtomatikYenile(router, { duraklat: gecmisRefId != null || silinecek != null })
+
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) {
+      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+    setSiralama(anahtar)
+    setYon('asc')
+  }
 
   const filtreli = useMemo(() => {
     const q = arama.toLocaleLowerCase('tr-TR')
-    return kayitlar.filter(k =>
-      !q ||
-      (k.ad_soyad ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
-      k.sicil_no.toLocaleLowerCase('tr-TR').includes(q),
+    const list = kayitlar.filter(
+      k =>
+        !q ||
+        (k.ad_soyad ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
+        k.sicil_no.toLocaleLowerCase('tr-TR').includes(q),
     )
-  }, [kayitlar, arama])
+    return [...list].sort((a, b) => {
+      const cmp =
+        siralama === 'sicil_no'
+          ? a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+          : String(a.ad_soyad ?? '').localeCompare(String(b.ad_soyad ?? ''), 'tr')
+      return yon === 'asc' ? cmp : -cmp
+    })
+  }, [kayitlar, arama, siralama, yon])
 
-  function handleSil(id: number) {
-    if (!confirm('Bu kayıt silinecek. Onaylıyor musunuz?')) return
+  function silOnay() {
+    if (!silinecek) return
+    const id = silinecek.id
     startTransition(async () => {
       const r = await onSil(id)
       if (r.hata) alert(r.hata)
-      else router.refresh()
+      else {
+        setSilinecek(null)
+        router.refresh()
+      }
     })
   }
 
-  function yeniSekmedeAc() {
-    window.open('/bildirim/aile/yeni', '_blank')
+  const colSpan = kullaniciModu ? 6 : 7
+
+  function excelIndir() {
+    listeCsvIndir(
+      'aile-bildirimi',
+      ['Sicil No', 'Ad Soyad', 'Medeni Hal', 'Eş Adı', 'Çocuk Sayısı'],
+      filtreli.map(k => [
+        k.sicil_no,
+        k.ad_soyad ?? '',
+        k.medeni_hal ?? '',
+        k.esin_ad_soyad ?? '',
+        String(k.cocuklar_json?.length ?? 0),
+      ]),
+    )
   }
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Aile Bildirimi</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Medeni hal, eş ve çocuk bilgileri</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {kullaniciModu && <DashboardAnaSayfaLink />}
-          <button type="button" onClick={yeniSekmedeAc}
-            className="flex items-center gap-2 bg-slate-800 text-white text-sm px-4 py-2 rounded-lg hover:bg-slate-700 transition-colors font-medium">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            Yeni Kayıt
-          </button>
-        </div>
-      </div>
+      <SayfaBasligi baslik="Aile Bildirimi" aciklama="Medeni hal, eş ve çocuk bilgileri">
+        <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
+        <ExcelDugmesi onClick={excelIndir} />
+        <PdfDugmesi onClick={listeYazdir} />
+        <YazdirDugmesi onClick={listeYazdir} />
+        {kullaniciModu ? <DashboardAnaSayfaLink /> : null}
+        {!kullaniciModu ? (
+          <YeniKayitDugmesi etiket="Yeni Kayıt" href="/bildirim/aile/yeni" yeniSekme />
+        ) : null}
+      </SayfaBasligi>
 
-      <div className="mb-4">
-        <input value={arama} onChange={e => setArama(e.target.value)}
-          placeholder="Ad veya sicil no ara…"
-          className="w-full max-w-sm px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
-      </div>
+      <AramaKutusu value={arama} onChange={setArama} placeholder="Ad veya sicil no ara…" />
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 w-20">Sıra No</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 w-32">Sicil No</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600">Ad Soyad</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 w-28">Medeni Hal</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600">Eş Adı</th>
-              <th className="text-center px-4 py-3 font-semibold text-slate-600 w-20">Çocuk</th>
-              {!kullaniciModu && (
-                <th className="text-center px-4 py-3 font-semibold text-slate-600 w-28">İşlem</th>
-              )}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {filtreli.length === 0 && (
-              <tr><td colSpan={kullaniciModu ? 6 : 7} className="text-center py-14 text-slate-400">Kayıt bulunamadı.</td></tr>
-            )}
-            {filtreli.map((k, idx) => {
-              const refId = k.sicil_no
-              const auditLoglar = auditLoglarByRefId[refId] ?? []
-              return (
+      <ListeKarti>
+        <ListeBaslikSatiri>
+          <SiraNoTh />
+          <SiralanabilirTh
+            className="w-32"
+            aktif={siralama === 'sicil_no'}
+            yon={yon}
+            onClick={() => siralamaDegistir('sicil_no')}
+          >
+            Sicil No
+          </SiralanabilirTh>
+          <SiralanabilirTh aktif={siralama === 'ad_soyad'} yon={yon} onClick={() => siralamaDegistir('ad_soyad')}>
+            Ad Soyad
+          </SiralanabilirTh>
+          <Th className="w-28">Medeni Hal</Th>
+          <Th>Eş Adı</Th>
+          <Th hiza="center" className="w-20">
+            Çocuk
+          </Th>
+          {!kullaniciModu ? <IslemlerTh /> : null}
+        </ListeBaslikSatiri>
+        <tbody className="divide-y divide-slate-100">
+          {filtreli.length === 0 ? (
+            <BosListeCta
+              colSpan={colSpan}
+              metin="Kayıt bulunamadı."
+              dugme={
+                !kullaniciModu ? (
+                  <YeniKayitDugmesi etiket="Yeni Kayıt" href="/bildirim/aile/yeni" yeniSekme />
+                ) : undefined
+              }
+            />
+          ) : null}
+          {filtreli.map((k, idx) => {
+            const refId = k.sicil_no
+            const auditLoglar = auditLoglarByRefId[refId] ?? []
+            return (
               <tr
                 key={k.id}
                 className="hover:bg-slate-50 transition-colors cursor-pointer"
@@ -127,42 +196,48 @@ export default function AileClient({ kayitlar, onSil, kullaniciModu = false, aud
                     <span className="inline-flex px-2 py-0.5 bg-green-50 text-green-700 rounded text-xs font-medium">
                       {k.medeni_hal}
                     </span>
-                  ) : '—'}
+                  ) : (
+                    '—'
+                  )}
                 </td>
                 <td className="px-4 py-3 text-slate-600">{k.esin_ad_soyad ?? '—'}</td>
                 <td className="px-4 py-3 text-center">
-                  <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold ${
-                    (k.cocuklar_json?.length ?? 0) > 0 ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-400'
-                  }`}>
+                  <span
+                    className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold ${
+                      (k.cocuklar_json?.length ?? 0) > 0 ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-400'
+                    }`}
+                  >
                     {k.cocuklar_json?.length ?? 0}
                   </span>
                 </td>
-                {!kullaniciModu && (
-                <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
-                  <div className="flex items-center justify-center gap-1">
-                    <SaatGecmisDugmesi
-                      sayi={auditLoglar.length}
-                      onClick={() => setGecmisRefId(refId)}
-                      title="Aile bildirimi değişiklik geçmişi"
-                    />
-                    <KalemDuzenleLink
-                      href={`/bildirim/aile/${k.id}/duzenle`}
-                      title="Düzenle"
-                      onClick={e => e.stopPropagation()}
-                    />
-                    <CopKutusuSilDugmesi
-                      onClick={() => handleSil(k.id)}
-                      disabled={isPending}
-                      title="Sil"
-                    />
-                  </div>
-                </td>
-                )}
+                {!kullaniciModu ? (
+                  <IslemlerHucresi
+                    gecmis={{
+                      sayi: auditLoglar.length,
+                      onClick: () => setGecmisRefId(refId),
+                      title: 'Aile bildirimi değişiklik geçmişi',
+                    }}
+                    duzenle={{ href: `/bildirim/aile/${k.id}/duzenle`, title: 'Düzenle', yeniSekme: true }}
+                    detay={{ href: `/bildirim/aile/${k.id}`, title: 'Detay', yeniSekme: false }}
+                    sil={{ onClick: () => setSilinecek(k), disabled: isPending, title: 'Sil' }}
+                  />
+                ) : null}
               </tr>
-            )})}
-          </tbody>
-        </table>
-      </div>
+            )
+          })}
+        </tbody>
+      </ListeKarti>
+
+      <Modal open={silinecek != null} onClose={() => setSilinecek(null)} title="Kaydı Sil" size="sm">
+        {silinecek ? (
+          <SilOnayIcerik
+            kayitAdi={silinecek.ad_soyad ?? silinecek.sicil_no}
+            onIptal={() => setSilinecek(null)}
+            onOnay={silOnay}
+            yukleniyor={isPending}
+          />
+        ) : null}
+      </Modal>
 
       <AuditGecmisPanel
         acik={gecmisRefId != null}

@@ -1,15 +1,34 @@
 'use client'
 
-import { useState, useTransition, useEffect } from 'react'
+import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import Modal from '@/components/ui/Modal'
+import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import {
-  CopKutusuSilDugmesi,
-  GozDetayDugmesi,
-  KalemDuzenleDugmesi,
-} from '@/components/ui/TabloIslemIkonlari'
-import { useIntradaTabRefresh } from '@/lib/intrada-tab-sync'
-import { isoToGgAaYyyy } from '@/lib/derece-yukseltme-68b'
+  AramaKutusu,
+  BosListeCta,
+  ExcelDugmesi,
+  GeriDugmesi,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SayfaBasligi,
+  SilOnayIcerik,
+  SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
+  Th,
+  YazdirDugmesi,
+  YeniKayitDugmesi,
+} from '@/components/ui/ListeSayfasi'
 import { dereceYukseltmeSil } from '@/app/(dashboard)/bildirim/derece-yukseltme/actions'
+import { isoToGgAaYyyy } from '@/lib/derece-yukseltme-68b'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useIntradaTabRefresh } from '@/lib/intrada-tab-sync'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
+import type { Tables } from '@/types/database'
 
 export type DereceYukseltmeListeSatir = {
   id: number
@@ -22,16 +41,48 @@ export type DereceYukseltmeListeSatir = {
   updated_at: string
 }
 
-interface Props {
-  kayitlar: DereceYukseltmeListeSatir[]
+function dereceAuditDiff(onceki: unknown, sonraki: unknown) {
+  const o = (onceki && typeof onceki === 'object' ? onceki : {}) as Record<string, unknown>
+  const s = (sonraki && typeof sonraki === 'object' ? sonraki : {}) as Record<string, unknown>
+  const alanlar = new Set([...Object.keys(o), ...Object.keys(s)])
+  const etiket: Record<string, string> = {
+    hedef_kadro: 'Hedef kadro',
+    sicil_no: 'Sicil',
+  }
+  const out: { alan: string; etiket: string; onceki: unknown; sonraki: unknown }[] = []
+  for (const alan of alanlar) {
+    const eski = o[alan] ?? null
+    const yeni = s[alan] ?? null
+    if (String(eski) === String(yeni)) continue
+    out.push({ alan, etiket: etiket[alan] ?? alan, onceki: eski, sonraki: yeni })
+  }
+  return out
 }
 
-export default function DereceYukseltmeClient({ kayitlar }: Props) {
+function dereceAuditDeger(alan: string, deger: unknown): string {
+  if (deger == null || deger === '') return '—'
+  return String(deger)
+}
+
+type SiralamaAnahtar = 'sicil_no' | 'ad_soyad'
+
+interface Props {
+  kayitlar: DereceYukseltmeListeSatir[]
+  auditLoglarByRefId?: Record<string, Tables<'personel_audit_log'>[]>
+}
+
+export default function DereceYukseltmeClient({ kayitlar, auditLoglarByRefId = {} }: Props) {
   const router = useRouter()
   useIntradaTabRefresh('derece-yukseltme', router)
   const [q, setQ] = useState('')
   const [hata, setHata] = useState<string | null>(null)
+  const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
+  const [silinecek, setSilinecek] = useState<DereceYukseltmeListeSatir | null>(null)
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('ad_soyad')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
   const [isPending, startTransition] = useTransition()
+
+  useListeOtomatikYenile(router, { duraklat: gecmisRefId != null || silinecek != null })
 
   useEffect(() => {
     const handler = (e: MessageEvent) => {
@@ -47,107 +98,159 @@ export default function DereceYukseltmeClient({ kayitlar }: Props) {
     return () => window.removeEventListener('message', handler)
   }, [router])
 
-  const filtreli = kayitlar.filter(k => {
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) {
+      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+    setSiralama(anahtar)
+    setYon('asc')
+  }
+
+  const filtreli = useMemo(() => {
     const s = q.trim().toLocaleLowerCase('tr-TR')
-    if (!s) return true
-    return (
-      k.sicil_no.includes(s) ||
-      (k.ad_soyad ?? '').toLocaleLowerCase('tr-TR').includes(s) ||
-      k.hedef_etiket.toLocaleLowerCase('tr-TR').includes(s)
-    )
-  })
+    const list = kayitlar.filter(k => {
+      if (!s) return true
+      return (
+        k.sicil_no.includes(s) ||
+        (k.ad_soyad ?? '').toLocaleLowerCase('tr-TR').includes(s) ||
+        k.hedef_etiket.toLocaleLowerCase('tr-TR').includes(s)
+      )
+    })
+    return [...list].sort((a, b) => {
+      const cmp =
+        siralama === 'sicil_no'
+          ? a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+          : String(a.ad_soyad ?? '').localeCompare(String(b.ad_soyad ?? ''), 'tr')
+      return yon === 'asc' ? cmp : -cmp
+    })
+  }, [kayitlar, q, siralama, yon])
 
-  function yeniAc() {
-    window.open('/bildirim/derece-yukseltme/yeni', '_blank')
-  }
-
-  function goruntule(id: number) {
-    window.open(`/bildirim/derece-yukseltme/${id}`, '_blank')
-  }
-
-  function duzenle(id: number) {
-    window.open(`/bildirim/derece-yukseltme/${id}/duzenle`, '_blank')
-  }
-
-  function sil(id: number) {
-    if (!confirm('Bu hesaplama silinsin mi?')) return
+  function silOnay() {
+    if (!silinecek) return
+    const id = silinecek.id
     setHata(null)
     startTransition(async () => {
       const res = await dereceYukseltmeSil(id)
       if (res.hata) setHata(res.hata)
-      else router.refresh()
+      else {
+        setSilinecek(null)
+        router.refresh()
+      }
     })
+  }
+
+  function excelIndir() {
+    listeCsvIndir(
+      'derece-yukseltme-68b',
+      ['Sicil', 'Ad Soyad', 'Hedef', 'Dönem', 'Hesaplanan süre', 'Şart', 'Güncelleme'],
+      filtreli.map(k => [
+        k.sicil_no,
+        k.ad_soyad ?? '',
+        k.hedef_etiket,
+        String(k.donem_sayisi),
+        k.toplam_etiket,
+        k.sart_mesaj,
+        isoToGgAaYyyy(k.updated_at.slice(0, 10)),
+      ]),
+    )
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900">Kadro Derecesine Sayılan Süre (68/B)</h1>
-          <p className="text-sm text-slate-500 mt-1">657 sayılı Kanun m.68/B hizmet süresi hesabı</p>
-        </div>
-        <button
-          type="button"
-          onClick={yeniAc}
-          className="px-4 py-2 text-sm font-medium bg-slate-800 text-white rounded-lg hover:bg-slate-700"
-        >
-          + Yeni Hesaplama
-        </button>
-      </div>
+      <SayfaBasligi
+        baslik="Kadro Derecesine Sayılan Süre (68/B)"
+        aciklama="657 sayılı Kanun m.68/B hizmet süresi hesabı"
+      >
+        <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
+        <ExcelDugmesi onClick={excelIndir} />
+        <PdfDugmesi onClick={listeYazdir} />
+        <YazdirDugmesi onClick={listeYazdir} />
+        <YeniKayitDugmesi etiket="Yeni Hesaplama" href="/bildirim/derece-yukseltme/yeni" yeniSekme />
+      </SayfaBasligi>
 
-      {hata && <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">{hata}</div>}
+      {hata ? <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">{hata}</div> : null}
 
-      <input
-        value={q}
-        onChange={e => setQ(e.target.value)}
-        placeholder="Ad, sicil veya hedef kadro ara…"
-        className="w-full max-w-md px-3 py-2 border border-slate-300 rounded-lg text-sm"
-      />
+      <AramaKutusu value={q} onChange={setQ} placeholder="Ad, sicil veya hedef kadro ara…" />
 
-      <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white">
-        <table className="min-w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-            <tr>
-              <th className="px-3 py-2">Sicil</th>
-              <th className="px-3 py-2">Ad Soyad</th>
-              <th className="px-3 py-2">Hedef</th>
-              <th className="px-3 py-2">Dönem</th>
-              <th className="px-3 py-2">Hesaplanan süre</th>
-              <th className="px-3 py-2">Şart</th>
-              <th className="px-3 py-2">Güncelleme</th>
-              <th className="px-3 py-2 w-28">İşlem</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtreli.length === 0 ? (
-              <tr>
-                <td colSpan={8} className="px-3 py-8 text-center text-slate-500">
-                  Kayıt yok. + Yeni Hesaplama ile başlayın.
-                </td>
+      <ListeKarti>
+        <ListeBaslikSatiri>
+          <SiraNoTh />
+          <SiralanabilirTh aktif={siralama === 'sicil_no'} yon={yon} onClick={() => siralamaDegistir('sicil_no')}>
+            Sicil
+          </SiralanabilirTh>
+          <SiralanabilirTh aktif={siralama === 'ad_soyad'} yon={yon} onClick={() => siralamaDegistir('ad_soyad')}>
+            Ad Soyad
+          </SiralanabilirTh>
+          <Th>Hedef</Th>
+          <Th hiza="center">Dönem</Th>
+          <Th>Hesaplanan süre</Th>
+          <Th>Şart</Th>
+          <Th>Güncelleme</Th>
+          <IslemlerTh />
+        </ListeBaslikSatiri>
+        <tbody>
+          {filtreli.length === 0 ? (
+            <BosListeCta
+              colSpan={9}
+              metin="Kayıt yok."
+              dugme={
+                <YeniKayitDugmesi etiket="Yeni Hesaplama" href="/bildirim/derece-yukseltme/yeni" yeniSekme />
+              }
+            />
+          ) : null}
+          {filtreli.map((k, idx) => {
+            const refId = String(k.id)
+            const auditLoglar = auditLoglarByRefId[refId] ?? []
+            return (
+              <tr key={k.id} className="border-t border-slate-100 hover:bg-slate-50/80">
+                <td className="px-4 py-3 text-slate-500 tabular-nums">{idx + 1}</td>
+                <td className="px-4 py-3 font-mono text-xs">{k.sicil_no}</td>
+                <td className="px-4 py-3">{k.ad_soyad ?? '—'}</td>
+                <td className="px-4 py-3 text-slate-600">{k.hedef_etiket}</td>
+                <td className="px-4 py-3 text-center">{k.donem_sayisi}</td>
+                <td className="px-4 py-3">{k.toplam_etiket}</td>
+                <td className="px-4 py-3">{k.sart_mesaj}</td>
+                <td className="px-4 py-3 text-slate-500">{isoToGgAaYyyy(k.updated_at.slice(0, 10))}</td>
+                <IslemlerHucresi
+                  gecmis={{
+                    sayi: auditLoglar.length,
+                    onClick: () => setGecmisRefId(refId),
+                    title: 'Hesaplama geçmişi',
+                  }}
+                  detay={{ href: `/bildirim/derece-yukseltme/${k.id}`, title: 'Görüntüle', yeniSekme: true }}
+                  duzenle={{
+                    href: `/bildirim/derece-yukseltme/${k.id}/duzenle`,
+                    title: 'Düzenle',
+                    yeniSekme: true,
+                  }}
+                  sil={{ onClick: () => setSilinecek(k), disabled: isPending, title: 'Sil' }}
+                />
               </tr>
-            ) : (
-              filtreli.map(k => (
-                <tr key={k.id} className="border-t border-slate-100 hover:bg-slate-50/80">
-                  <td className="px-3 py-2 font-mono text-xs">{k.sicil_no}</td>
-                  <td className="px-3 py-2">{k.ad_soyad ?? '—'}</td>
-                  <td className="px-3 py-2 text-slate-600">{k.hedef_etiket}</td>
-                  <td className="px-3 py-2">{k.donem_sayisi}</td>
-                  <td className="px-3 py-2">{k.toplam_etiket}</td>
-                  <td className="px-3 py-2">{k.sart_mesaj}</td>
-                  <td className="px-3 py-2 text-slate-500">{isoToGgAaYyyy(k.updated_at.slice(0, 10))}</td>
-                  <td className="px-3 py-2">
-                    <div className="flex items-center gap-1">
-                      <GozDetayDugmesi onClick={() => goruntule(k.id)} disabled={isPending} />
-                      <KalemDuzenleDugmesi onClick={() => duzenle(k.id)} disabled={isPending} />
-                      <CopKutusuSilDugmesi onClick={() => sil(k.id)} disabled={isPending} />
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+            )
+          })}
+        </tbody>
+      </ListeKarti>
+
+      <Modal open={silinecek != null} onClose={() => setSilinecek(null)} title="Hesaplamayı Sil" size="sm">
+        {silinecek ? (
+          <SilOnayIcerik
+            kayitAdi={silinecek.ad_soyad ?? silinecek.sicil_no}
+            onIptal={() => setSilinecek(null)}
+            onOnay={silOnay}
+            yukleniyor={isPending}
+          />
+        ) : null}
+      </Modal>
+
+      <AuditGecmisPanel
+        acik={gecmisRefId != null}
+        onKapat={() => setGecmisRefId(null)}
+        auditLoglar={gecmisRefId ? auditLoglarByRefId[gecmisRefId] ?? [] : []}
+        baslik="68/B Hesaplama Geçmişi"
+        diffSatirlari={dereceAuditDiff}
+        degerGoster={dereceAuditDeger}
+      />
     </div>
   )
 }

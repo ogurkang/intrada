@@ -3,6 +3,7 @@
 import { Suspense, useMemo, useRef, useState, useTransition } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
+import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import SutunAciklama from '@/components/ui/SutunAciklama'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
 import {
@@ -22,6 +23,8 @@ import {
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
+import { tanimMudurlukAuditDegerGoster, tanimMudurlukAuditDiffSatirlari } from '@/lib/tanim-mudurluk-audit'
+import type { Tables } from '@/types/database'
 import type { MudurlukKayit } from '@/app/(dashboard)/tanimlar/mudurluk/page'
 
 export type MudurlukYerleskeEsleme = {
@@ -44,6 +47,7 @@ type YerleskeFormSatir = {
 
 interface Props {
   data: MudurlukKayit[]
+  auditLoglarByRefId?: Record<string, Tables<'personel_audit_log'>[]>
   yerleskeSecenekleri: YerleskeSecenek[]
   onAdd: (formData: FormData) => Promise<{ hata?: string }>
   onUpdate: (id: number, formData: FormData) => Promise<{ hata?: string }>
@@ -235,6 +239,7 @@ export default function MudurlukTanimClient(props: Props) {
 
 function MudurlukTanimClientIc({
   data,
+  auditLoglarByRefId = {},
   yerleskeSecenekleri,
   onAdd,
   onUpdate,
@@ -248,6 +253,7 @@ function MudurlukTanimClientIc({
   const [isPending, startTransition] = useTransition()
   const [siralama, setSiralama] = useState<SiralamaAnahtar>('mudurluk_adi')
   const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
 
   const yeniMod = !saltOkunur && searchParams.get('yeni') === '1'
   const duzenleId = searchParams.get('duzenle')
@@ -256,6 +262,7 @@ function MudurlukTanimClientIc({
     return data.find(d => String(d.id) === duzenleId) ?? null
   }, [data, duzenleId, saltOkunur])
   const modalAcik = yeniMod || secili != null
+  const gecmisLoglar = gecmisRefId ? auditLoglarByRefId[gecmisRefId] ?? [] : []
 
   useListeOtomatikYenile(router, { duraklat: modalAcik })
 
@@ -379,6 +386,10 @@ function MudurlukTanimClientIc({
                   </button>
                 </td>
                 <IslemlerHucresi
+                  gecmis={{
+                    sayi: (auditLoglarByRefId[String(item.id)] ?? []).length,
+                    onClick: () => setGecmisRefId(String(item.id)),
+                  }}
                   duzenle={
                     saltOkunur
                       ? undefined
@@ -412,6 +423,15 @@ function MudurlukTanimClientIc({
           />
         ) : null}
       </Modal>
+
+      <AuditGecmisPanel
+        acik={gecmisRefId != null}
+        onKapat={() => setGecmisRefId(null)}
+        auditLoglar={gecmisLoglar}
+        baslik="Müdürlük tanımı — işlem geçmişi"
+        diffSatirlari={tanimMudurlukAuditDiffSatirlari}
+        degerGoster={tanimMudurlukAuditDegerGoster}
+      />
     </div>
   )
 }

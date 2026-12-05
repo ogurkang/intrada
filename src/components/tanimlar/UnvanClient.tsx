@@ -3,6 +3,7 @@
 import { Suspense, useMemo, useRef, useState, useTransition } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
+import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import SutunAciklama from '@/components/ui/SutunAciklama'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
 import {
@@ -24,6 +25,7 @@ import {
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
+import { tanimUnvanAuditDegerGoster, tanimUnvanAuditDiffSatirlari } from '@/lib/tanim-unvan-audit'
 import { trNormalize } from '@/lib/turkce-search'
 import type { UnvanTopluSatir } from '@/app/(dashboard)/tanimlar/unvan/actions'
 import type { Tables } from '@/types/database'
@@ -57,6 +59,7 @@ const KADRO_TURU_ETIKET: Record<string, string> = {
 
 interface Props {
   data: Unvan[]
+  auditLoglarByRefId?: Record<string, Tables<'personel_audit_log'>[]>
   onAdd:    (fd: FormData) => Promise<{ hata?: string }>
   onUpdate: (id: number, fd: FormData) => Promise<{ hata?: string }>
   onToggle: (id: number, aktif: boolean) => Promise<{ hata?: string }>
@@ -104,7 +107,7 @@ export default function UnvanClient(props: Props) {
   )
 }
 
-function UnvanClientIc({ data, onAdd, onUpdate, onToggle, onTopluKaydet }: Props) {
+function UnvanClientIc({ data, auditLoglarByRefId = {}, onAdd, onUpdate, onToggle, onTopluKaydet }: Props) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -118,6 +121,7 @@ function UnvanClientIc({ data, onAdd, onUpdate, onToggle, onTopluKaydet }: Props
   const [toplu, setToplu]            = useState<Record<number, TopluDraft>>({})
   const [siralama, setSiralama]      = useState<SiralamaAnahtar>('unvan_adi')
   const [yon, setYon]                = useState<SiralamaYon>('asc')
+  const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
 
   const yeniMod = !saltOkunur && searchParams.get('yeni') === '1'
   const duzenleId = searchParams.get('duzenle')
@@ -126,6 +130,7 @@ function UnvanClientIc({ data, onAdd, onUpdate, onToggle, onTopluKaydet }: Props
     return data.find(d => String(d.id) === duzenleId) ?? null
   }, [data, duzenleId, saltOkunur])
   const modalAcik = yeniMod || secili != null
+  const gecmisLoglar = gecmisRefId ? auditLoglarByRefId[gecmisRefId] ?? [] : []
 
   useListeOtomatikYenile(router, { duraklat: modalAcik })
 
@@ -503,6 +508,10 @@ function UnvanClientIc({ data, onAdd, onUpdate, onToggle, onTopluKaydet }: Props
                   </td>
                   {sekme === 'liste' ? (
                     <IslemlerHucresi
+                      gecmis={{
+                        sayi: (auditLoglarByRefId[String(u.id)] ?? []).length,
+                        onClick: () => setGecmisRefId(String(u.id)),
+                      }}
                       duzenle={
                         saltOkunur
                           ? undefined
@@ -667,6 +676,15 @@ function UnvanClientIc({ data, onAdd, onUpdate, onToggle, onTopluKaydet }: Props
           />
         </form>
       </Modal>
+
+      <AuditGecmisPanel
+        acik={gecmisRefId != null}
+        onKapat={() => setGecmisRefId(null)}
+        auditLoglar={gecmisLoglar}
+        baslik="Unvan tanımı — işlem geçmişi"
+        diffSatirlari={tanimUnvanAuditDiffSatirlari}
+        degerGoster={tanimUnvanAuditDegerGoster}
+      />
     </div>
   )
 }

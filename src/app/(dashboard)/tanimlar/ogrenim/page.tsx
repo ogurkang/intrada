@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
 import BasitTanimClient from '@/components/tanimlar/BasitTanimClient'
 import { sortTanimOgrenimByIsim } from '@/lib/ogrenim-sira'
 import { ogrenimEkle, ogrenimGuncelle, ogrenimToggleAktif } from './actions'
@@ -11,6 +12,8 @@ export default async function OgrenimPage() {
   const { data, error } = await supabase.from('tanim_ogrenim').select('*')
 
   const kayitlar: Ogrenim[] = sortTanimOgrenimByIsim(data ?? [])
+  const ids = kayitlar.map(r => String(r.id))
+  const auditLoglarByRefId = await loadAuditLoglarGroupedByRefId(supabase, 'tanim_ogrenim', ids)
 
   return (
     <>
@@ -24,6 +27,7 @@ export default async function OgrenimPage() {
         data={kayitlar}
         nameField="isim"
         nameLabel="Öğrenim Adı"
+        auditLoglarByRefId={auditLoglarByRefId}
         onAdd={ogrenimEkle}
         onUpdate={ogrenimGuncelle}
         onToggle={ogrenimToggleAktif}

@@ -25,6 +25,7 @@ Canlı referans: `/tanimlar/sablon`. Ortak: `src/components/ui/ListeSayfasi.tsx`
 
 - Arama başlığın altında. `SiralanabilirTh`, `FiltrelenebilirTh` (panel üstte; Tümünü Seç / Temizle / Tamam).
 - `IslemlerTh` + ikonlar **ortalı**: Saat → Kalem → Göz → ek → Çöp.
+- **Saat asgari:** Düzenlenebilir her satırda Saat zorunlu (`IslemlerHucresi` `gecmis`). Log yoksa bile ikon görünür (`sayi: 0`); tıklanınca `AuditGecmisPanel`. Audit yazımı (ekle/güncelle/toggle) actions’ta `writeTanimAuditLogSafe` / eşdeğeri ile bağlanır. Sayfadaki ekstra işlem ikonları korunur.
 - Silmeden önce `SilOnayIcerik` + Modal.
 - `ListeYukleniyor`, `BosListeCta`, `Sayfalama` (25/50/100).
 - Salt okunur: `SaltOkunurBandi`; yazma düğmeleri yok.

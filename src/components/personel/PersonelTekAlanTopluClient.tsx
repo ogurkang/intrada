@@ -6,8 +6,26 @@ import { useRouter } from 'next/navigation'
 import { ggAayyyyToIso } from '@/lib/tarih'
 import { personelDetayHref } from '@/lib/personel-link'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
+import {
+  AramaKutusu,
+  ExcelDugmesi,
+  GeriDugmesi,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SayfaBasligi,
+  SekmeCubugu,
+  SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
+  Th,
+  YazdirDugmesi,
+} from '@/components/ui/ListeSayfasi'
 import { KalemDuzenleDugmesi, SaatGecmisDugmesi } from '@/components/ui/TabloIslemIkonlari'
 import type { Tables } from '@/types/database'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 
 interface Satir {
   sicil_no: string
@@ -41,6 +59,8 @@ interface Props {
     sonraki: unknown,
   ) => { alan: string; etiket: string; onceki: unknown; sonraki: unknown }[]
   auditDegerGoster?: (alan: string, deger: unknown) => string
+  /** Bildirim modülü liste şablonu (Geri/Excel/PDF/Yazdır, ListeKarti, IslemlerHucresi). */
+  listeSablonu?: boolean
 }
 
 function TekAlanGiris({
@@ -108,9 +128,12 @@ export default function PersonelTekAlanTopluClient({
   auditBaslik = 'Değişiklik Geçmişi',
   auditDiffSatirlari,
   auditDegerGoster,
+  listeSablonu = false,
 }: Props) {
   const router = useRouter()
   const [sekme, setSekme] = useState<'liste' | 'toplu'>('liste')
+  const [siralama, setSiralama] = useState<'sicil_no' | 'ad_soyad'>('sicil_no')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
   const [arama, setArama] = useState('')
   const [duzenlenenSicil, setDuzenlenenSicil] = useState<string | null>(null)
   const [inline, setInline] = useState<Record<string, string>>({})
@@ -122,17 +145,39 @@ export default function PersonelTekAlanTopluClient({
 
   const auditAcik = Boolean(auditDiffSatirlari && auditDegerGoster)
 
-  const sirali = useMemo(
-    () =>
-      [...data].sort((a, b) =>
-        sortBy === 'sicil_no'
-          ? a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
-          : sortBy === 'sicil_no_desc'
-            ? b.sicil_no.localeCompare(a.sicil_no, 'tr', { numeric: true })
+  useListeOtomatikYenile(router, {
+    enabled: listeSablonu,
+    duraklat: duzenlenenSicil != null || gecmisRefId != null,
+  })
+
+  const sirali = useMemo(() => {
+    const list = [...data]
+    if (listeSablonu) {
+      list.sort((a, b) => {
+        const cmp =
+          siralama === 'sicil_no'
+            ? a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+            : a.ad_soyad.localeCompare(b.ad_soyad, 'tr')
+        return yon === 'asc' ? cmp : -cmp
+      })
+      return list
+    }
+    return list.sort((a, b) =>
+      sortBy === 'sicil_no'
+        ? a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+        : sortBy === 'sicil_no_desc'
+          ? b.sicil_no.localeCompare(a.sicil_no, 'tr', { numeric: true })
           : a.ad_soyad.localeCompare(b.ad_soyad, 'tr'),
-      ),
-    [data, sortBy],
-  )
+    )
+  }, [data, sortBy, listeSablonu, siralama, yon])
+
+  const siralamaDegistir = (anahtar: 'sicil_no' | 'ad_soyad') => {
+    if (siralama === anahtar) setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSiralama(anahtar)
+      setYon('asc')
+    }
+  }
 
   const filtreli = useMemo(() => {
     const q = arama.trim().toLocaleLowerCase('tr-TR')
@@ -211,44 +256,124 @@ export default function PersonelTekAlanTopluClient({
 
   const aramaPlaceholder = unvanSutunlari ? 'Ad, sicil veya ünvan ara…' : 'Ad, sicil no veya TCKN ara…'
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">{baslik}</h1>
-          <p className="text-sm text-slate-500">
-            Satır bazlı veya toplu güncelleme yapabilirsiniz.
-            {arama.trim() ? ` ${filtreli.length} / ${sirali.length} kayıt` : ` ${sirali.length} kayıt`}
-          </p>
+  const kayitOzet = arama.trim() ? `${filtreli.length} / ${sirali.length} kayıt` : `${sirali.length} kayıt`
+
+  const ustBaslik = listeSablonu ? (
+    <SayfaBasligi
+      baslik={baslik}
+      aciklama={`Satır bazlı veya toplu güncelleme yapabilirsiniz. ${kayitOzet}`}
+    >
+      <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
+      <ExcelDugmesi disabled onClick={() => {}} />
+      <PdfDugmesi disabled onClick={() => {}} />
+      <YazdirDugmesi onClick={() => typeof window !== 'undefined' && window.print()} />
+    </SayfaBasligi>
+  ) : (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-800">{baslik}</h1>
+        <p className="text-sm text-slate-500">Satır bazlı veya toplu güncelleme yapabilirsiniz. {kayitOzet}</p>
+      </div>
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="relative">
+          <svg
+            className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+            aria-hidden
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
+          </svg>
+          <input
+            type="search"
+            value={arama}
+            onChange={e => setArama(e.target.value)}
+            placeholder={aramaPlaceholder}
+            aria-label="Personel ara"
+            className="pl-9 pr-4 py-2 text-sm border border-slate-300 rounded-lg
+                       focus:outline-none focus:ring-2 focus:ring-slate-500 w-full sm:w-72"
+          />
         </div>
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <div className="relative">
-            <svg
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-              aria-hidden
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
-            </svg>
-            <input
-              type="search"
-              value={arama}
-              onChange={e => setArama(e.target.value)}
-              placeholder={aramaPlaceholder}
-              aria-label="Personel ara"
-              className="pl-9 pr-4 py-2 text-sm border border-slate-300 rounded-lg
-                         focus:outline-none focus:ring-2 focus:ring-slate-500 w-full sm:w-72"
-            />
-          </div>
-          <div className="flex bg-slate-100 rounded-lg p-1 gap-1">
-            <button className={`px-4 py-1.5 text-sm rounded-md ${sekme === 'liste' ? 'bg-white shadow' : ''}`} onClick={() => setSekme('liste')}>Kayıt Listesi</button>
-            <button className={`px-4 py-1.5 text-sm rounded-md ${sekme === 'toplu' ? 'bg-white shadow' : ''}`} onClick={() => setSekme('toplu')}>Toplu Güncelle</button>
-          </div>
+        <div className="flex bg-slate-100 rounded-lg p-1 gap-1">
+          <button
+            type="button"
+            className={`px-4 py-1.5 text-sm rounded-md ${sekme === 'liste' ? 'bg-white shadow' : ''}`}
+            onClick={() => setSekme('liste')}
+          >
+            Kayıt Listesi
+          </button>
+          <button
+            type="button"
+            className={`px-4 py-1.5 text-sm rounded-md ${sekme === 'toplu' ? 'bg-white shadow' : ''}`}
+            onClick={() => setSekme('toplu')}
+          >
+            Toplu Güncelle
+          </button>
         </div>
       </div>
+    </div>
+  )
+
+  const aramaAlani = listeSablonu ? (
+  <>
+    <SekmeCubugu
+      sekmeler={[
+        { id: 'liste', etiket: 'Kayıt Listesi' },
+        { id: 'toplu', etiket: 'Toplu Güncelle' },
+      ]}
+      aktif={sekme}
+      onChange={id => setSekme(id as 'liste' | 'toplu')}
+    />
+    <AramaKutusu value={arama} onChange={setArama} placeholder={aramaPlaceholder} />
+  </>
+  ) : null
+
+  const tabloBaslik = listeSablonu ? (
+    <ListeBaslikSatiri>
+      <SiraNoTh />
+      <SiralanabilirTh aktif={siralama === 'sicil_no'} yon={yon} onClick={() => siralamaDegistir('sicil_no')}>
+        Sicil No
+      </SiralanabilirTh>
+      <SiralanabilirTh aktif={siralama === 'ad_soyad'} yon={yon} onClick={() => siralamaDegistir('ad_soyad')}>
+        Adı Soyadı
+      </SiralanabilirTh>
+      {unvanSutunlari ? (
+        <>
+          <Th>Kadro Ünvanı</Th>
+          <Th>Görev Ünvanı</Th>
+        </>
+      ) : (
+        <Th>TCKN</Th>
+      )}
+      <Th>{alanEtiketi}</Th>
+      {sekme === 'liste' ? <IslemlerTh /> : null}
+    </ListeBaslikSatiri>
+  ) : (
+    <thead>
+      <tr className="bg-slate-50 border-b border-slate-200">
+        <th className="px-3 py-3 text-center">#</th>
+        <th className="px-3 py-3 text-left">Sicil No</th>
+        <th className="px-3 py-3 text-left">Adı Soyadı</th>
+        {unvanSutunlari ? (
+          <>
+            <th className="px-3 py-3 text-left">Kadro Ünvanı</th>
+            <th className="px-3 py-3 text-left">Görev Ünvanı</th>
+          </>
+        ) : (
+          <th className="px-3 py-3 text-left">TCKN</th>
+        )}
+        <th className="px-3 py-3 text-left">{alanEtiketi}</th>
+        {sekme === 'liste' && <th className="px-3 py-3 text-right">İşlem</th>}
+      </tr>
+    </thead>
+  )
+
+  return (
+    <div className="space-y-4">
+      {ustBaslik}
+      {aramaAlani}
 
       {sekme === 'liste' && hata && (
         <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{hata}</p>
@@ -264,25 +389,9 @@ export default function PersonelTekAlanTopluClient({
       )}
       {topluMesaj && <p className="text-sm text-slate-700 bg-slate-50 px-3 py-2 rounded-lg">{topluMesaj}</p>}
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-        <table className={`w-full text-sm ${unvanSutunlari ? 'min-w-[920px]' : 'min-w-[760px]'}`}>
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="px-3 py-3 text-center">#</th>
-              <th className="px-3 py-3 text-left">Sicil No</th>
-              <th className="px-3 py-3 text-left">Adı Soyadı</th>
-              {unvanSutunlari ? (
-                <>
-                  <th className="px-3 py-3 text-left">Kadro Ünvanı</th>
-                  <th className="px-3 py-3 text-left">Görev Ünvanı</th>
-                </>
-              ) : (
-                <th className="px-3 py-3 text-left">TCKN</th>
-              )}
-              <th className="px-3 py-3 text-left">{alanEtiketi}</th>
-              {sekme === 'liste' && <th className="px-3 py-3 text-right">İşlem</th>}
-            </tr>
-          </thead>
+      {listeSablonu ? (
+        <ListeKarti>
+          {tabloBaslik}
           <tbody className="divide-y divide-slate-100">
             {filtreli.length === 0 ? (
               <tr>
@@ -339,9 +448,9 @@ export default function PersonelTekAlanTopluClient({
                       />
                     )}
                   </td>
-                  {sekme === 'liste' && (
-                    <td className="px-3 py-2">
-                      {duz ? (
+                  {sekme === 'liste' &&
+                    (duz ? (
+                      <td className="px-3 py-2">
                         <div className="flex items-center justify-end gap-2">
                           <button
                             type="button"
@@ -360,29 +469,128 @@ export default function PersonelTekAlanTopluClient({
                             Kaydet
                           </button>
                         </div>
-                      ) : (
-                        <div className="flex items-center justify-end gap-1">
-                          {auditAcik && (
-                            <SaatGecmisDugmesi
-                              sayi={auditLoglar.length}
-                              onClick={() => setGecmisRefId(s.sicil_no)}
-                              title="Değişiklik geçmişi"
-                            />
-                          )}
-                          <KalemDuzenleDugmesi
-                            onClick={() => setDuzenlenenSicil(s.sicil_no)}
-                            title="Düzenle"
-                          />
-                        </div>
-                      )}
-                    </td>
-                  )}
+                      </td>
+                    ) : (
+                      <IslemlerHucresi
+                        gecmis={{
+                          sayi: auditLoglar.length,
+                          onClick: () => setGecmisRefId(s.sicil_no),
+                          title: 'Değişiklik geçmişi',
+                        }}
+                        duzenle={{ onClick: () => setDuzenlenenSicil(s.sicil_no), title: 'Düzenle' }}
+                      />
+                    ))}
                 </tr>
               )
             })}
           </tbody>
-        </table>
-      </div>
+        </ListeKarti>
+      ) : (
+        <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+          <table className={`w-full text-sm ${unvanSutunlari ? 'min-w-[920px]' : 'min-w-[760px]'}`}>
+            {tabloBaslik}
+            <tbody className="divide-y divide-slate-100">
+              {filtreli.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={5 + (unvanSutunlari ? 1 : 0) + (sekme === 'liste' ? 1 : 0)}
+                    className="px-4 py-12 text-center text-slate-400"
+                  >
+                    {arama.trim() ? 'Aramaya uyan personel yok.' : 'Kayıt yok.'}
+                  </td>
+                </tr>
+              ) : (
+                filtreli.map((s, i) => {
+                  const duz = duzenlenenSicil === s.sicil_no
+                  const gosterilen = sekme === 'toplu' ? topluDeger(s) : duz ? inlineDeger(s) : mevcutDeger(s)
+                  const vurgu = !duz && vurguDeger && gosterilen === vurguDeger ? 'bg-amber-50' : ''
+                  const auditLoglar = auditLoglarByRefId[s.sicil_no] ?? []
+                  return (
+                    <tr key={s.sicil_no} className={duz ? 'bg-blue-50' : vurgu}>
+                      <td className="px-3 py-2 text-center">{i + 1}</td>
+                      <td className="px-3 py-2 font-mono text-xs">{s.sicil_no}</td>
+                      <td className="px-3 py-2">
+                        <Link href={personelDetayHref(s)} className="hover:underline">
+                          {s.ad_soyad}
+                        </Link>
+                      </td>
+                      {unvanSutunlari ? (
+                        <>
+                          <td className="px-3 py-2 text-slate-700">{s.kadro_unvani?.trim() || '—'}</td>
+                          <td className="px-3 py-2 text-slate-700">{s.gorev_unvani?.trim() || '—'}</td>
+                        </>
+                      ) : (
+                        <td className="px-3 py-2">{s.tckn ?? '—'}</td>
+                      )}
+                      <td className="px-3 py-2">
+                        {sekme === 'liste' ? (
+                          duz ? (
+                            <TekAlanGiris
+                              inputType={inputType}
+                              value={inlineDeger(s)}
+                              onChange={v => handleInputChange(s.sicil_no, v, 'inline')}
+                              secenekler={secenekler}
+                              bosSecenekEtiketi={bosSecenekEtiketi}
+                            />
+                          ) : (
+                            <span>{mevcutDeger(s) || '—'}</span>
+                          )
+                        ) : (
+                          <TekAlanGiris
+                            inputType={inputType}
+                            value={topluDeger(s)}
+                            onChange={v => handleInputChange(s.sicil_no, v, 'toplu')}
+                            secenekler={secenekler}
+                            bosSecenekEtiketi={bosSecenekEtiketi}
+                          />
+                        )}
+                      </td>
+                      {sekme === 'liste' && (
+                        <td className="px-3 py-2">
+                          {duz ? (
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleInlineVazgec(s.sicil_no)}
+                                disabled={isPending}
+                                className="text-xs text-slate-600 px-2 py-1.5 rounded hover:bg-slate-100"
+                              >
+                                Vazgeç
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleInlineKaydet(s)}
+                                disabled={isPending}
+                                className="text-xs bg-slate-800 text-white px-3 py-1.5 rounded"
+                              >
+                                Kaydet
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-end gap-1">
+                              {auditAcik && (
+                                <SaatGecmisDugmesi
+                                  sayi={auditLoglar.length}
+                                  onClick={() => setGecmisRefId(s.sicil_no)}
+                                  title="Değişiklik geçmişi"
+                                />
+                              )}
+                              <KalemDuzenleDugmesi
+                                onClick={() => setDuzenlenenSicil(s.sicil_no)}
+                                title="Düzenle"
+                              />
+                            </div>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {auditAcik && auditDiffSatirlari && auditDegerGoster && (
         <AuditGecmisPanel

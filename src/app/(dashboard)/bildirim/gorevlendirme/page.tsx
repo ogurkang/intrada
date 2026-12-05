@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { filterOutGodmodeCalisan } from '@/lib/godmode-calisan'
 import { personelAktifMi, sonAyrilisHaritasiOlustur } from '@/lib/personel-ayrilis'
@@ -40,17 +39,5 @@ export default async function GorevlendirmeBildirimPage() {
     }))
     .sort((a, b) => a.ad_soyad.localeCompare(b.ad_soyad, 'tr'))
 
-  return (
-    <div>
-      <nav className="flex items-center gap-2 text-sm text-slate-500 mb-6">
-        <Link href="/bildirim" className="hover:text-slate-800 transition-colors">
-          Bildirim Yönetimi
-        </Link>
-        <span className="text-slate-300">/</span>
-        <span className="text-slate-800 font-medium">Görevlendirme Bildirimi</span>
-      </nav>
-
-      <GorevlendirmeBildirimClient data={data} />
-    </div>
-  )
+  return <GorevlendirmeBildirimClient data={data} />
 }

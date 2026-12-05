@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
+import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
 import { getAppAccess } from '@/lib/app-access'
 import BasitTanimClient from '@/components/tanimlar/BasitTanimClient'
 import { hareketTanimEkle, hareketTanimGuncelle, hareketTanimToggleAktif } from './actions'
@@ -24,6 +25,8 @@ export default async function HareketTanimlariPage() {
     .order('id')
 
   const kayitlar: HareketTanim[] = (data ?? []) as HareketTanim[]
+  const ids = kayitlar.map(r => String(r.id))
+  const auditLoglarByRefId = await loadAuditLoglarGroupedByRefId(supabase, 'tanim_hareket_tanim', ids)
 
   return (
     <>
@@ -54,6 +57,7 @@ export default async function HareketTanimlariPage() {
             ],
           },
         ]}
+        auditLoglarByRefId={auditLoglarByRefId}
         onAdd={hareketTanimEkle}
         onUpdate={hareketTanimGuncelle}
         onToggle={hareketTanimToggleAktif}

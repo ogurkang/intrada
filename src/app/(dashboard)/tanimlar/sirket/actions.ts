@@ -3,8 +3,52 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { requireTanimlarYazma } from '@/lib/tanimlar-yazma-guard'
+import { writeTanimAuditLogSafe } from '@/lib/personel-audit'
+import { tanimSirketAuditSnapshot } from '@/lib/tanim-sirket-audit'
+import { yerleskeEslemeAuditMetni } from '@/lib/tanim-yerleske-esleme-audit'
 
 const SAYFA = '/tanimlar/sirket'
+
+const SIRKET_SELECT = 'id, sirket_adi, aktif'
+
+async function auditYaz(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  id: number,
+  islem: string,
+  ozet: string,
+  onceki: unknown,
+  sonraki: unknown,
+) {
+  await writeTanimAuditLogSafe(supabase, {
+    modul: 'tanim_sirket',
+    islem,
+    ozet,
+    ref_table: 'tanim_sirket',
+    ref_id: String(id),
+    onceki,
+    sonraki,
+  })
+}
+
+async function sirketYerleskeMetni(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  sirketId: number,
+): Promise<string> {
+  const { data } = await supabase
+    .from('tanim_sirket_yerleske')
+    .select('konum, tanim_yerleske_adresi ( yerleske_adi )')
+    .eq('sirket_id', sirketId)
+  return yerleskeEslemeAuditMetni(data ?? [])
+}
+
+async function sirketAuditSnap(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  row: Record<string, unknown>,
+  sirketId: number,
+) {
+  const yerleske = await sirketYerleskeMetni(supabase, sirketId)
+  return tanimSirketAuditSnapshot(row, yerleske)
+}
 
 export interface YerleskeEslemeInput {
   yerleske_adresi_id: number
@@ -74,6 +118,12 @@ export async function sirketEkle(formData: FormData): Promise<{ hata?: string }>
   const esleme = await yerleskeEslemeleriniKaydet(supabase, inserted.id, parsed.eslemeler)
   if (esleme.hata) return esleme
 
+  const { data: yeniRow } = await supabase.from('tanim_sirket').select(SIRKET_SELECT).eq('id', inserted.id).single()
+  if (yeniRow) {
+    const snap = await sirketAuditSnap(supabase, yeniRow as Record<string, unknown>, inserted.id)
+    await auditYaz(supabase, inserted.id, 'Ekle', `${sirket_adi} şirket tanımı eklendi.`, null, snap)
+  }
+
   revalidatePath(SAYFA)
   return {}
 }
@@ -87,6 +137,11 @@ export async function sirketGuncelle(id: number, formData: FormData): Promise<{ 
   if (!parsed.ok) return { hata: parsed.hata }
 
   const supabase = await createClient()
+  const { data: oncekiRow } = await supabase.from('tanim_sirket').select(SIRKET_SELECT).eq('id', id).maybeSingle()
+  const oncekiSnap = oncekiRow
+    ? await sirketAuditSnap(supabase, oncekiRow as Record<string, unknown>, id)
+    : null
+
   const { error } = await supabase
     .from('tanim_sirket')
     .update({ sirket_adi })
@@ -97,6 +152,19 @@ export async function sirketGuncelle(id: number, formData: FormData): Promise<{ 
   const esleme = await yerleskeEslemeleriniKaydet(supabase, id, parsed.eslemeler)
   if (esleme.hata) return esleme
 
+  const { data: yeniRow } = await supabase.from('tanim_sirket').select(SIRKET_SELECT).eq('id', id).single()
+  if (yeniRow) {
+    const sonrakiSnap = await sirketAuditSnap(supabase, yeniRow as Record<string, unknown>, id)
+    await auditYaz(
+      supabase,
+      id,
+      'Güncelle',
+      `${sirket_adi} şirket tanımı güncellendi.`,
+      oncekiSnap,
+      sonrakiSnap,
+    )
+  }
+
   revalidatePath(SAYFA)
   return {}
 }
@@ -106,12 +174,32 @@ export async function sirketToggleAktif(id: number, mevcutAktif: boolean): Promi
   if (!g.ok) return { hata: g.hata }
 
   const supabase = await createClient()
+  const { data: oncekiRow } = await supabase.from('tanim_sirket').select(SIRKET_SELECT).eq('id', id).maybeSingle()
+
   const { error } = await supabase
     .from('tanim_sirket')
     .update({ aktif: !mevcutAktif })
     .eq('id', id)
 
   if (error) return { hata: error.message }
+
+  if (oncekiRow) {
+    const oncekiSnap = await sirketAuditSnap(supabase, oncekiRow as Record<string, unknown>, id)
+    const sonrakiSnap = await sirketAuditSnap(
+      supabase,
+      { ...oncekiRow, aktif: !mevcutAktif } as Record<string, unknown>,
+      id,
+    )
+    await auditYaz(
+      supabase,
+      id,
+      'Güncelle',
+      `${oncekiRow.sirket_adi} şirket durumu güncellendi.`,
+      oncekiSnap,
+      sonrakiSnap,
+    )
+  }
+
   revalidatePath(SAYFA)
   return {}
 }

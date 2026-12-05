@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
 import BasitTanimClient from '@/components/tanimlar/BasitTanimClient'
 import { tatilTurEkle, tatilTurGuncelle, tatilTurToggleAktif } from './actions'
 import type { Tables } from '@/types/database'
@@ -14,6 +15,8 @@ export default async function TatilTurTanimlariPage() {
     .order('tur_adi', { ascending: true })
 
   const kayitlar: TatilTur[] = (data ?? []) as TatilTur[]
+  const ids = kayitlar.map(r => String(r.id))
+  const auditLoglarByRefId = await loadAuditLoglarGroupedByRefId(supabase, 'tanim_izin_tatil_tur', ids)
 
   return (
     <>
@@ -27,6 +30,7 @@ export default async function TatilTurTanimlariPage() {
         data={kayitlar}
         nameField="tur_adi"
         nameLabel="Tatil Türü"
+        auditLoglarByRefId={auditLoglarByRefId}
         onAdd={tatilTurEkle}
         onUpdate={tatilTurGuncelle}
         onToggle={tatilTurToggleAktif}

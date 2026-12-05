@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
 import SirketTanimClient from '@/components/tanimlar/SirketTanimClient'
 import { sirketEkle, sirketGuncelle, sirketToggleAktif } from './actions'
 import type { Tables } from '@/types/database'
@@ -53,10 +54,10 @@ export default async function SirketPage() {
   ])
 
   const kayitlar: SirketKayit[] = (data ?? []).map(row => {
-    const links = (row.tanim_sirket_yerleske ?? []) as YerleskeLinkRow[]
-    const { tanim_sirket_yerleske: _, ...rest } = row as typeof row & {
+    const { tanim_sirket_yerleske, ...rest } = row as typeof row & {
       tanim_sirket_yerleske?: YerleskeLinkRow[]
     }
+    const links = (tanim_sirket_yerleske ?? []) as YerleskeLinkRow[]
     const yerleske_eslemeleri: SirketYerleskeEsleme[] = links
       .filter(l => l.tanim_yerleske_adresi?.yerleske_adi)
       .map(l => ({
@@ -76,6 +77,9 @@ export default async function SirketPage() {
     label: y.yerleske_adi,
   }))
 
+  const ids = kayitlar.map(r => String(r.id))
+  const auditLoglarByRefId = await loadAuditLoglarGroupedByRefId(supabase, 'tanim_sirket', ids)
+
   return (
     <>
       {error && (
@@ -85,6 +89,7 @@ export default async function SirketPage() {
       )}
       <SirketTanimClient
         data={kayitlar}
+        auditLoglarByRefId={auditLoglarByRefId}
         yerleskeSecenekleri={yerleskeSecenekleri}
         onAdd={sirketEkle}
         onUpdate={sirketGuncelle}

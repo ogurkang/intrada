@@ -4,8 +4,27 @@ import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
-import { KalemDuzenleDugmesi, SaatGecmisDugmesi } from '@/components/ui/TabloIslemIkonlari'
+import {
+  AramaKutusu,
+  BosListeCta,
+  ExcelDugmesi,
+  GeriDugmesi,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SayfaBasligi,
+  SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
+  Th,
+  YazdirDugmesi,
+  YeniKayitDugmesi,
+} from '@/components/ui/ListeSayfasi'
 import { useIntradaTabRefresh } from '@/lib/intrada-tab-sync'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import { TASINIR_GOREVI_OPTIONS } from '@/lib/tasinir-gorevi'
 import {
   tasinirGorevDurumGuncelle,
@@ -83,7 +102,13 @@ export default function TasinirGorevBildirimClient({
   const [tamam, setTamam] = useState<string | null>(null)
   const [bekleyen, setBekleyen] = useState<'ekle' | 'durum' | null>(null)
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
+  const [siralama, setSiralama] = useState<'sicil_no' | 'ad_soyad'>('ad_soyad')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
   const [isPending, startTransition] = useTransition()
+
+  const modalAcik = ekleAcik || duzenle != null || uyari != null || tamam != null
+
+  useListeOtomatikYenile(router, { duraklat: modalAcik || gecmisRefId != null })
 
   useEffect(() => {
     const handler = (e: MessageEvent) => {
@@ -92,6 +117,15 @@ export default function TasinirGorevBildirimClient({
     window.addEventListener('message', handler)
     return () => window.removeEventListener('message', handler)
   }, [router])
+
+  const siralamaDegistir = (anahtar: 'sicil_no' | 'ad_soyad') => {
+    if (siralama === anahtar) {
+      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+    setSiralama(anahtar)
+    setYon('asc')
+  }
 
   const filtreli = useMemo(() => {
     const q = arama.toLocaleLowerCase('tr-TR')
@@ -105,9 +139,28 @@ export default function TasinirGorevBildirimClient({
     )
     return [...list].sort((a, b) => {
       if (a.aktif !== b.aktif) return a.aktif ? -1 : 1
-      return a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+      const cmp =
+        siralama === 'sicil_no'
+          ? a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+          : a.ad_soyad.localeCompare(b.ad_soyad, 'tr')
+      return yon === 'asc' ? cmp : -cmp
     })
-  }, [kayitlar, arama])
+  }, [kayitlar, arama, siralama, yon])
+
+  function excelIndir() {
+    listeCsvIndir(
+      'tasinir-gorev',
+      ['Sicil', 'Ad Soyad', 'Görev', 'Müdürlük', 'Durum', 'Başlangıç'],
+      filtreli.map(k => [
+        k.sicil_no,
+        k.ad_soyad,
+        k.gorev_adi,
+        k.gorev_mudurlugu ?? '',
+        k.aktif ? 'Aktif' : 'Pasif',
+        formatTarih(k.baslangic_tarihi),
+      ]),
+    )
+  }
 
   const filtreliPersonel = personeller
     .filter(
@@ -195,59 +248,56 @@ export default function TasinirGorevBildirimClient({
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Taşınır Görev Bildirimi</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Taşınır Kayıt ve Kontrol yetkilileri. Pasif görevliler listede kalır.
-          </p>
-        </div>
-        <button
-          type="button"
+      <SayfaBasligi
+        baslik="Taşınır Görev Bildirimi"
+        aciklama="Taşınır Kayıt ve Kontrol yetkilileri. Pasif görevliler listede kalır."
+      >
+        <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
+        <ExcelDugmesi onClick={excelIndir} />
+        <PdfDugmesi onClick={listeYazdir} />
+        <YazdirDugmesi onClick={listeYazdir} />
+        <YeniKayitDugmesi
+          etiket="Yeni Personel Ekle"
           onClick={() => {
             setHata(null)
             setEkleAcik(true)
           }}
-          className="flex items-center gap-2 bg-slate-800 text-white text-sm px-4 py-2 rounded-lg hover:bg-slate-700 font-medium"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-          Yeni Personel Ekle
-        </button>
-      </div>
-
-      <div className="mb-4">
-        <input
-          value={arama}
-          onChange={e => setArama(e.target.value)}
-          placeholder="Ad, sicil, görev veya müdürlük ara…"
-          className="w-full max-w-sm px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
         />
-      </div>
+      </SayfaBasligi>
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden overflow-x-auto">
-        <table className="w-full text-sm min-w-[720px]">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 w-16">Sıra</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600">Sicil No</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600">Ad Soyad</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600">Taşınır Görevi</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600">Müdürlük</th>
-              <th className="text-center px-4 py-3 font-semibold text-slate-600">Durum</th>
-              <th className="text-center px-4 py-3 font-semibold text-slate-600">Başlangıç</th>
-              <th className="text-center px-4 py-3 font-semibold text-slate-600">İşlemler</th>
-            </tr>
-          </thead>
+      <AramaKutusu value={arama} onChange={setArama} placeholder="Ad, sicil, görev veya müdürlük ara…" />
+
+      <ListeKarti>
+          <ListeBaslikSatiri>
+            <SiraNoTh />
+            <SiralanabilirTh aktif={siralama === 'sicil_no'} yon={yon} onClick={() => siralamaDegistir('sicil_no')}>
+              Sicil No
+            </SiralanabilirTh>
+            <SiralanabilirTh aktif={siralama === 'ad_soyad'} yon={yon} onClick={() => siralamaDegistir('ad_soyad')}>
+              Ad Soyad
+            </SiralanabilirTh>
+            <Th>Taşınır Görevi</Th>
+            <Th>Müdürlük</Th>
+            <Th hiza="center">Durum</Th>
+            <Th hiza="center">Başlangıç</Th>
+            <IslemlerTh />
+          </ListeBaslikSatiri>
           <tbody className="divide-y divide-slate-100">
-            {filtreli.length === 0 && (
-              <tr>
-                <td colSpan={8} className="text-center py-14 text-slate-400">
-                  Kayıt bulunamadı.
-                </td>
-              </tr>
-            )}
+            {filtreli.length === 0 ? (
+              <BosListeCta
+                colSpan={8}
+                metin="Kayıt bulunamadı."
+                dugme={
+                  <YeniKayitDugmesi
+                    etiket="Yeni Personel Ekle"
+                    onClick={() => {
+                      setHata(null)
+                      setEkleAcik(true)
+                    }}
+                  />
+                }
+              />
+            ) : null}
             {filtreli.map((row, idx) => {
               const refId = String(row.id)
               return (
@@ -267,29 +317,26 @@ export default function TasinirGorevBildirimClient({
                     </span>
                   </td>
                   <td className="px-4 py-3 text-center tabular-nums">{formatTarih(row.baslangic_tarihi)}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center justify-center gap-1">
-                      <SaatGecmisDugmesi
-                        sayi={(auditLoglarByRefId[refId] ?? []).length}
-                        onClick={() => setGecmisRefId(refId)}
-                        title="Değişiklik geçmişi"
-                      />
-                      <KalemDuzenleDugmesi
-                        onClick={() => {
-                          setHata(null)
-                          setDuzenle(row)
-                          setDuzenleAktif(row.aktif)
-                        }}
-                        title="Düzenle"
-                      />
-                    </div>
-                  </td>
+                  <IslemlerHucresi
+                    gecmis={{
+                      sayi: (auditLoglarByRefId[refId] ?? []).length,
+                      onClick: () => setGecmisRefId(refId),
+                      title: 'Değişiklik geçmişi',
+                    }}
+                    duzenle={{
+                      onClick: () => {
+                        setHata(null)
+                        setDuzenle(row)
+                        setDuzenleAktif(row.aktif)
+                      },
+                      title: 'Düzenle',
+                    }}
+                  />
                 </tr>
               )
             })}
           </tbody>
-        </table>
-      </div>
+      </ListeKarti>
 
       <Modal open={ekleAcik} onClose={kapatEkle} title="Yeni Personel Ekle" size="md">
         <div className="space-y-4">

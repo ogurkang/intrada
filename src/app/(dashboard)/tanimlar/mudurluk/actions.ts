@@ -3,8 +3,52 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { requireTanimlarYazma } from '@/lib/tanimlar-yazma-guard'
+import { writeTanimAuditLogSafe } from '@/lib/personel-audit'
+import { tanimMudurlukAuditSnapshot } from '@/lib/tanim-mudurluk-audit'
+import { yerleskeEslemeAuditMetni } from '@/lib/tanim-yerleske-esleme-audit'
 
 const SAYFA = '/tanimlar/mudurluk'
+
+const MUDURLUK_SELECT = 'id, mudurluk_adi, tehlike_sinifi, zorunlu_mu, aktif'
+
+async function auditYaz(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  id: number,
+  islem: string,
+  ozet: string,
+  onceki: unknown,
+  sonraki: unknown,
+) {
+  await writeTanimAuditLogSafe(supabase, {
+    modul: 'tanim_mudurluk',
+    islem,
+    ozet,
+    ref_table: 'tanim_mudurluk',
+    ref_id: String(id),
+    onceki,
+    sonraki,
+  })
+}
+
+async function mudurlukYerleskeMetni(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  mudurlukId: number,
+): Promise<string> {
+  const { data } = await supabase
+    .from('tanim_mudurluk_yerleske')
+    .select('konum, tanim_yerleske_adresi ( yerleske_adi )')
+    .eq('mudurluk_id', mudurlukId)
+  return yerleskeEslemeAuditMetni(data ?? [])
+}
+
+async function mudurlukAuditSnap(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  row: Record<string, unknown>,
+  mudurlukId: number,
+) {
+  const yerleske = await mudurlukYerleskeMetni(supabase, mudurlukId)
+  return tanimMudurlukAuditSnapshot(row, yerleske)
+}
 
 export interface YerleskeEslemeInput {
   yerleske_adresi_id: number
@@ -81,6 +125,12 @@ export async function mudurlukEkle(
   const esleme = await yerleskeEslemeleriniKaydet(supabase, inserted.id, parsed.eslemeler)
   if (esleme.hata) return esleme
 
+  const { data: yeniRow } = await supabase.from('tanim_mudurluk').select(MUDURLUK_SELECT).eq('id', inserted.id).single()
+  if (yeniRow) {
+    const snap = await mudurlukAuditSnap(supabase, yeniRow as Record<string, unknown>, inserted.id)
+    await auditYaz(supabase, inserted.id, 'Ekle', `${mudurluk_adi} müdürlük tanımı eklendi.`, null, snap)
+  }
+
   revalidatePath(SAYFA)
   return {}
 }
@@ -102,6 +152,12 @@ export async function mudurlukGuncelle(
 
   const supabase = await createClient()
   const zorunlu_mu = formData.get('zorunlu_mu') === 'true'
+
+  const { data: oncekiRow } = await supabase.from('tanim_mudurluk').select(MUDURLUK_SELECT).eq('id', id).maybeSingle()
+  const oncekiSnap = oncekiRow
+    ? await mudurlukAuditSnap(supabase, oncekiRow as Record<string, unknown>, id)
+    : null
+
   const { error } = await supabase
     .from('tanim_mudurluk')
     .update({ mudurluk_adi, tehlike_sinifi, zorunlu_mu })
@@ -111,6 +167,19 @@ export async function mudurlukGuncelle(
 
   const esleme = await yerleskeEslemeleriniKaydet(supabase, id, parsed.eslemeler)
   if (esleme.hata) return esleme
+
+  const { data: yeniRow } = await supabase.from('tanim_mudurluk').select(MUDURLUK_SELECT).eq('id', id).single()
+  if (yeniRow) {
+    const sonrakiSnap = await mudurlukAuditSnap(supabase, yeniRow as Record<string, unknown>, id)
+    await auditYaz(
+      supabase,
+      id,
+      'Güncelle',
+      `${mudurluk_adi} müdürlük tanımı güncellendi.`,
+      oncekiSnap,
+      sonrakiSnap,
+    )
+  }
 
   revalidatePath(SAYFA)
   return {}
@@ -123,12 +192,32 @@ export async function mudurlukToggleAktif(
   const g = await requireTanimlarYazma()
   if (!g.ok) return { hata: g.hata }
   const supabase = await createClient()
+  const { data: oncekiRow } = await supabase.from('tanim_mudurluk').select(MUDURLUK_SELECT).eq('id', id).maybeSingle()
+
   const { error } = await supabase
     .from('tanim_mudurluk')
     .update({ aktif: !mevcutAktif })
     .eq('id', id)
 
   if (error) return { hata: error.message }
+
+  if (oncekiRow) {
+    const oncekiSnap = await mudurlukAuditSnap(supabase, oncekiRow as Record<string, unknown>, id)
+    const sonrakiSnap = await mudurlukAuditSnap(
+      supabase,
+      { ...oncekiRow, aktif: !mevcutAktif } as Record<string, unknown>,
+      id,
+    )
+    await auditYaz(
+      supabase,
+      id,
+      'Güncelle',
+      `${oncekiRow.mudurluk_adi} müdürlük durumu güncellendi.`,
+      oncekiSnap,
+      sonrakiSnap,
+    )
+  }
+
   revalidatePath(SAYFA)
   return {}
 }
