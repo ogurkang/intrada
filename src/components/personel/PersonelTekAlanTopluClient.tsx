@@ -66,6 +66,9 @@ interface Props {
   auditDegerGoster?: (alan: string, deger: unknown) => string
   /** Bildirim modülü liste şablonu (Geri/Excel/PDF/Yazdır, ListeKarti, IslemlerHucresi). */
   listeSablonu?: boolean
+  /** listeSablonu Geri düğmesi (varsayılan: Bildirim). */
+  geriHref?: string
+  geriHedef?: string
 }
 
 function TekAlanGiris({
@@ -134,6 +137,8 @@ export default function PersonelTekAlanTopluClient({
   auditDiffSatirlari,
   auditDegerGoster,
   listeSablonu = false,
+  geriHref = '/bildirim',
+  geriHedef = 'Bildirim Modülü',
 }: Props) {
   const router = useRouter()
   const [sekme, setSekme] = useState<'liste' | 'toplu'>('liste')
@@ -316,7 +321,7 @@ export default function PersonelTekAlanTopluClient({
       baslik={baslik}
       aciklama={`Satır bazlı veya toplu güncelleme yapabilirsiniz. ${kayitOzet}`}
     >
-      <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
+      <GeriDugmesi hedef={geriHedef} href={geriHref} />
       <ExcelDugmesi onClick={excelIndir} />
       <PdfDugmesi onClick={listeYazdir} />
       <YazdirDugmesi onClick={listeYazdir} />

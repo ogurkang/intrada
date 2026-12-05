@@ -3,6 +3,28 @@
 import Link from 'next/link'
 import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import {
+  AramaKutusu,
+  BosListeCta,
+  DurumBandi,
+  ExcelDugmesi,
+  GeriDugmesi,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SayfaBasligi,
+  Sayfalama,
+  SekmeCubugu,
+  SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
+  Th,
+  YazdirDugmesi,
+} from '@/components/ui/ListeSayfasi'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import { personelDetayHref } from '@/lib/personel-link'
 import { trNormalize } from '@/lib/turkce-search'
 import {
@@ -12,7 +34,6 @@ import {
 } from '@/lib/askerlik-suresi'
 import type { AskerlikSureSatir } from '@/lib/askerlik-sureleri-data'
 import type { AskerlikSureKayit } from '@/app/(dashboard)/personel/askerlik-sureleri/actions'
-import { KalemDuzenleDugmesi } from '@/components/ui/TabloIslemIkonlari'
 
 type FormDeger = {
   askerlik_durumu: string
@@ -133,6 +154,12 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
   const [topluHata, setTopluHata] = useState<string | null>(null)
   const [topluBasari, setTopluBasari] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const [siralama, setSiralama] = useState<'ad_soyad' | 'sicil_no'>('ad_soyad')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
+
+  useListeOtomatikYenile(router, { duraklat: duzenlenenSicil != null })
 
   const filtreli = useMemo(() => {
     const q = trNormalize(arama)
@@ -144,6 +171,39 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
         String(p.tckn ?? '').includes(q),
     )
   }, [data, arama])
+
+  const sirali = useMemo(() => {
+    const list = [...filtreli]
+    list.sort((a, b) => {
+      const cmp =
+        siralama === 'sicil_no'
+          ? a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+          : a.ad_soyad.localeCompare(b.ad_soyad, 'tr')
+      return yon === 'asc' ? cmp : -cmp
+    })
+    return list
+  }, [filtreli, siralama, yon])
+
+  const toplamSayfa = Math.max(1, Math.ceil(sirali.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = sekme === 'liste' ? sirali.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu) : sirali
+
+  function siralamaDegistir(anahtar: 'ad_soyad' | 'sicil_no') {
+    if (siralama === anahtar) setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSiralama(anahtar)
+      setYon('asc')
+    }
+    setSayfa(1)
+  }
+
+  function excelIndir() {
+    listeCsvIndir(
+      'askerlik-sureleri',
+      ['Sicil', 'Ad Soyad', 'TCKN', 'Askerlik Durumu'],
+      sirali.map(p => [p.sicil_no, p.ad_soyad, String(p.tckn ?? ''), p.askerlik_durumu ?? '']),
+    )
+  }
 
   function deger(p: AskerlikSureSatir, kaynak: 'inline' | 'toplu'): FormDeger {
     const map = kaynak === 'inline' ? inline : toplu
@@ -244,67 +304,72 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
   }
 
   return (
-    <div>
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Askerlik Süreleri</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Aktif memur statüsündeki tüm personel listelenir (askerlik tarihi işlenmiş olanlar dahil). Aktif memur
-            kalmayınca menü kaybolur.
-          </p>
-          <p className="text-xs text-amber-700 mt-2">Geçici veri girişi ekranıdır.</p>
-        </div>
-        <div className="flex bg-slate-100 rounded-lg p-1 gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => { setSekme('liste'); setTopluHata(null); setTopluBasari(null) }}
-            className={`px-4 py-1.5 text-sm rounded-md transition-colors ${
-              sekme === 'liste' ? 'bg-white shadow text-slate-800 font-medium' : 'text-slate-500 hover:text-slate-700'
-            }`}
-          >
-            Kayıt Listesi
-          </button>
-          <button
-            type="button"
-            onClick={() => { setSekme('toplu'); setHata(null); setDuzenlenenSicil(null) }}
-            className={`px-4 py-1.5 text-sm rounded-md transition-colors ${
-              sekme === 'toplu' ? 'bg-white shadow text-slate-800 font-medium' : 'text-slate-500 hover:text-slate-700'
-            }`}
-          >
-            Toplu Güncelle
-          </button>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <SayfaBasligi
+        baslik="Askerlik Süreleri"
+        aciklama="Aktif memur personel — geçici veri girişi ekranı. Toplam kayıt sayısı listelenir."
+      >
+        <GeriDugmesi hedef="Çalışanlar" href="/personel" />
+        <ExcelDugmesi onClick={excelIndir} />
+        <PdfDugmesi onClick={listeYazdir} />
+        <YazdirDugmesi onClick={listeYazdir} />
+      </SayfaBasligi>
+
+      <p className="text-xs text-amber-700 -mt-2">Geçici veri girişi ekranıdır.</p>
+
+      <SekmeCubugu
+        sekmeler={[
+          { id: 'liste', etiket: 'Kayıt Listesi' },
+          { id: 'toplu', etiket: 'Toplu Güncelle' },
+        ]}
+        aktif={sekme}
+        onChange={id => {
+          setSekme(id as 'liste' | 'toplu')
+          if (id === 'liste') {
+            setTopluHata(null)
+            setTopluBasari(null)
+          } else {
+            setHata(null)
+            setDuzenlenenSicil(null)
+          }
+        }}
+      />
 
       {sekme === 'liste' ? (
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="p-4 border-b border-slate-100">
-            <input
-              value={arama}
-              onChange={e => setArama(e.target.value)}
-              placeholder="Ad, sicil veya TCKN ara…"
-              className="w-full max-w-md px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
-            />
-          </div>
-          {hata && <p className="mx-4 mt-3 text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{hata}</p>}
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200">
-                  <th className="text-center px-3 py-3 font-semibold text-slate-600 w-14">Sıra</th>
-                  <th className="text-left px-4 py-3 font-semibold text-slate-600">Sicil</th>
-                  <th className="text-left px-4 py-3 font-semibold text-slate-600">Adı Soyadı</th>
-                  <th className="text-left px-4 py-3 font-semibold text-slate-600">TC Kimlik No</th>
-                  <th className="text-left px-4 py-3 font-semibold text-slate-600">Askerlik</th>
-                  <th className="text-right px-4 py-3 font-semibold text-slate-600">İşlem</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filtreli.map((p, idx) => {
+        <>
+          <AramaKutusu
+            value={arama}
+            onChange={v => {
+              setArama(v)
+              setSayfa(1)
+            }}
+            placeholder="Ad, sicil veya TCKN ara…"
+          />
+          {hata ? <DurumBandi tur="hata">{hata}</DurumBandi> : null}
+          <ListeKarti>
+            <ListeBaslikSatiri>
+              <SiraNoTh />
+              <SiralanabilirTh aktif={siralama === 'sicil_no'} yon={yon} onClick={() => siralamaDegistir('sicil_no')}>
+                Sicil
+              </SiralanabilirTh>
+              <SiralanabilirTh aktif={siralama === 'ad_soyad'} yon={yon} onClick={() => siralamaDegistir('ad_soyad')}>
+                Adı Soyadı
+              </SiralanabilirTh>
+              <Th>TC Kimlik No</Th>
+              <Th>Askerlik</Th>
+              <IslemlerTh />
+            </ListeBaslikSatiri>
+            <tbody className="divide-y divide-slate-100">
+              {sayfaSatirlari.length === 0 ? (
+                <BosListeCta colSpan={6} metin="Kayıt yok." />
+              ) : (
+                sayfaSatirlari.map((p, idx) => {
                   const duz = duzenlenenSicil === p.sicil_no
                   return (
                     <tr key={p.sicil_no} className={duz ? 'bg-blue-50' : 'hover:bg-slate-50'}>
-                      <td className="px-3 py-3 text-center text-slate-500 tabular-nums">{idx + 1}</td>
+                      <td className="px-3 py-3 text-center text-slate-500 tabular-nums">
+                        {(guvenliSayfa - 1) * sayfaBoyutu + idx + 1}
+                      </td>
                       <td className="px-4 py-3 font-mono text-slate-700">{p.sicil_no}</td>
                       <td className="px-4 py-3">
                         <Link
@@ -328,16 +393,14 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
                           <span className="text-slate-600">
                             {p.askerlik_durumu || '—'}
                             {askerlikTarihGoster(p.askerlik_durumu) && (
-                              <span className="text-slate-400 text-xs ml-2">
-                                Başlama/Terhis tarihi eksik
-                              </span>
+                              <span className="text-slate-400 text-xs ml-2">Başlama/Terhis tarihi eksik</span>
                             )}
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        {duz ? (
-                          <>
+                      {duz ? (
+                        <td className="px-4 py-3">
+                          <div className="flex items-center justify-end gap-2">
                             <button
                               type="button"
                               disabled={isPending}
@@ -356,33 +419,45 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
                                   return n
                                 })
                               }}
-                              className="ml-1 text-xs font-medium text-slate-600 hover:text-slate-900 px-2 py-1 rounded hover:bg-slate-100"
+                              className="text-xs font-medium text-slate-600 hover:text-slate-900 px-2 py-1 rounded hover:bg-slate-100"
                             >
                               İptal
                             </button>
-                          </>
-                        ) : (
-                          <KalemDuzenleDugmesi
-                            onClick={() => {
+                          </div>
+                        </td>
+                      ) : (
+                        <IslemlerHucresi
+                          gecmis={{ sayi: 0, onClick: () => undefined }}
+                          duzenle={{
+                            onClick: () => {
                               setHata(null)
                               setDuzenlenenSicil(p.sicil_no)
                               setInline(prev => ({ ...prev, [p.sicil_no]: toForm(p) }))
-                            }}
-                          />
-                        )}
-                      </td>
+                            },
+                            title: 'Düzenle',
+                          }}
+                        />
+                      )}
                     </tr>
                   )
-                })}
-                {filtreli.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-slate-400">Kayıt yok.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                })
+              )}
+            </tbody>
+          </ListeKarti>
+          {sirali.length > 0 ? (
+            <Sayfalama
+              sayfa={guvenliSayfa}
+              toplamSayfa={toplamSayfa}
+              sayfaBoyutu={sayfaBoyutu}
+              toplamKayit={sirali.length}
+              onSayfa={setSayfa}
+              onBoyut={n => {
+                setSayfaBoyutu(n)
+                setSayfa(1)
+              }}
+            />
+          ) : null}
+        </>
       ) : (
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">

@@ -1,7 +1,27 @@
 'use client'
 
-import Link from 'next/link'
 import { useMemo, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
+import {
+  AramaKutusu,
+  BosListeCta,
+  DurumBandi,
+  ExcelDugmesi,
+  GeriDugmesi,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SayfaBasligi,
+  Sayfalama,
+  SekmeCubugu,
+  SiraNoTh,
+  Th,
+  YazdirDugmesi,
+} from '@/components/ui/ListeSayfasi'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import {
   FIRMA_TOPLU_ALANLAR,
   FIRMA_TOPLU_VARSAYILAN_ALANLAR,
@@ -15,7 +35,6 @@ import { trNormalize } from '@/lib/turkce-search'
 import { baslikYazimControlledChange } from '@/lib/tr-baslik-yazim-dom'
 import type { FirmaTopluKayitSatir } from '@/app/(dashboard)/firma-calisanlar/toplu-guncelle/actions'
 import Modal from '@/components/ui/Modal'
-import { KalemDuzenleDugmesi } from '@/components/ui/TabloIslemIkonlari'
 
 type Props = {
   data: FirmaTopluSatir[]
@@ -49,6 +68,7 @@ export default function FirmaTopluGuncelleClient({
   onSatirKaydet,
   onTopluKaydet,
 }: Props) {
+  const router = useRouter()
   const [sekme, setSekme] = useState<'liste' | 'toplu'>('liste')
   const [liste, setListe] = useState(data)
   const [aktifAlanlar, setAktifAlanlar] = useState<string[]>([...FIRMA_TOPLU_VARSAYILAN_ALANLAR])
@@ -69,6 +89,10 @@ export default function FirmaTopluGuncelleClient({
   const [hata, setHata] = useState<string | null>(null)
   const [mesaj, setMesaj] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
+
+  useListeOtomatikYenile(router, { duraklat: baslikModal || duzenlenenId != null })
 
   const aktifTanimlar = useMemo(
     () => aktifAlanlar.map(k => firmaTopluAlan(k)).filter(Boolean) as FirmaTopluAlanTanım[],
@@ -90,6 +114,11 @@ export default function FirmaTopluGuncelleClient({
         trNormalize(s.degerler.sicil_no ?? '').includes(q),
     )
   }, [liste, arama])
+
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari =
+    sekme === 'liste' ? filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu) : filtreli
 
   function secenekler(tanim: FirmaTopluAlanTanım, mevcut?: string): string[] {
     switch (tanim.secenekKaynak) {
@@ -125,6 +154,15 @@ export default function FirmaTopluGuncelleClient({
     if (!ham.trim()) return '—'
     if (tanim.tur === 'select') return secenekEtiket(tanim, ham)
     return ham
+  }
+
+  function excelIndir() {
+    const basliklar = ['Ad Soyad', ...aktifTanimlar.map(a => a.etiket)]
+    listeCsvIndir(
+      'firma-toplu-guncelleme',
+      basliklar,
+      filtreli.map(s => [s.ad_soyad, ...aktifTanimlar.map(a => gosterimDeger(s, a))]),
+    )
   }
 
   function patchSatir(id: number, key: string, value: string) {
@@ -272,76 +310,43 @@ export default function FirmaTopluGuncelleClient({
     )
   }
 
-  const tabloBaslik = (
-    <tr className="bg-slate-50 border-b border-slate-100 text-left">
-      <th className="px-3 py-2.5 font-semibold text-slate-600 w-16">Sıra No</th>
-      <th className="px-3 py-2.5 font-semibold text-slate-600 min-w-[10rem]">Adı Soyadı</th>
-      {aktifTanimlar.map(a => (
-        <th key={a.key} className="px-3 py-2.5 font-semibold text-slate-600 min-w-[10rem]">
-          {a.etiket}
-        </th>
-      ))}
-      {sekme === 'liste' && (
-        <th className="px-3 py-2.5 font-semibold text-slate-600 w-28 text-right">İşlemler</th>
-      )}
-    </tr>
-  )
+  const listeColSpan = 2 + aktifTanimlar.length + (sekme === 'liste' ? 1 : 0)
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Toplu Güncelleme</h1>
-          <p className="text-sm text-slate-500 mt-0.5">{liste.length} personel</p>
-        </div>
-        <div className="flex flex-wrap items-start gap-3 sm:justify-end">
-          <div className="flex bg-slate-100 rounded-lg p-1 gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setSekme('liste')
-                setHata(null)
-                setMesaj(null)
-              }}
-              className={`px-4 py-1.5 text-sm rounded-md transition-colors ${
-                sekme === 'liste' ? 'bg-white shadow text-slate-800 font-medium' : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              Kayıt Listesi
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSekme('toplu')
-                setDuzenlenenId(null)
-                setHata(null)
-                setMesaj(null)
-              }}
-              className={`px-4 py-1.5 text-sm rounded-md transition-colors ${
-                sekme === 'toplu' ? 'bg-white shadow text-slate-800 font-medium' : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              Toplu Güncelle
-            </button>
-          </div>
-          <div className="flex flex-col items-stretch gap-2 shrink-0">
-            <Link
-              href="/firma-calisanlar"
-              className="inline-flex items-center justify-center text-sm font-medium text-white bg-slate-800 px-4 py-2 rounded-lg hover:bg-slate-700 transition-colors whitespace-nowrap"
-            >
-              &lt; ADABEL Personeli
-            </Link>
-            <button
-              type="button"
-              onClick={baslikModalAc}
-              disabled={!eklenebilir.length}
-              className="px-3 py-2 text-sm font-medium border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap"
-            >
-              Başlık Ekle
-            </button>
-          </div>
-        </div>
-      </div>
+      <SayfaBasligi baslik="Toplu Güncelleme" aciklama={`${liste.length} personel`}>
+        <GeriDugmesi hedef="ADABEL Personeli" href="/firma-calisanlar" />
+        <ExcelDugmesi onClick={excelIndir} disabled={!filtreli.length} />
+        <PdfDugmesi onClick={listeYazdir} />
+        <YazdirDugmesi onClick={listeYazdir} />
+        <button
+          type="button"
+          onClick={baslikModalAc}
+          disabled={!eklenebilir.length}
+          className="inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-lg border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 disabled:opacity-40"
+        >
+          Başlık Ekle
+        </button>
+      </SayfaBasligi>
+
+      <SekmeCubugu
+        sekmeler={[
+          { id: 'liste', etiket: 'Kayıt Listesi' },
+          { id: 'toplu', etiket: 'Toplu Güncelle' },
+        ]}
+        aktif={sekme}
+        onChange={id => {
+          setSekme(id as 'liste' | 'toplu')
+          if (id === 'liste') {
+            setHata(null)
+            setMesaj(null)
+          } else {
+            setDuzenlenenId(null)
+            setHata(null)
+            setMesaj(null)
+          }
+        }}
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-1.5">
@@ -364,12 +369,16 @@ export default function FirmaTopluGuncelleClient({
             </span>
           ))}
         </div>
-        <input
-          value={arama}
-          onChange={e => setArama(e.target.value)}
-          placeholder="Ara…"
-          className="ml-auto w-48 px-3 py-2 border border-slate-300 rounded-lg text-sm"
-        />
+        <div className="ml-auto w-full sm:w-64">
+          <AramaKutusu
+            value={arama}
+            onChange={v => {
+              setArama(v)
+              setSayfa(1)
+            }}
+            placeholder="Ara…"
+          />
+        </div>
         {sekme === 'toplu' && (
           <button
             type="button"
@@ -382,35 +391,50 @@ export default function FirmaTopluGuncelleClient({
         )}
       </div>
 
-      {hata && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{hata}</p>}
-      {mesaj && <p className="text-sm text-slate-700 bg-slate-50 px-3 py-2 rounded-lg">{mesaj}</p>}
+      {hata ? <DurumBandi tur="hata">{hata}</DurumBandi> : null}
+      {mesaj ? <DurumBandi tur="basari">{mesaj}</DurumBandi> : null}
 
       {liste.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-xl px-6 py-12 text-center text-slate-500">
           Güncellenecek personel kalmadı. Bu sayfa açık kalır; yeni kayıtlar için ADABEL Personeli listesini yenileyebilirsiniz.
         </div>
       ) : sekme === 'liste' ? (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>{tabloBaslik}</thead>
-              <tbody className="divide-y divide-slate-100">
-                {filtreli.map((s, i) => {
+        <>
+          <ListeKarti>
+            <ListeBaslikSatiri>
+              <SiraNoTh />
+              <Th className="min-w-[10rem]">Adı Soyadı</Th>
+              {aktifTanimlar.map(a => (
+                <Th key={a.key} className="min-w-[10rem]">
+                  {a.etiket}
+                </Th>
+              ))}
+              <IslemlerTh />
+            </ListeBaslikSatiri>
+            <tbody className="divide-y divide-slate-100">
+              {sayfaSatirlari.length === 0 ? (
+                <BosListeCta colSpan={listeColSpan} metin="Kayıt yok." />
+              ) : (
+                sayfaSatirlari.map((s, i) => {
                   const duz = duzenlenenId === s.id
                   return (
                     <tr key={s.id} className={duz ? 'bg-blue-50' : 'hover:bg-slate-50/80'}>
-                      <td className="px-3 py-2 text-slate-500 font-mono text-xs">{i + 1}</td>
+                      <td className="px-3 py-2 text-center text-slate-500 tabular-nums">
+                        {(guvenliSayfa - 1) * sayfaBoyutu + i + 1}
+                      </td>
                       <td className="px-3 py-2 font-medium text-slate-800">{s.ad_soyad}</td>
                       {aktifTanimlar.map(a => (
                         <td key={a.key} className="px-3 py-2">
-                          {duz ? alanHucre(s, a) : (
+                          {duz ? (
+                            alanHucre(s, a)
+                          ) : (
                             <span className="text-slate-600">{gosterimDeger(s, a)}</span>
                           )}
                         </td>
                       ))}
-                      <td className="px-3 py-2 text-right whitespace-nowrap">
-                        {duz ? (
-                          <>
+                      {duz ? (
+                        <td className="px-3 py-2">
+                          <div className="flex items-center justify-end gap-2">
                             <button
                               type="button"
                               disabled={isPending}
@@ -436,34 +460,44 @@ export default function FirmaTopluGuncelleClient({
                                   })
                                 }
                               }}
-                              className="ml-1 text-xs font-medium text-slate-600 hover:text-slate-900 px-2 py-1 rounded hover:bg-slate-100"
+                              className="text-xs font-medium text-slate-600 hover:text-slate-900 px-2 py-1 rounded hover:bg-slate-100"
                             >
                               İptal
                             </button>
-                          </>
-                        ) : (
-                          <KalemDuzenleDugmesi
-                            onClick={() => {
+                          </div>
+                        </td>
+                      ) : (
+                        <IslemlerHucresi
+                          gecmis={{ sayi: 0, onClick: () => undefined }}
+                          duzenle={{
+                            onClick: () => {
                               setHata(null)
                               setDuzenlenenId(s.id)
-                            }}
-                          />
-                        )}
-                      </td>
+                            },
+                            title: 'Düzenle',
+                          }}
+                        />
+                      )}
                     </tr>
                   )
-                })}
-                {filtreli.length === 0 && (
-                  <tr>
-                    <td colSpan={3 + aktifTanimlar.length} className="px-4 py-8 text-center text-slate-400">
-                      Kayıt yok.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                })
+              )}
+            </tbody>
+          </ListeKarti>
+          {filtreli.length > 0 ? (
+            <Sayfalama
+              sayfa={guvenliSayfa}
+              toplamSayfa={toplamSayfa}
+              sayfaBoyutu={sayfaBoyutu}
+              toplamKayit={filtreli.length}
+              onSayfa={setSayfa}
+              onBoyut={n => {
+                setSayfaBoyutu(n)
+                setSayfa(1)
+              }}
+            />
+          ) : null}
+        </>
       ) : (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="p-4 border-b border-slate-100">
@@ -471,22 +505,30 @@ export default function FirmaTopluGuncelleClient({
               Yalnızca tamamladığınız satırlar kaydedilir. Kaydedilenler listeden düşer.
             </p>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>{tabloBaslik}</thead>
-              <tbody className="divide-y divide-slate-100">
-                {filtreli.map((s, i) => (
-                  <tr key={s.id} className="hover:bg-slate-50/80">
-                    <td className="px-3 py-2 text-slate-500 font-mono text-xs">{i + 1}</td>
-                    <td className="px-3 py-2 font-medium text-slate-800">{s.ad_soyad}</td>
-                    {aktifTanimlar.map(a => (
-                      <td key={a.key} className="px-3 py-2">{alanHucre(s, a)}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ListeKarti>
+            <ListeBaslikSatiri>
+              <SiraNoTh />
+              <Th className="min-w-[10rem]">Adı Soyadı</Th>
+              {aktifTanimlar.map(a => (
+                <Th key={a.key} className="min-w-[10rem]">
+                  {a.etiket}
+                </Th>
+              ))}
+            </ListeBaslikSatiri>
+            <tbody className="divide-y divide-slate-100">
+              {filtreli.map((s, i) => (
+                <tr key={s.id} className="hover:bg-slate-50/80">
+                  <td className="px-3 py-2 text-center text-slate-500 tabular-nums">{i + 1}</td>
+                  <td className="px-3 py-2 font-medium text-slate-800">{s.ad_soyad}</td>
+                  {aktifTanimlar.map(a => (
+                    <td key={a.key} className="px-3 py-2">
+                      {alanHucre(s, a)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </ListeKarti>
         </div>
       )}
 

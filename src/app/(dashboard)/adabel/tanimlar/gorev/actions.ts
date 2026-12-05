@@ -12,6 +12,26 @@ function isimTemizle(v: string): string {
     .replace(/\s+/g, ' ')
 }
 
+export async function adabelGorevEkle(formData: FormData): Promise<{ hata?: string }> {
+  const g = await requireAdabelYazma()
+  if (!g.ok) return { hata: g.hata }
+  const isim = isimTemizle(String(formData.get('isim') ?? ''))
+  if (!isim) return { hata: 'Görev adı boş bırakılamaz.' }
+
+  const supabase = await createClient()
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (supabase as any).from('tanim_adabel_gorev').insert({ isim, aktif: true })
+  if (error) {
+    if (String(error.message).includes('idx_tanim_adabel_gorev_isim_benzersiz') || error.code === '23505') {
+      return { hata: 'Bu görev adı zaten tanımlı.' }
+    }
+    return { hata: error.message }
+  }
+  revalidatePath(SAYFA)
+  revalidatePath('/firma-calisanlar')
+  return {}
+}
+
 export async function adabelGorevTopluEkle(
   isimler: string[],
 ): Promise<{ hata?: string; eklenen?: number; atlanan?: number }> {

@@ -1,6 +1,19 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import {
+  AramaKutusu,
+  DurumBandi,
+  ExcelDugmesi,
+  GeriDugmesi,
+  PdfDugmesi,
+  SaltOkunurBandi,
+  SayfaBasligi,
+  YazdirDugmesi,
+} from '@/components/ui/ListeSayfasi'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import { trNormalize } from '@/lib/turkce-search'
 import { toGgAayyyy } from '@/lib/tarih'
 import type { PersonelKazancBilgiKart, PersonelKazancBilgiTerfi } from '@/lib/personel-kazanc-bilgi'
@@ -165,10 +178,13 @@ function UnvanFiltre({
 }
 
 export default function PersonelKazancBilgiClient({ kartlar }: Props) {
+  const router = useRouter()
   const [arama, setArama] = useState('')
   const [unvanFiltre, setUnvanFiltre] = useState<string[]>([])
   const [pdfYukleniyor, setPdfYukleniyor] = useState(false)
   const [pdfHata, setPdfHata] = useState<string | null>(null)
+
+  useListeOtomatikYenile(router, { duraklat: pdfYukleniyor })
 
   const unvanSecenekleri = useMemo(() => {
     const set = new Set<string>()
@@ -188,6 +204,19 @@ export default function PersonelKazancBilgiClient({ kartlar }: Props) {
       ).includes(q)
     })
   }, [kartlar, arama, unvanFiltre])
+
+  function excelIndir() {
+    listeCsvIndir(
+      'personel-kazanc-bilgileri',
+      ['Sicil No', 'Ad Soyad', 'Asil Unvan', 'Vekil Unvanlar'],
+      filtreli.map(k => [
+        k.sicil_no,
+        k.ad_soyad,
+        k.asilUnvan ?? '',
+        k.vekilUnvanlar.join('; '),
+      ]),
+    )
+  }
 
   async function pdfIndir() {
     setPdfHata(null)
@@ -229,21 +258,30 @@ export default function PersonelKazancBilgiClient({ kartlar }: Props) {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-800">Personel Kazanç Bilgileri</h1>
-        <p className="text-sm text-slate-500 mt-0.5 max-w-3xl">
-          Unvanında «müdürü» geçen asil / vekil personel ile memur Belediye Başkan Yardımcılarının kadro,
-          terfi ve kazanç mevzuat bilgileri.
-        </p>
-      </div>
+      <SayfaBasligi
+        baslik="Personel Kazanç Bilgileri"
+        aciklama={`Unvanında «müdürü» geçen asil / vekil personel ve memur başkan yardımcıları. ${filtreli.length} personel.`}
+      >
+        <GeriDugmesi hedef="Çalışanlar" href="/personel" />
+        <ExcelDugmesi onClick={excelIndir} disabled={!filtreli.length} />
+        <PdfDugmesi
+          onClick={() => pdfIndir()}
+          disabled={pdfYukleniyor || filtreli.length === 0}
+          etiket={pdfYukleniyor ? 'PDF hazırlanıyor…' : 'PDF İndir'}
+        />
+        <YazdirDugmesi onClick={listeYazdir} />
+      </SayfaBasligi>
+
+      <SaltOkunurBandi />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <input
-          value={arama}
-          onChange={e => setArama(e.target.value)}
-          placeholder="Sicil, ad soyad veya unvan ara…"
-          className="text-sm border border-slate-300 rounded-lg px-3 py-2 min-w-[18rem]"
-        />
+        <div className="flex-1 min-w-[18rem]">
+          <AramaKutusu
+            value={arama}
+            onChange={setArama}
+            placeholder="Sicil, ad soyad veya unvan ara…"
+          />
+        </div>
         <UnvanFiltre
           options={unvanSecenekleri}
           selected={unvanFiltre}
@@ -252,17 +290,13 @@ export default function PersonelKazancBilgiClient({ kartlar }: Props) {
           }
           onClear={() => setUnvanFiltre([])}
         />
-        <button
-          type="button"
-          onClick={() => pdfIndir()}
-          disabled={pdfYukleniyor || filtreli.length === 0}
-          className="text-sm rounded-lg px-3 py-2 bg-slate-800 text-white hover:bg-slate-700 disabled:opacity-50"
-        >
-          {pdfYukleniyor ? 'PDF hazırlanıyor…' : 'PDF indir'}
-        </button>
-        <span className="text-sm text-slate-500">{filtreli.length} personel</span>
-        {pdfHata ? <span className="text-sm text-red-600">{pdfHata}</span> : null}
       </div>
+
+      {pdfHata ? (
+        <DurumBandi tur="hata" onKapat={() => setPdfHata(null)}>
+          {pdfHata}
+        </DurumBandi>
+      ) : null}
 
       <div className="space-y-4">
         {filtreli.length === 0 && (

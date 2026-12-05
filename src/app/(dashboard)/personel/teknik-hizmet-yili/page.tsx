@@ -35,6 +35,9 @@ export default async function TeknikHizmetYiliPage() {
         sortBy="ad_soyad"
         onSatirKaydet={thHizmetYiliSatirKaydet}
         onTopluKaydet={thHizmetYiliTopluKaydet}
+        listeSablonu
+        geriHref="/personel"
+        geriHedef="Çalışanlar"
       />
     </div>
   )

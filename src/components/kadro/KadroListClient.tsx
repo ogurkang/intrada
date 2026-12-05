@@ -1,8 +1,8 @@
 'use client'
 
-import { useState, useTransition, useMemo } from 'react'
+import { useState, useTransition, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import Modal from '@/components/ui/Modal'
+import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import KadroFormModal from './KadroForm'
 import { kadroDetayHref } from '@/lib/kadro-link'
 import {
@@ -10,13 +10,34 @@ import {
   memurDbExcelIndir,
   type KadroDbUnvan,
 } from '@/lib/kadro-dolu-bos-excel'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import { trNormalize } from '@/lib/turkce-search'
 import type { Tables } from '@/types/database'
+import {
+  AramaKutusu,
+  BirincilDugme,
+  BosListeCta,
+  DurumBandi,
+  ExcelDugmesi,
+  FiltrelenebilirTh,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SayfaBasligi,
+  Sayfalama,
+  SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
+  YazdirDugmesi,
+  YeniKayitDugmesi,
+} from '@/components/ui/ListeSayfasi'
 
 type Kadro   = Tables<'kadro_hareketleri'>
 interface Personel { sicil_no: string; ad_soyad: string }
 const trNumericCollator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' })
-const EXCEL_YESIL = '#217346'
 
 function kadroSiraNoSirala(a: string | null, b: string | null): number {
   const aa = (a ?? '').trim()
@@ -90,79 +111,6 @@ const BOS_KOLON_FILTRE: ColumnFilters = {
   durumu: [],
 }
 
-function HeaderMultiSelectFilter({
-  title,
-  options,
-  selected,
-  onToggle,
-  onClear,
-}: {
-  title: string
-  options: string[]
-  selected: string[]
-  onToggle: (v: string) => void
-  onClear: () => void
-}) {
-  const [arama, setArama] = useState('')
-  const aktif = selected.length > 0
-  const filtreliOpsiyonlar = useMemo(() => {
-    const q = trNormalize(arama)
-    if (!q) return options
-    return options.filter(v => trNormalize(v).includes(q))
-  }, [options, arama])
-
-  return (
-    <details className="relative inline-block" onClick={e => e.stopPropagation()}>
-      <summary className="list-none cursor-pointer inline-flex items-center gap-1 text-slate-500 hover:text-slate-700">
-        <svg className={`h-3.5 w-3.5 ${aktif ? 'text-blue-600' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-          <path d="M3 5a1 1 0 0 1 1-1h12a1 1 0 0 1 .8 1.6L12 12v4a1 1 0 0 1-1.447.894l-2-1A1 1 0 0 1 8 15v-3L3.2 5.6A1 1 0 0 1 3 5Z" />
-        </svg>
-        {aktif && <span className="text-[10px] font-semibold">{selected.length}</span>}
-      </summary>
-      <div className="absolute left-0 z-30 mt-2 w-[min(26rem,calc(100vw-2rem))] min-w-[18rem] rounded-lg border border-slate-200 bg-white p-2 shadow-xl">
-        <div className="mb-2 flex items-center justify-between px-1">
-          <p className="text-xs font-semibold text-slate-700">{title}</p>
-          <button
-            type="button"
-            onClick={e => {
-              e.preventDefault()
-              onClear()
-            }}
-            className="text-[11px] text-slate-500 hover:text-slate-800"
-          >
-            Temizle
-          </button>
-        </div>
-        <div className="mb-2 px-1">
-          <input
-            type="text"
-            value={arama}
-            onChange={e => setArama(e.target.value)}
-            placeholder="Filtre içinde ara..."
-            className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-slate-400"
-          />
-        </div>
-        <div className="max-h-64 overflow-auto pr-1">
-          {filtreliOpsiyonlar.map(v => (
-            <label key={v} className="flex items-start gap-2 rounded px-1 py-1 text-xs text-slate-700 hover:bg-slate-50">
-              <input
-                type="checkbox"
-                checked={selected.includes(v)}
-                onChange={() => onToggle(v)}
-                className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300"
-              />
-              <span className="leading-4">{v}</span>
-            </label>
-          ))}
-          {filtreliOpsiyonlar.length === 0 && (
-            <p className="px-1 py-2 text-xs text-slate-400">Eşleşen seçenek bulunamadı.</p>
-          )}
-        </div>
-      </div>
-    </details>
-  )
-}
-
 // ─── Ana Bileşen ─────────────────────────────────────────────────────────────
 export default function KadroListClient({ data, personeller, statuler, mudurluler, unvanlar, gelisNedenleri, ayrilisNedenleri, onEkle, onGuncelle }: Props) {
   const router = useRouter()
@@ -175,6 +123,12 @@ export default function KadroListClient({ data, personeller, statuler, mudurlule
   const [isPending, startTransition]  = useTransition()
   const [kolonFiltre, setKolonFiltre] = useState<ColumnFilters>(BOS_KOLON_FILTRE)
   const [hizliFiltre, setHizliFiltre] = useState<'yok' | 'mudurler'>('yok')
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
+  const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
+  const [kadroSiraYon, setKadroSiraYon] = useState<SiralamaYon>('asc')
+
+  useListeOtomatikYenile(router, { duraklat: modalAcik || gecmisRefId != null })
 
   const statuSekmeler = useMemo(() => {
     const benzersiz = [...new Set(data.map(k => k.statu).filter(Boolean) as string[])].sort()
@@ -306,18 +260,8 @@ export default function KadroListClient({ data, personeller, statuler, mudurlule
       vekil: [...degerler.vekil].sort((a, b) => a.localeCompare(b, 'tr')),
       durumu: [...degerler.durumu].sort((a, b) => a.localeCompare(b, 'tr')),
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- kadroSinifMetni data türevi
   }, [data, adMap, unvanSinifById, unvanSinifByAdTek])
-
-  function toggleKolonFiltre(key: ColumnFilterKey, value: string) {
-    setKolonFiltre(prev => {
-      const secili = prev[key]
-      const varMi = secili.includes(value)
-      return {
-        ...prev,
-        [key]: varMi ? secili.filter(v => v !== value) : [...secili, value],
-      }
-    })
-  }
 
   const filtreli = useMemo(() => {
     let list = [...data]
@@ -387,13 +331,61 @@ export default function KadroListClient({ data, personeller, statuler, mudurlule
     }
     list.sort((a, b) => {
       const byKadroNo = kadroSiraNoSirala(a.kadro_sira_no, b.kadro_sira_no)
-      if (byKadroNo !== 0) return byKadroNo
-      return (a.kadro_unvani ?? '').localeCompare(b.kadro_unvani ?? '', 'tr')
+      const cmp = byKadroNo !== 0 ? byKadroNo : (a.kadro_unvani ?? '').localeCompare(b.kadro_unvani ?? '', 'tr')
+      return kadroSiraYon === 'asc' ? cmp : -cmp
     })
     return list
-  }, [data, statuSekme, durumFiltre, aramaQ, adMap, kolonFiltre, hizliFiltre])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- kadroSinifMetni/kadroUnvanMetni data türevi
+  }, [data, statuSekme, durumFiltre, aramaQ, adMap, kolonFiltre, hizliFiltre, kadroSiraYon, unvanSinifById, unvanSinifByAdTek, kadroFallbackBySiraNo])
 
-  async function excelIndir() {
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
+
+  useEffect(() => {
+    setSayfa(1)
+  }, [statuSekme, durumFiltre, aramaQ, kolonFiltre, hizliFiltre, kadroSiraYon])
+
+  function kadroSiraSiralamaDegistir() {
+    setKadroSiraYon(v => (v === 'asc' ? 'desc' : 'asc'))
+    setSayfa(1)
+  }
+
+  function csvExcelIndir() {
+    listeCsvIndir(
+      'kadro-hareketleri',
+      [
+        'Kadro Sıra No',
+        'Kadro Derecesi',
+        'Sınıf',
+        'Kadro Ünvanı',
+        'Müdürlük',
+        'Statü',
+        'Asil',
+        'Vekil',
+        'Durum',
+      ],
+      filtreli.map(k => {
+        const unvan = kadroUnvanMetni(k)
+        const mud = kadroMudurlukMetni(k)
+        const unvanSatir = [unvan.unvan, unvan.gorevUnvan].filter(Boolean).join(' / ') || '—'
+        const mudSatir = [mud.mudurluk, mud.gorevMudurluk].filter(Boolean).join(' / ') || '—'
+        return [
+          k.kadro_sira_no ?? '',
+          k.kadro_derecesi ?? '',
+          kadroSinifMetni(k),
+          unvanSatir,
+          mudSatir,
+          k.statu ?? '',
+          k.asil ? `${adMap[k.asil] ?? k.asil} (${k.asil})` : '',
+          k.vekil ? `${adMap[k.vekil] ?? k.vekil} (${k.vekil})` : '',
+          kadroDurumEtiketi(k),
+        ]
+      }),
+    )
+  }
+
+  async function normKadroExcelIndir() {
     const XLSX = await import('xlsx-js-style')
     const baslik = 'Adapazarı Belediyesi - Norm Kadro Defteri'
     const FONT_PT = 12
@@ -520,53 +512,30 @@ export default function KadroListClient({ data, personeller, statuler, mudurlule
 
   return (
     <div>
-      {/* Başlık */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-6">
-        <div className="flex-1">
-          <h1 className="text-2xl font-bold text-slate-800">Kadro Hareketleri</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Pozisyon atama ve görev kayıtları</p>
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <div className="relative">
-            <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
-            </svg>
-            <input type="text" placeholder="Ara…" value={aramaQ} onChange={e => setAramaQ(e.target.value)}
-              className="pl-9 pr-4 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-500 w-44" />
-          </div>
-          <button
-            type="button"
-            onClick={() => void memurDbExcelIndir(data, unvanlar)}
-            className="flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-600 whitespace-nowrap"
-            title="Memur dolu-boş kadro cetvelini indir"
-          >
-            Memur DB
-          </button>
-          <button
-            type="button"
-            onClick={() => void isciDbExcelIndir(data, unvanlar)}
-            className="flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-orange-500 whitespace-nowrap"
-            title="İşçi dolu-boş kadro cetvelini indir"
-          >
-            İşçi DB
-          </button>
-          <button
-            type="button"
-            onClick={excelIndir}
-            className="flex items-center gap-2 text-white text-sm px-4 py-2 rounded-lg transition-colors font-medium whitespace-nowrap"
-            style={{ backgroundColor: EXCEL_YESIL }}
-          >
-            Excel İndir
-          </button>
-          <button onClick={yeniEkleAc}
-            className="flex items-center gap-2 bg-slate-800 text-white text-sm px-4 py-2 rounded-lg hover:bg-slate-700 transition-colors font-medium whitespace-nowrap">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            Yeni Kayıt
-          </button>
-        </div>
-      </div>
+      <SayfaBasligi baslik="Kadro Hareketleri" aciklama="Pozisyon atama ve görev kayıtları">
+        <ExcelDugmesi onClick={csvExcelIndir} />
+        <PdfDugmesi onClick={listeYazdir} />
+        <YazdirDugmesi onClick={listeYazdir} />
+        <BirincilDugme onClick={() => void memurDbExcelIndir(data, unvanlar)}>Memur DB</BirincilDugme>
+        <BirincilDugme onClick={() => void isciDbExcelIndir(data, unvanlar)}>İşçi DB</BirincilDugme>
+        <BirincilDugme onClick={() => void normKadroExcelIndir()}>Norm Kadro Excel</BirincilDugme>
+        <YeniKayitDugmesi onClick={yeniEkleAc} etiket="Yeni Kayıt" />
+      </SayfaBasligi>
+
+      <AramaKutusu
+        value={aramaQ}
+        onChange={v => {
+          setAramaQ(v)
+          setSayfa(1)
+        }}
+        placeholder="Kadro sıra no, ünvan, müdürlük veya personel ara…"
+      />
+
+      {sunuciHata && !modalAcik ? (
+        <DurumBandi tur="hata" onKapat={() => setSunuciHata(null)}>
+          {sunuciHata}
+        </DurumBandi>
+      ) : null}
 
       {/* Statü Sekmeleri */}
       <div className="border-b border-slate-200 mb-5 overflow-x-auto">
@@ -638,177 +607,201 @@ export default function KadroListClient({ data, personeller, statuler, mudurlule
         <span className="text-xs text-slate-400 ml-1">{filtreli.length} kayıt</span>
       </div>
 
-      {/* Tablo */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-visible min-h-[420px]">
-        <div className="overflow-x-auto overflow-y-visible min-h-[360px]">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200">
-                <th className="text-left px-4 py-3 font-semibold text-slate-600 w-20">Sıra No</th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600 w-24">Kadro Sıra No</th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600 w-24">
-                  <div className="inline-flex items-center gap-1.5">
-                    Kadro Derecesi
-                    <HeaderMultiSelectFilter
-                      title="Kadro Derecesi"
-                      options={filtreOpsiyonlari.kadro_derecesi}
-                      selected={kolonFiltre.kadro_derecesi}
-                      onToggle={v => toggleKolonFiltre('kadro_derecesi', v)}
-                      onClear={() => setKolonFiltre(prev => ({ ...prev, kadro_derecesi: [] }))}
-                    />
-                  </div>
-                </th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600 w-28">
-                  <div className="inline-flex items-center gap-1.5">
-                    Sınıf
-                    <HeaderMultiSelectFilter
-                      title="Sınıf"
-                      options={filtreOpsiyonlari.sinif}
-                      selected={kolonFiltre.sinif}
-                      onToggle={v => toggleKolonFiltre('sinif', v)}
-                      onClear={() => setKolonFiltre(prev => ({ ...prev, sinif: [] }))}
-                    />
-                  </div>
-                </th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600">
-                  <div className="inline-flex items-center gap-1.5">
-                    Kadro / Görev Ünvanı
-                    <HeaderMultiSelectFilter
-                      title="Kadro / Görev Ünvanı"
-                      options={filtreOpsiyonlari.kadro_gorev_unvani}
-                      selected={kolonFiltre.kadro_gorev_unvani}
-                      onToggle={v => toggleKolonFiltre('kadro_gorev_unvani', v)}
-                      onClear={() => setKolonFiltre(prev => ({ ...prev, kadro_gorev_unvani: [] }))}
-                    />
-                  </div>
-                </th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600">
-                  <div className="inline-flex items-center gap-1.5">
-                    Müdürlük
-                    <HeaderMultiSelectFilter
-                      title="Müdürlük"
-                      options={filtreOpsiyonlari.mudurluk}
-                      selected={kolonFiltre.mudurluk}
-                      onToggle={v => toggleKolonFiltre('mudurluk', v)}
-                      onClear={() => setKolonFiltre(prev => ({ ...prev, mudurluk: [] }))}
-                    />
-                  </div>
-                </th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600">
-                  <div className="inline-flex items-center gap-1.5">
-                    Statü
-                    <HeaderMultiSelectFilter
-                      title="Statü"
-                      options={filtreOpsiyonlari.statu}
-                      selected={kolonFiltre.statu}
-                      onToggle={v => toggleKolonFiltre('statu', v)}
-                      onClear={() => setKolonFiltre(prev => ({ ...prev, statu: [] }))}
-                    />
-                  </div>
-                </th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600">
-                  <div className="inline-flex items-center gap-1.5">
-                    Asil Personel
-                    <HeaderMultiSelectFilter
-                      title="Asil Personel"
-                      options={filtreOpsiyonlari.asil}
-                      selected={kolonFiltre.asil}
-                      onToggle={v => toggleKolonFiltre('asil', v)}
-                      onClear={() => setKolonFiltre(prev => ({ ...prev, asil: [] }))}
-                    />
-                  </div>
-                </th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600">
-                  <div className="inline-flex items-center gap-1.5">
-                    Vekil Personel
-                    <HeaderMultiSelectFilter
-                      title="Vekil Personel"
-                      options={filtreOpsiyonlari.vekil}
-                      selected={kolonFiltre.vekil}
-                      onToggle={v => toggleKolonFiltre('vekil', v)}
-                      onClear={() => setKolonFiltre(prev => ({ ...prev, vekil: [] }))}
-                    />
-                  </div>
-                </th>
-                <th className="text-center px-4 py-3 font-semibold text-slate-600 w-24">
-                  <div className="inline-flex items-center gap-1.5">
-                    Durum
-                    <HeaderMultiSelectFilter
-                      title="Durum"
-                      options={filtreOpsiyonlari.durumu}
-                      selected={kolonFiltre.durumu}
-                      onToggle={v => toggleKolonFiltre('durumu', v)}
-                      onClear={() => setKolonFiltre(prev => ({ ...prev, durumu: [] }))}
-                    />
-                  </div>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filtreli.length === 0 && (
-                <tr><td colSpan={10} className="text-center py-16 text-slate-400">
-                  {aramaQ ? 'Arama sonucu bulunamadı.' : 'Kadro kaydı yok.'}
-                </td></tr>
-              )}
-              {filtreli.map((k, idx) => {
+      <div className="overflow-x-auto">
+        <ListeKarti>
+          <ListeBaslikSatiri>
+            <SiraNoTh />
+            <SiralanabilirTh
+              className="w-24"
+              aktif
+              yon={kadroSiraYon}
+              onClick={kadroSiraSiralamaDegistir}
+            >
+              Kadro Sıra No
+            </SiralanabilirTh>
+            <FiltrelenebilirTh
+              className="w-24"
+              secenekler={filtreOpsiyonlari.kadro_derecesi}
+              secili={kolonFiltre.kadro_derecesi}
+              onChange={v => {
+                setKolonFiltre(prev => ({ ...prev, kadro_derecesi: v }))
+                setSayfa(1)
+              }}
+            >
+              Kadro Derecesi
+            </FiltrelenebilirTh>
+            <FiltrelenebilirTh
+              className="w-28"
+              secenekler={filtreOpsiyonlari.sinif}
+              secili={kolonFiltre.sinif}
+              onChange={v => {
+                setKolonFiltre(prev => ({ ...prev, sinif: v }))
+                setSayfa(1)
+              }}
+            >
+              Sınıf
+            </FiltrelenebilirTh>
+            <FiltrelenebilirTh
+              secenekler={filtreOpsiyonlari.kadro_gorev_unvani}
+              secili={kolonFiltre.kadro_gorev_unvani}
+              onChange={v => {
+                setKolonFiltre(prev => ({ ...prev, kadro_gorev_unvani: v }))
+                setSayfa(1)
+              }}
+            >
+              Kadro / Görev Ünvanı
+            </FiltrelenebilirTh>
+            <FiltrelenebilirTh
+              secenekler={filtreOpsiyonlari.mudurluk}
+              secili={kolonFiltre.mudurluk}
+              onChange={v => {
+                setKolonFiltre(prev => ({ ...prev, mudurluk: v }))
+                setSayfa(1)
+              }}
+            >
+              Müdürlük
+            </FiltrelenebilirTh>
+            <FiltrelenebilirTh
+              secenekler={filtreOpsiyonlari.statu}
+              secili={kolonFiltre.statu}
+              onChange={v => {
+                setKolonFiltre(prev => ({ ...prev, statu: v }))
+                setSayfa(1)
+              }}
+            >
+              Statü
+            </FiltrelenebilirTh>
+            <FiltrelenebilirTh
+              secenekler={filtreOpsiyonlari.asil}
+              secili={kolonFiltre.asil}
+              onChange={v => {
+                setKolonFiltre(prev => ({ ...prev, asil: v }))
+                setSayfa(1)
+              }}
+            >
+              Asil Personel
+            </FiltrelenebilirTh>
+            <FiltrelenebilirTh
+              secenekler={filtreOpsiyonlari.vekil}
+              secili={kolonFiltre.vekil}
+              onChange={v => {
+                setKolonFiltre(prev => ({ ...prev, vekil: v }))
+                setSayfa(1)
+              }}
+            >
+              Vekil Personel
+            </FiltrelenebilirTh>
+            <FiltrelenebilirTh
+              hiza="center"
+              className="w-24"
+              secenekler={filtreOpsiyonlari.durumu}
+              secili={kolonFiltre.durumu}
+              onChange={v => {
+                setKolonFiltre(prev => ({ ...prev, durumu: v }))
+                setSayfa(1)
+              }}
+            >
+              Durum
+            </FiltrelenebilirTh>
+            <IslemlerTh />
+          </ListeBaslikSatiri>
+          <tbody className="divide-y divide-slate-100">
+            {filtreli.length === 0 ? (
+              <BosListeCta
+                colSpan={11}
+                metin={aramaQ ? 'Arama sonucu bulunamadı.' : 'Kadro kaydı yok.'}
+                dugme={<YeniKayitDugmesi onClick={yeniEkleAc} etiket="Yeni Kayıt" />}
+              />
+            ) : (
+              sayfaSatirlari.map((k, idx) => {
                 const unvan = kadroUnvanMetni(k)
                 const mudurluk = kadroMudurlukMetni(k)
+                const sira = (guvenliSayfa - 1) * sayfaBoyutu + idx + 1
                 return (
-                <tr
-                  key={k.id}
-                  onClick={() => router.push(kadroDetayHref(k))}
-                  className="hover:bg-slate-50 transition-colors cursor-pointer"
-                >
-                  <td className="px-4 py-3 text-slate-500 tabular-nums">{idx + 1}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-slate-500">{k.kadro_sira_no ?? '—'}</td>
-                  <td className="px-4 py-3 text-slate-600 text-xs tabular-nums">{k.kadro_derecesi ?? '—'}</td>
-                  <td className="px-4 py-3 text-slate-600 text-xs">{kadroSinifMetni(k)}</td>
-                  <td className="px-4 py-3">
-                    <span className="font-medium text-slate-800">{unvan.unvan || '—'}</span>
-                    {unvan.gorevUnvan && unvan.gorevUnvan !== unvan.unvan && (
-                      <span className="block text-xs text-slate-400">→ {unvan.gorevUnvan}</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-slate-600 text-xs">
-                    {mudurluk.mudurluk || '—'}
-                    {mudurluk.gorevMudurluk && mudurluk.gorevMudurluk !== mudurluk.mudurluk && (
-                      <span className="block text-slate-400">→ {mudurluk.gorevMudurluk}</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-slate-500 text-xs">{k.statu ?? '—'}</td>
-                  <td className="px-4 py-3">
-                    {k.asil ? (
-                      <>
-                        <span className="font-medium text-slate-800">{adMap[k.asil] ?? k.asil}</span>
-                        <span className="block text-xs text-slate-400 font-mono">{k.asil}</span>
-                      </>
-                    ) : <span className="text-slate-300">—</span>}
-                  </td>
-                  <td className="px-4 py-3">
-                    {k.vekil ? (
-                      <>
-                        <span className="font-medium text-slate-800">{adMap[k.vekil] ?? k.vekil}</span>
-                        <span className="block text-xs text-slate-400 font-mono">{k.vekil}</span>
-                      </>
-                    ) : <span className="text-slate-300">—</span>}
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium ${DURUM_RENK[kadroDurumEtiketi(k)] ?? ''}`}>
-                      {kadroDurumEtiketi(k)}
-                    </span>
-                  </td>
-                </tr>
+                  <tr key={k.id} className="hover:bg-slate-50 transition-colors">
+                    <td className="px-4 py-3 text-slate-500 tabular-nums">{sira}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-slate-500">{k.kadro_sira_no ?? '—'}</td>
+                    <td className="px-4 py-3 text-slate-600 text-xs tabular-nums">{k.kadro_derecesi ?? '—'}</td>
+                    <td className="px-4 py-3 text-slate-600 text-xs">{kadroSinifMetni(k)}</td>
+                    <td className="px-4 py-3">
+                      <span className="font-medium text-slate-800">{unvan.unvan || '—'}</span>
+                      {unvan.gorevUnvan && unvan.gorevUnvan !== unvan.unvan ? (
+                        <span className="block text-xs text-slate-400">→ {unvan.gorevUnvan}</span>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600 text-xs">
+                      {mudurluk.mudurluk || '—'}
+                      {mudurluk.gorevMudurluk && mudurluk.gorevMudurluk !== mudurluk.mudurluk ? (
+                        <span className="block text-slate-400">→ {mudurluk.gorevMudurluk}</span>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-3 text-slate-500 text-xs">{k.statu ?? '—'}</td>
+                    <td className="px-4 py-3">
+                      {k.asil ? (
+                        <>
+                          <span className="font-medium text-slate-800">{adMap[k.asil] ?? k.asil}</span>
+                          <span className="block text-xs text-slate-400 font-mono">{k.asil}</span>
+                        </>
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {k.vekil ? (
+                        <>
+                          <span className="font-medium text-slate-800">{adMap[k.vekil] ?? k.vekil}</span>
+                          <span className="block text-xs text-slate-400 font-mono">{k.vekil}</span>
+                        </>
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <span
+                        className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium ${DURUM_RENK[kadroDurumEtiketi(k)] ?? ''}`}
+                      >
+                        {kadroDurumEtiketi(k)}
+                      </span>
+                    </td>
+                    <IslemlerHucresi
+                      gecmis={{
+                        sayi: 0,
+                        onClick: () => setGecmisRefId(String(k.id)),
+                        title: 'Kadro kaydı geçmişi',
+                      }}
+                      duzenle={{ onClick: () => duzenleAc(k), title: 'Düzenle' }}
+                      detay={{ href: kadroDetayHref(k), title: 'Detay' }}
+                    />
+                  </tr>
                 )
-              })}
-            </tbody>
-          </table>
-        </div>
-        {filtreli.length > 0 && (
-          <div className="px-4 py-3 border-t border-slate-100 text-xs text-slate-400">
-            {filtreli.length} kayıt gösteriliyor
-          </div>
-        )}
+              })
+            )}
+          </tbody>
+        </ListeKarti>
       </div>
+
+      {filtreli.length > 0 ? (
+        <Sayfalama
+          sayfa={guvenliSayfa}
+          toplamSayfa={toplamSayfa}
+          sayfaBoyutu={sayfaBoyutu}
+          toplamKayit={filtreli.length}
+          onSayfa={setSayfa}
+          onBoyut={n => {
+            setSayfaBoyutu(n)
+            setSayfa(1)
+          }}
+        />
+      ) : null}
+
+      <AuditGecmisPanel
+        acik={gecmisRefId != null}
+        onKapat={() => setGecmisRefId(null)}
+        auditLoglar={[]}
+        baslik="Kadro Kaydı Geçmişi"
+        diffSatirlari={() => []}
+        degerGoster={(_alan, deger) => String(deger ?? '—')}
+      />
 
       <KadroFormModal
         open={modalAcik} onClose={kapat} onSubmit={handleSubmit}

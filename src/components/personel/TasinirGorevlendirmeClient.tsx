@@ -71,6 +71,9 @@ export default function TasinirGorevlendirmeClient({ data, onSatirKaydet, onTopl
         sortBy="ad_soyad"
         onSatirKaydet={onSatirKaydet}
         onTopluKaydet={onTopluKaydet}
+        listeSablonu
+        geriHref="/personel"
+        geriHedef="Çalışanlar"
       />
     </div>
   )
