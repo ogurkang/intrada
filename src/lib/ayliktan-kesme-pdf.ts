@@ -163,7 +163,7 @@ export async function ayliktanKesmePdfBuffer(bordro: AyliktanKesmeBordro, imza?:
     color: '#ffffff',
   })
 
-  let imzaY = Math.max(y + sol.length * satirH, genelY + toplamH) + 16
+  const imzaY = Math.max(y + sol.length * satirH, genelY + toplamH) + 16
   font(doc, false)
   doc.fontSize(8).fillColor('#0f172a').text(ayliktanKesmeDayanakMetni(yarim_zamanli), MARGIN, imzaY, {
     width: icW,

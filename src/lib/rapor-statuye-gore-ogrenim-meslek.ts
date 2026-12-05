@@ -139,7 +139,7 @@ export function statuOgrenimSnapshot(input: {
   const bosSatir = (): number[] => new Array(kolonlar.length).fill(0)
   const say: Record<string, number[]> = {}
   for (const e of etiketler) say[e] = bosSatir()
-  let diger = bosSatir()
+  const diger = bosSatir()
   const firmaSatir = bosSatir()
   const belirtilmemisAdlar: string[] = []
 

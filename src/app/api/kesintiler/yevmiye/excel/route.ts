@@ -322,7 +322,7 @@ export async function GET(request: NextRequest) {
     const { donem, mudurlukAdi, personeller, gunler, grid, fazlaMesaiGrid } = res.data
 
     const imzaSiciller = [puantorSicil, birimAmiriSicil, mudurSicil].filter(Boolean)
-    let imzaAdMap: Record<string, string> = {}
+    const imzaAdMap: Record<string, string> = {}
     if (imzaSiciller.length > 0) {
       const { data: imzaCal } = await supabase.from('calisan').select('sicil_no, ad_soyad').in('sicil_no', imzaSiciller)
       ;(imzaCal ?? []).forEach(c => {

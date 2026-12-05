@@ -154,7 +154,7 @@ export async function yukleKadroIsgalGecmisi(
     .eq('kadro_id', kadro.id)
     .order('yururluk_tarihi', { ascending: false })
 
-  let hareketRows = (byIdRes.data ?? []) as PH[]
+  const hareketRows = (byIdRes.data ?? []) as PH[]
 
   const sira = String(kadro.kadro_sira_no ?? '').trim()
   if (sira) {

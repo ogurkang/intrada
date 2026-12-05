@@ -236,7 +236,7 @@ export async function GET(request: NextRequest) {
     }
 
     const imzaSiciller = [puantorSicil, birimAmiriSicil, mudurSicil].filter(Boolean)
-    let imzaAdMap: Record<string, string> = {}
+    const imzaAdMap: Record<string, string> = {}
     if (imzaSiciller.length > 0) {
       const { data: imzaCal } = await supabase.from('calisan').select('sicil_no, ad_soyad').in('sicil_no', imzaSiciller)
       ;(imzaCal ?? []).forEach(c => { if (c.sicil_no) imzaAdMap[c.sicil_no] = c.ad_soyad ?? c.sicil_no })

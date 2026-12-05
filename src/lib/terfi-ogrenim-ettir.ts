@@ -92,10 +92,10 @@ export function buildTerfiOgrenimOnizleme(input: {
   const sonK = hesaplaOgrenimTerfiIlerleme(kd, kk, oldMinD, newMinD)
   const sonE = hesaplaOgrenimTerfiIlerleme(ed, ek, oldMinD, newMinD)
 
-  let newKd = sonK.yeniDerece
-  let newKk = sonK.yeniKademe
-  let newEd = sonE.yeniDerece
-  let newEk = sonE.yeniKademe
+  const newKd = sonK.yeniDerece
+  const newKk = sonK.yeniKademe
+  const newEd = sonE.yeniDerece
+  const newEk = sonE.yeniKademe
 
   let puanSon = { ...puanEski }
   if (sonK.dereceDegisti) puanSon = { ...puanSon, ...lookup(newKd, kazancOgrenimId) }

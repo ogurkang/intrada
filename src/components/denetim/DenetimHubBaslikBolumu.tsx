@@ -36,7 +36,7 @@ export default async function DenetimHubBaslikBolumu({
   const resolvedBolum = denetimBolumFromSistem(menu.sistem_anahtari)
 
   async function basliklariGetir(sorumluBirimKolonu: boolean) {
-    let q = supabase
+    const q = supabase
       .from('denetim_bolum_baslik')
       .select(
         `id, baslik, aciklama, sira_no${sorumluBirimKolonu ? ', sorumlu_birim' : ''}, ${BELGE_ALANLARI}`,

@@ -460,7 +460,7 @@ export async function organizasyonSemaGeriyeDonukOlustur(
   }
 
   const canli = await organizasyonCanliMudurHaritasi(supabase)
-  let harita = mudurHaritaKopyala(canli.mudurSicilByBaz)
+  const harita = mudurHaritaKopyala(canli.mudurSicilByBaz)
 
   // Güncelden geriye: tüm hareketleri ters uygula → ilk hareket öncesi durum
   for (let i = hareketler.length - 1; i >= 0; i--) {

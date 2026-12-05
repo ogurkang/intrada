@@ -13,6 +13,10 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "mobil/**",
+    // Yerel/geçici ve tek seferlik scriptler — uygulama kodu değil
+    ".temp/**",
+    "supabase/.temp/**",
+    "scripts/**",
   ]),
 ]);
 

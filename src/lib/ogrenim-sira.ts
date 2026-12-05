@@ -34,7 +34,7 @@ export function ogrenimTuruSiraIndex(ogrenimTuru: string | null | undefined): nu
   if (!raw) return 9999
   const n = normalizeForCompare(raw)
   const nLower = n.toLowerCase()
-  let idx = OGRENIM_TURU_SIRA.findIndex((x) => x.toLowerCase() === nLower)
+  const idx = OGRENIM_TURU_SIRA.findIndex((x) => x.toLowerCase() === nLower)
   if (idx >= 0) return idx
   let best = -1
   let bestLen = -1

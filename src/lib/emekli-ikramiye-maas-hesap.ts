@@ -69,7 +69,7 @@ export function emekliTazminatOrani(ekGosterge: number): number {
 export function emekliBaglamaOrani(hizmetYil: number, hizmetAy: number, hizmetGun = 0): number {
   let yil = Math.max(0, Math.trunc(hizmetYil))
   let ay = Math.max(0, Math.trunc(hizmetAy))
-  let gun = Math.max(0, Math.trunc(hizmetGun))
+  const gun = Math.max(0, Math.trunc(hizmetGun))
   if (gun >= 15) ay += 1
   if (ay >= 12) {
     yil += Math.floor(ay / 12)
@@ -205,7 +205,7 @@ export function emekliIkramiyeMaasHesapla(girdi: EmekliIkramiyeGirdi): EmekliIkr
   const payda = girdi.payda > 0 ? girdi.payda : 1
   const payCarpan = pay / payda
 
-  let maas5434: number | null = excelRound2(matrah * (baglama / 100) * payCarpan)
+  const maas5434: number | null = excelRound2(matrah * (baglama / 100) * payCarpan)
   const ekOran = maas5434 != null ? emekliEkOdemeOrani(maas5434, aylikK) : null
   const ekOdeme =
     maas5434 != null && ekOran != null ? excelRound2(maas5434 * (ekOran / 100)) : null
