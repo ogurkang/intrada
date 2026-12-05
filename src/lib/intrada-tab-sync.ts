@@ -17,6 +17,7 @@ export type IntradaTabScope =
   | 'firma-calisanlar'
   | 'performans'
   | 'derece-yukseltme'
+  | 'tasinir-gorev'
   | 'sablon'
 
 export type IntradaTabMsg = { type: 'router-refresh'; scope: IntradaTabScope }

@@ -53,6 +53,7 @@ export default async function YariZamanliCalismaPage() {
         auditLoglarByRefId={auditLoglarByRefId}
         adminMi={adminMi}
         onSil={adminMi ? yariZamanliCalismaSil : undefined}
+        yeniKayitGoster={!kullaniciSicil}
       />
     </div>
   )

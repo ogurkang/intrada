@@ -8,6 +8,7 @@ import {
   AramaKutusu,
   BosListeCta,
   ExcelDugmesi,
+  FiltrelenebilirTh,
   GeriDugmesi,
   IslemlerHucresi,
   IslemlerTh,
@@ -19,9 +20,9 @@ import {
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
-  Th,
   YazdirDugmesi,
 } from '@/components/ui/ListeSayfasi'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
 import { personelDetayHref } from '@/lib/personel-link'
 import {
   tanimGenericAuditDegerGoster,
@@ -56,6 +57,20 @@ export default function GorevlendirmeBildirimClient({ data }: { data: Satir[] })
   const [yon, setYon] = useState<SiralamaYon>('asc')
   const [sayfa, setSayfa] = useState(1)
   const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
+  const [gorevTuruFiltre, setGorevTuruFiltre] = useState<string[]>([])
+  const [durumFiltre, setDurumFiltre] = useState<string[]>([])
+
+  const gorevTuruSecenekleri = useMemo(
+    () =>
+      Array.from(new Set(data.map(p => (p.gorev_turu?.trim() || '—')))).sort((a, b) => a.localeCompare(b, 'tr')),
+    [data],
+  )
+
+  const durumSecenekleri = useMemo(
+    () =>
+      Array.from(new Set(data.map(p => (p.gorev_durumu?.trim() || '—')))).sort((a, b) => a.localeCompare(b, 'tr')),
+    [data],
+  )
 
   useListeOtomatikYenile(router, { duraklat: gecmisRefId != null })
 
@@ -70,16 +85,19 @@ export default function GorevlendirmeBildirimClient({ data }: { data: Satir[] })
 
   const filtreli = useMemo(() => {
     const q = trNormalize(arama)
-    let list = data
-    if (q) {
-      list = list.filter(
-        p =>
-          trNormalize(p.ad_soyad).includes(q) ||
-          trNormalize(p.sicil_no).includes(q) ||
-          trNormalize(p.gorev_yeri ?? '').includes(q) ||
-          String(p.tckn ?? '').includes(q),
+    const list = data.filter(p => {
+      const tur = p.gorev_turu?.trim() || '—'
+      const durum = p.gorev_durumu?.trim() || '—'
+      if (gorevTuruFiltre.length && !gorevTuruFiltre.includes(tur)) return false
+      if (durumFiltre.length && !durumFiltre.includes(durum)) return false
+      if (!q) return true
+      return (
+        trNormalize(p.ad_soyad).includes(q) ||
+        trNormalize(p.sicil_no).includes(q) ||
+        trNormalize(p.gorev_yeri ?? '').includes(q) ||
+        String(p.tckn ?? '').includes(q)
       )
-    }
+    })
     return [...list].sort((a, b) => {
       let cmp = 0
       if (siralama === 'sicil_no') cmp = a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
@@ -87,7 +105,22 @@ export default function GorevlendirmeBildirimClient({ data }: { data: Satir[] })
       else cmp = String(a.gorev_yeri ?? '').localeCompare(String(b.gorev_yeri ?? ''), 'tr')
       return yon === 'asc' ? cmp : -cmp
     })
-  }, [data, arama, siralama, yon])
+  }, [data, arama, siralama, yon, gorevTuruFiltre, durumFiltre])
+
+  function excelIndir() {
+    listeCsvIndir(
+      'gorevlendirme-bildirimi',
+      ['Sicil', 'Ad Soyad', 'T.C. Kimlik No', 'Görev Yeri', 'Görev Türü', 'Durum'],
+      filtreli.map(p => [
+        p.sicil_no,
+        p.ad_soyad,
+        p.tckn ?? '',
+        p.gorev_yeri ?? '',
+        p.gorev_turu ?? '',
+        p.gorev_durumu ?? '',
+      ]),
+    )
+  }
 
   const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
   const guvenliSayfa = Math.min(sayfa, toplamSayfa)
@@ -100,9 +133,9 @@ export default function GorevlendirmeBildirimClient({ data }: { data: Satir[] })
         aciklama="Görev ve hizmet bilgileri bu ekrandan güncellenir. Personel kartındaki Görevlendirme sekmesi salt okunurdur."
       >
         <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
-        <ExcelDugmesi disabled onClick={() => {}} />
-        <PdfDugmesi disabled onClick={() => {}} />
-        <YazdirDugmesi onClick={() => typeof window !== 'undefined' && window.print()} />
+        <ExcelDugmesi onClick={excelIndir} />
+        <PdfDugmesi onClick={listeYazdir} />
+        <YazdirDugmesi onClick={listeYazdir} />
       </SayfaBasligi>
 
       <AramaKutusu
@@ -126,8 +159,26 @@ export default function GorevlendirmeBildirimClient({ data }: { data: Satir[] })
           <SiralanabilirTh aktif={siralama === 'gorev_yeri'} yon={yon} onClick={() => siralamaDegistir('gorev_yeri')}>
             Görev Yeri
           </SiralanabilirTh>
-          <Th>Görev Türü</Th>
-          <Th>Durum</Th>
+          <FiltrelenebilirTh
+            secenekler={gorevTuruSecenekleri}
+            secili={gorevTuruFiltre}
+            onChange={v => {
+              setGorevTuruFiltre(v)
+              setSayfa(1)
+            }}
+          >
+            Görev Türü
+          </FiltrelenebilirTh>
+          <FiltrelenebilirTh
+            secenekler={durumSecenekleri}
+            secili={durumFiltre}
+            onChange={v => {
+              setDurumFiltre(v)
+              setSayfa(1)
+            }}
+          >
+            Durum
+          </FiltrelenebilirTh>
           <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">

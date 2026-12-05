@@ -13,14 +13,17 @@ import {
   IslemlerTh,
   ListeBaslikSatiri,
   ListeKarti,
+  SaltOkunurBandi,
   Sayfalama,
   SilOnayIcerik,
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
+  YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { yzcAuditDegerGoster, yzcAuditDiffSatirlari } from '@/lib/yari-zamanli-calisma-audit'
 import { yzcTarihGoster } from '@/lib/yari-zamanli-calisma-belge'
+import { listeCsvIndir } from '@/lib/liste-ekran-aktar'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { Tables } from '@/types/database'
 
@@ -43,6 +46,7 @@ interface Props {
   auditLoglarByRefId: Record<string, Tables<'personel_audit_log'>[]>
   adminMi?: boolean
   onSil?: (id: number) => Promise<{ hata?: string; ok?: boolean }>
+  yeniKayitGoster?: boolean
 }
 
 const BASLIK = 'Yarı Zamanlı Çalışma İşlemleri'
@@ -55,6 +59,7 @@ export default function YariZamanliCalismaListeClient({
   auditLoglarByRefId,
   adminMi = false,
   onSil,
+  yeniKayitGoster = true,
 }: Props) {
   const router = useRouter()
   const [arama, setArama] = useState('')
@@ -66,6 +71,10 @@ export default function YariZamanliCalismaListeClient({
   const [sayfa, setSayfa] = useState(1)
   const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [bekliyor, start] = useTransition()
+
+  const yeniCtaDugme = yeniKayitGoster ? (
+    <YeniKayitDugmesi etiket="Form Oluştur" href={YENI_HREF} yeniSekme />
+  ) : undefined
 
   useListeOtomatikYenile(router, { duraklat: gecmisRefId != null || silinecek != null })
 
@@ -99,6 +108,22 @@ export default function YariZamanliCalismaListeClient({
     })
   }, [kayitlar, arama, siralama, yon])
 
+  function excelIndir() {
+    listeCsvIndir(
+      'yari-zamanli-calisma',
+      ['Ad Soyad', 'Sicil', 'Unvan', 'Müdürlük', 'Doğum Tarihi', 'Yarı Zamanlı Başlangıç', 'Normale Dönüş'],
+      filtreli.map(k => [
+        k.ad_soyad,
+        k.sicil_no,
+        k.unvan,
+        k.mudurluk,
+        yzcTarihGoster(k.cocuk_dogum_tarihi),
+        yzcTarihGoster(k.yari_zamanli_baslangic_tarihi),
+        yzcTarihGoster(k.normal_zamanli_donus_tarihi),
+      ]),
+    )
+  }
+
   const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
   const guvenliSayfa = Math.min(sayfa, toplamSayfa)
   const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
@@ -116,7 +141,15 @@ export default function YariZamanliCalismaListeClient({
 
   return (
     <>
-      <BildirimFormListeUstCubuk baslik={BASLIK} aciklama={ACIKLAMA} yeniHref={YENI_HREF} />
+      <BildirimFormListeUstCubuk
+        baslik={BASLIK}
+        aciklama={ACIKLAMA}
+        yeniHref={YENI_HREF}
+        yeniGoster={yeniKayitGoster}
+        onExcel={excelIndir}
+      />
+
+      {!yeniKayitGoster ? <SaltOkunurBandi /> : null}
 
       {silHata ? (
         <p className="mb-4 text-sm text-red-700 bg-red-50 px-3 py-2 rounded-lg">{silHata}</p>
@@ -155,7 +188,7 @@ export default function YariZamanliCalismaListeClient({
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
           {filtreli.length === 0 ? (
-            <BosListeCta colSpan={5} metin="Henüz bildirim oluşturulmadı." />
+            <BosListeCta colSpan={5} metin="Henüz bildirim oluşturulmadı." dugme={yeniCtaDugme} />
           ) : (
             sayfaSatirlari.map((k, idx) => {
               const refId = String(k.id)

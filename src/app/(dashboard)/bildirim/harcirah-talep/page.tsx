@@ -44,7 +44,11 @@ export default async function HarcirahTalepPage() {
 
   return (
     <div className="space-y-6">
-      <HarcirahTalepListeClient kayitlar={kayitlar} auditLoglarByRefId={auditLoglarByRefId} />
+      <HarcirahTalepListeClient
+        kayitlar={kayitlar}
+        auditLoglarByRefId={auditLoglarByRefId}
+        yeniKayitGoster={!kullaniciSicil}
+      />
     </div>
   )
 }

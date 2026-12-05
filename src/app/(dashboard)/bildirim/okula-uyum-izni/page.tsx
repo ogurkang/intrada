@@ -52,6 +52,7 @@ export default async function OkulaUyumIzniPage() {
         auditLoglarByRefId={auditLoglarByRefId}
         canDelete={canDelete}
         onSil={canDelete ? okulaUyumIzniSil : undefined}
+        yeniKayitGoster={!kullaniciSicil}
       />
     </div>
   )

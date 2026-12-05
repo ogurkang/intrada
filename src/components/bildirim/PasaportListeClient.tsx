@@ -2,24 +2,21 @@
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { BildirimFormListeUstCubuk } from '@/components/bildirim/BildirimFormListeUstCubuk'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import { IndirLink } from '@/components/ui/TabloIslemIkonlari'
 import {
   AramaKutusu,
   BosListeCta,
-  ExcelDugmesi,
-  GeriDugmesi,
+  FiltrelenebilirTh,
   IslemlerHucresi,
   IslemlerTh,
   ListeBaslikSatiri,
   ListeKarti,
-  PdfDugmesi,
-  SayfaBasligi,
+  Sayfalama,
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
-  Th,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import {
@@ -28,7 +25,7 @@ import {
   type PasaportPersonelDurum,
 } from '@/lib/pasaport-belge'
 import { pasaportAuditDegerGoster, pasaportAuditDiffSatirlari } from '@/lib/pasaport-audit'
-import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { listeCsvIndir } from '@/lib/liste-ekran-aktar'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { Tables } from '@/types/database'
 
@@ -41,10 +38,16 @@ export interface PasaportListeKayit {
   personel_durum: PasaportPersonelDurum
 }
 
+type SiralamaAnahtar = 'ad_soyad' | 'mudurluk' | 'unvan' | 'durum'
+
 interface Props {
   kayitlar: PasaportListeKayit[]
   auditLoglarByRefId: Record<string, Tables<'personel_audit_log'>[]>
   yeniKayitGoster?: boolean
+}
+
+function durumEtiket(k: PasaportListeKayit): string {
+  return PASAPORT_PERSONEL_DURUM_ETIKET[pasaportPersonelDurumNorm(k.personel_durum)]
 }
 
 function durumBadge(durum: PasaportPersonelDurum) {
@@ -71,38 +74,53 @@ export default function PasaportListeClient({
   const router = useRouter()
   const [arama, setArama] = useState('')
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
-  const [siralama, setSiralama] = useState<'ad_soyad' | 'mudurluk'>('ad_soyad')
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('ad_soyad')
   const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [durumFiltre, setDurumFiltre] = useState<string[]>([])
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
+
+  const durumSecenekleri = useMemo(
+    () => Array.from(new Set(kayitlar.map(durumEtiket))).sort((a, b) => a.localeCompare(b, 'tr')),
+    [kayitlar],
+  )
 
   useListeOtomatikYenile(router, { duraklat: gecmisRefId != null })
 
-  const siralamaDegistir = (anahtar: 'ad_soyad' | 'mudurluk') => {
-    if (siralama === anahtar) {
-      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
-      return
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSiralama(anahtar)
+      setYon('asc')
     }
-    setSiralama(anahtar)
-    setYon('asc')
+    setSayfa(1)
   }
 
   const filtreli = useMemo(() => {
     const q = arama.toLocaleLowerCase('tr-TR')
-    const list = kayitlar.filter(
-      k =>
-        !q ||
+    const list = kayitlar.filter(k => {
+      if (durumFiltre.length && !durumFiltre.includes(durumEtiket(k))) return false
+      if (!q) return true
+      return (
         k.ad_soyad.toLocaleLowerCase('tr-TR').includes(q) ||
         (k.sicil_no ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
         (k.mudurluk ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
-        (k.unvan ?? '').toLocaleLowerCase('tr-TR').includes(q),
-    )
+        (k.unvan ?? '').toLocaleLowerCase('tr-TR').includes(q)
+      )
+    })
     return [...list].sort((a, b) => {
-      const cmp =
-        siralama === 'mudurluk'
-          ? String(a.mudurluk ?? '').localeCompare(String(b.mudurluk ?? ''), 'tr')
-          : a.ad_soyad.localeCompare(b.ad_soyad, 'tr')
+      let cmp = 0
+      if (siralama === 'mudurluk') cmp = String(a.mudurluk ?? '').localeCompare(String(b.mudurluk ?? ''), 'tr')
+      else if (siralama === 'unvan') cmp = String(a.unvan ?? '').localeCompare(String(b.unvan ?? ''), 'tr')
+      else if (siralama === 'durum') cmp = durumEtiket(a).localeCompare(durumEtiket(b), 'tr')
+      else cmp = a.ad_soyad.localeCompare(b.ad_soyad, 'tr')
       return yon === 'asc' ? cmp : -cmp
     })
-  }, [kayitlar, arama, siralama, yon])
+  }, [kayitlar, arama, siralama, yon, durumFiltre])
+
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
 
   function excelIndir() {
     listeCsvIndir(
@@ -120,20 +138,23 @@ export default function PasaportListeClient({
 
   return (
     <>
-      <SayfaBasligi
+      <BildirimFormListeUstCubuk
         baslik="Pasaport İşlemleri"
         aciklama="Yeşil pasaport başvuru formları. Geçmiş (saat), detay (göz) ve Word indirme işlemleri sütunundadır."
-      >
-        <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
-        <ExcelDugmesi onClick={excelIndir} />
-        <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
-        {yeniKayitGoster ? (
-          <YeniKayitDugmesi etiket="Form Oluştur" href="/bildirim/pasaport/yeni" yeniSekme />
-        ) : null}
-      </SayfaBasligi>
+        yeniHref="/bildirim/pasaport/yeni"
+        yeniEtiket="Form Oluştur"
+        yeniGoster={yeniKayitGoster}
+        onExcel={excelIndir}
+      />
 
-      <AramaKutusu value={arama} onChange={setArama} placeholder="Ad, sicil, müdürlük veya unvan ara…" />
+      <AramaKutusu
+        value={arama}
+        onChange={v => {
+          setArama(v)
+          setSayfa(1)
+        }}
+        placeholder="Ad, sicil, müdürlük veya unvan ara…"
+      />
 
       <ListeKarti>
         <ListeBaslikSatiri>
@@ -144,8 +165,30 @@ export default function PasaportListeClient({
           <SiralanabilirTh aktif={siralama === 'mudurluk'} yon={yon} onClick={() => siralamaDegistir('mudurluk')}>
             Müdürlük
           </SiralanabilirTh>
-          <Th>Unvan</Th>
-          <Th className="w-28">Durum</Th>
+          <SiralanabilirTh aktif={siralama === 'unvan'} yon={yon} onClick={() => siralamaDegistir('unvan')}>
+            Unvan
+          </SiralanabilirTh>
+          <FiltrelenebilirTh
+            className="w-28"
+            secenekler={durumSecenekleri}
+            secili={durumFiltre}
+            onChange={v => {
+              setDurumFiltre(v)
+              setSayfa(1)
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => siralamaDegistir('durum')}
+              className={`inline-flex items-center gap-1 hover:text-slate-800 ${siralama === 'durum' ? 'text-slate-800' : ''}`}
+              title="Sırala"
+            >
+              <span>Durum</span>
+              <span className="text-[10px] leading-none" aria-hidden>
+                {siralama === 'durum' ? (yon === 'asc' ? '▲' : '▼') : '↕'}
+              </span>
+            </button>
+          </FiltrelenebilirTh>
           <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
@@ -160,13 +203,13 @@ export default function PasaportListeClient({
               }
             />
           ) : null}
-          {filtreli.map((k, idx) => {
+          {sayfaSatirlari.map((k, idx) => {
             const refId = String(k.id)
             const auditLoglar = auditLoglarByRefId[refId] ?? []
             const durum = pasaportPersonelDurumNorm(k.personel_durum)
             return (
               <tr key={k.id} className="hover:bg-slate-50 transition-colors">
-                <td className="px-4 py-3 text-slate-500 tabular-nums">{idx + 1}</td>
+                <td className="px-4 py-3 text-slate-500 tabular-nums">{(guvenliSayfa - 1) * sayfaBoyutu + idx + 1}</td>
                 <td className="px-4 py-3 text-slate-800">
                   <span className="font-medium">{k.ad_soyad}</span>
                   {k.sicil_no ? (
@@ -192,6 +235,20 @@ export default function PasaportListeClient({
           })}
         </tbody>
       </ListeKarti>
+
+      {filtreli.length > 0 ? (
+        <Sayfalama
+          sayfa={guvenliSayfa}
+          toplamSayfa={toplamSayfa}
+          sayfaBoyutu={sayfaBoyutu}
+          toplamKayit={filtreli.length}
+          onSayfa={setSayfa}
+          onBoyut={n => {
+            setSayfaBoyutu(n)
+            setSayfa(1)
+          }}
+        />
+      ) : null}
 
       <AuditGecmisPanel
         acik={gecmisRefId != null}

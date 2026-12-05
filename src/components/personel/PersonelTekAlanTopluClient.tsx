@@ -8,7 +8,10 @@ import { personelDetayHref } from '@/lib/personel-link'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import {
   AramaKutusu,
+  BosListeCta,
+  DurumBandi,
   ExcelDugmesi,
+  FiltrelenebilirTh,
   GeriDugmesi,
   IslemlerHucresi,
   IslemlerTh,
@@ -16,6 +19,7 @@ import {
   ListeKarti,
   PdfDugmesi,
   SayfaBasligi,
+  Sayfalama,
   SekmeCubugu,
   SiraNoTh,
   SiralanabilirTh,
@@ -23,6 +27,7 @@ import {
   Th,
   YazdirDugmesi,
 } from '@/components/ui/ListeSayfasi'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
 import { KalemDuzenleDugmesi, SaatGecmisDugmesi } from '@/components/ui/TabloIslemIkonlari'
 import type { Tables } from '@/types/database'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
@@ -141,9 +146,20 @@ export default function PersonelTekAlanTopluClient({
   const [hata, setHata] = useState<string | null>(null)
   const [topluMesaj, setTopluMesaj] = useState<string | null>(null)
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
+  const [degerFiltre, setDegerFiltre] = useState<string[]>([])
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [isPending, startTransition] = useTransition()
 
   const auditAcik = Boolean(auditDiffSatirlari && auditDegerGoster)
+
+  const degerSecenekleri = useMemo(() => {
+    if (!listeSablonu || inputType !== 'select') return []
+    const fromData = Array.from(
+      new Set(data.map(s => (s.deger?.trim() ? s.deger.trim() : bosSecenekEtiketi))),
+    ).sort((a, b) => a.localeCompare(b, 'tr'))
+    return fromData.length ? fromData : [...secenekler]
+  }, [listeSablonu, inputType, data, secenekler, bosSecenekEtiketi])
 
   useListeOtomatikYenile(router, {
     enabled: listeSablonu,
@@ -177,20 +193,57 @@ export default function PersonelTekAlanTopluClient({
       setSiralama(anahtar)
       setYon('asc')
     }
+    if (listeSablonu) setSayfa(1)
   }
 
   const filtreli = useMemo(() => {
     const q = arama.trim().toLocaleLowerCase('tr-TR')
-    if (!q) return sirali
-    return sirali.filter(
-      p =>
+    return sirali.filter(p => {
+      if (listeSablonu && degerSecenekleri.length && degerFiltre.length) {
+        const gosterilen = p.deger?.trim() ? p.deger.trim() : bosSecenekEtiketi
+        if (!degerFiltre.includes(gosterilen)) return false
+      }
+      if (!q) return true
+      return (
         p.ad_soyad.toLocaleLowerCase('tr-TR').includes(q) ||
         p.sicil_no.toLocaleLowerCase('tr-TR').includes(q) ||
         String(p.tckn ?? '').includes(q) ||
         String(p.kadro_unvani ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
-        String(p.gorev_unvani ?? '').toLocaleLowerCase('tr-TR').includes(q),
+        String(p.gorev_unvani ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
+        String(p.deger ?? '').toLocaleLowerCase('tr-TR').includes(q)
+      )
+    })
+  }, [sirali, arama, listeSablonu, degerFiltre, degerSecenekleri.length, bosSecenekEtiketi])
+
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = listeSablonu
+    ? filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
+    : filtreli
+
+  const listeColSpan = 4 + (unvanSutunlari ? 2 : 1) + (sekme === 'liste' ? 1 : 0)
+
+  function excelIndir() {
+    if (!listeSablonu) return
+    const basliklar = unvanSutunlari
+      ? ['Sicil No', 'Ad Soyad', 'Kadro Ünvanı', 'Görev Ünvanı', alanEtiketi]
+      : ['Sicil No', 'Ad Soyad', 'TCKN', alanEtiketi]
+    listeCsvIndir(
+      baslik.replace(/\s+/g, '-').toLocaleLowerCase('tr-TR'),
+      basliklar,
+      filtreli.map(s =>
+        unvanSutunlari
+          ? [
+              s.sicil_no,
+              s.ad_soyad,
+              s.kadro_unvani?.trim() || '—',
+              s.gorev_unvani?.trim() || '—',
+              mevcutDeger(s) || '—',
+            ]
+          : [s.sicil_no, s.ad_soyad, s.tckn ?? '', mevcutDeger(s) || '—'],
+      ),
     )
-  }, [sirali, arama])
+  }
 
   function mevcutDeger(s: Satir): string {
     return s.deger ?? ''
@@ -264,9 +317,9 @@ export default function PersonelTekAlanTopluClient({
       aciklama={`Satır bazlı veya toplu güncelleme yapabilirsiniz. ${kayitOzet}`}
     >
       <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
-      <ExcelDugmesi disabled onClick={() => {}} />
-      <PdfDugmesi disabled onClick={() => {}} />
-      <YazdirDugmesi onClick={() => typeof window !== 'undefined' && window.print()} />
+      <ExcelDugmesi onClick={excelIndir} />
+      <PdfDugmesi onClick={listeYazdir} />
+      <YazdirDugmesi onClick={listeYazdir} />
     </SayfaBasligi>
   ) : (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -326,7 +379,14 @@ export default function PersonelTekAlanTopluClient({
       aktif={sekme}
       onChange={id => setSekme(id as 'liste' | 'toplu')}
     />
-    <AramaKutusu value={arama} onChange={setArama} placeholder={aramaPlaceholder} />
+    <AramaKutusu
+      value={arama}
+      onChange={v => {
+        setArama(v)
+        setSayfa(1)
+      }}
+      placeholder={aramaPlaceholder}
+    />
   </>
   ) : null
 
@@ -347,7 +407,20 @@ export default function PersonelTekAlanTopluClient({
       ) : (
         <Th>TCKN</Th>
       )}
-      <Th>{alanEtiketi}</Th>
+      {degerSecenekleri.length ? (
+        <FiltrelenebilirTh
+          secenekler={degerSecenekleri}
+          secili={degerFiltre}
+          onChange={v => {
+            setDegerFiltre(v)
+            setSayfa(1)
+          }}
+        >
+          {alanEtiketi}
+        </FiltrelenebilirTh>
+      ) : (
+        <Th>{alanEtiketi}</Th>
+      )}
       {sekme === 'liste' ? <IslemlerTh /> : null}
     </ListeBaslikSatiri>
   ) : (
@@ -375,9 +448,7 @@ export default function PersonelTekAlanTopluClient({
       {ustBaslik}
       {aramaAlani}
 
-      {sekme === 'liste' && hata && (
-        <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{hata}</p>
-      )}
+      {sekme === 'liste' && hata ? <DurumBandi tur="hata">{hata}</DurumBandi> : null}
 
       {sekme === 'toplu' && (
         <div className="flex items-center justify-between">
@@ -387,22 +458,31 @@ export default function PersonelTekAlanTopluClient({
           </button>
         </div>
       )}
-      {topluMesaj && <p className="text-sm text-slate-700 bg-slate-50 px-3 py-2 rounded-lg">{topluMesaj}</p>}
+      {topluMesaj ? (
+        <DurumBandi
+          tur={
+            topluMesaj.includes('güncellendi')
+              ? 'basari'
+              : topluMesaj.includes('yapılmadı')
+                ? 'bilgi'
+                : 'hata'
+          }
+        >
+          {topluMesaj}
+        </DurumBandi>
+      ) : null}
 
       {listeSablonu ? (
         <ListeKarti>
           {tabloBaslik}
           <tbody className="divide-y divide-slate-100">
             {filtreli.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={5 + (unvanSutunlari ? 1 : 0) + (sekme === 'liste' ? 1 : 0)}
-                  className="px-4 py-12 text-center text-slate-400"
-                >
-                  {arama.trim() ? 'Aramaya uyan personel yok.' : 'Kayıt yok.'}
-                </td>
-              </tr>
-            ) : filtreli.map((s, i) => {
+              <BosListeCta
+                colSpan={listeColSpan}
+                metin={arama.trim() || degerFiltre.length ? 'Aramaya veya filtreye uyan kayıt yok.' : 'Kayıt yok.'}
+              />
+            ) : (
+              sayfaSatirlari.map((s, i) => {
               const duz = duzenlenenSicil === s.sicil_no
               const gosterilen = sekme === 'toplu' ? topluDeger(s) : duz ? inlineDeger(s) : mevcutDeger(s)
               const vurgu = !duz && vurguDeger && gosterilen === vurguDeger ? 'bg-amber-50' : ''
@@ -412,7 +492,9 @@ export default function PersonelTekAlanTopluClient({
                   key={s.sicil_no}
                   className={duz ? 'bg-blue-50' : vurgu}
                 >
-                  <td className="px-3 py-2 text-center">{i + 1}</td>
+                  <td className="px-3 py-2 text-center tabular-nums text-slate-500">
+                    {(guvenliSayfa - 1) * sayfaBoyutu + i + 1}
+                  </td>
                   <td className="px-3 py-2 font-mono text-xs">{s.sicil_no}</td>
                   <td className="px-3 py-2">
                     <Link href={personelDetayHref(s)} className="hover:underline">{s.ad_soyad}</Link>
@@ -482,10 +564,27 @@ export default function PersonelTekAlanTopluClient({
                     ))}
                 </tr>
               )
-            })}
+            })
+            )}
           </tbody>
         </ListeKarti>
-      ) : (
+      ) : null}
+
+      {listeSablonu && filtreli.length > 0 ? (
+        <Sayfalama
+          sayfa={guvenliSayfa}
+          toplamSayfa={toplamSayfa}
+          sayfaBoyutu={sayfaBoyutu}
+          toplamKayit={filtreli.length}
+          onSayfa={setSayfa}
+          onBoyut={n => {
+            setSayfaBoyutu(n)
+            setSayfa(1)
+          }}
+        />
+      ) : null}
+
+      {!listeSablonu ? (
         <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
           <table className={`w-full text-sm ${unvanSutunlari ? 'min-w-[920px]' : 'min-w-[760px]'}`}>
             {tabloBaslik}
@@ -590,7 +689,7 @@ export default function PersonelTekAlanTopluClient({
             </tbody>
           </table>
         </div>
-      )}
+      ) : null}
 
       {auditAcik && auditDiffSatirlari && auditDegerGoster && (
         <AuditGecmisPanel

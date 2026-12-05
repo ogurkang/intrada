@@ -7,7 +7,9 @@ import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import {
   AramaKutusu,
   BosListeCta,
+  DurumBandi,
   ExcelDugmesi,
+  FiltrelenebilirTh,
   GeriDugmesi,
   IslemlerHucresi,
   IslemlerTh,
@@ -15,6 +17,7 @@ import {
   ListeKarti,
   PdfDugmesi,
   SayfaBasligi,
+  Sayfalama,
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
@@ -73,6 +76,12 @@ interface Props {
   auditLoglarByRefId?: Record<string, Tables<'personel_audit_log'>[]>
 }
 
+type SiralamaAnahtar = 'sicil_no' | 'ad_soyad' | 'gorev_adi' | 'durum'
+
+function durumEtiket(aktif: boolean): string {
+  return aktif ? 'Aktif' : 'Pasif'
+}
+
 function formatTarih(val: string | null | undefined): string {
   if (!val) return '—'
   const d = val.slice(0, 10)
@@ -87,7 +96,7 @@ export default function TasinirGorevBildirimClient({
   auditLoglarByRefId = {},
 }: Props) {
   const router = useRouter()
-  useIntradaTabRefresh('ogrenim', router)
+  useIntradaTabRefresh('tasinir-gorev', router)
 
   const [arama, setArama] = useState('')
   const [ekleAcik, setEkleAcik] = useState(false)
@@ -102,9 +111,19 @@ export default function TasinirGorevBildirimClient({
   const [tamam, setTamam] = useState<string | null>(null)
   const [bekleyen, setBekleyen] = useState<'ekle' | 'durum' | null>(null)
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
-  const [siralama, setSiralama] = useState<'sicil_no' | 'ad_soyad'>('ad_soyad')
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('ad_soyad')
   const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [durumFiltre, setDurumFiltre] = useState<string[]>([])
+  const [gorevFiltre, setGorevFiltre] = useState<string[]>([])
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [isPending, startTransition] = useTransition()
+
+  const gorevSecenekleri = useMemo(
+    () => Array.from(new Set(kayitlar.map(k => k.gorev_adi))).sort((a, b) => a.localeCompare(b, 'tr')),
+    [kayitlar],
+  )
+  const durumSecenekleri = useMemo(() => ['Aktif', 'Pasif'], [])
 
   const modalAcik = ekleAcik || duzenle != null || uyari != null || tamam != null
 
@@ -118,34 +137,46 @@ export default function TasinirGorevBildirimClient({
     return () => window.removeEventListener('message', handler)
   }, [router])
 
-  const siralamaDegistir = (anahtar: 'sicil_no' | 'ad_soyad') => {
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
     if (siralama === anahtar) {
       setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      setSayfa(1)
       return
     }
     setSiralama(anahtar)
     setYon('asc')
+    setSayfa(1)
   }
 
   const filtreli = useMemo(() => {
     const q = arama.toLocaleLowerCase('tr-TR')
-    const list = kayitlar.filter(
-      k =>
-        !q ||
+    const list = kayitlar.filter(k => {
+      if (durumFiltre.length && !durumFiltre.includes(durumEtiket(k.aktif))) return false
+      if (gorevFiltre.length && !gorevFiltre.includes(k.gorev_adi)) return false
+      if (!q) return true
+      return (
         k.ad_soyad.toLocaleLowerCase('tr-TR').includes(q) ||
         k.sicil_no.toLocaleLowerCase('tr-TR').includes(q) ||
         k.gorev_adi.toLocaleLowerCase('tr-TR').includes(q) ||
-        (k.gorev_mudurlugu ?? '').toLocaleLowerCase('tr-TR').includes(q),
-    )
+        (k.gorev_mudurlugu ?? '').toLocaleLowerCase('tr-TR').includes(q)
+      )
+    })
     return [...list].sort((a, b) => {
-      if (a.aktif !== b.aktif) return a.aktif ? -1 : 1
-      const cmp =
-        siralama === 'sicil_no'
-          ? a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
-          : a.ad_soyad.localeCompare(b.ad_soyad, 'tr')
+      if ((siralama === 'sicil_no' || siralama === 'ad_soyad') && a.aktif !== b.aktif) {
+        return a.aktif ? -1 : 1
+      }
+      let cmp = 0
+      if (siralama === 'sicil_no') cmp = a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+      else if (siralama === 'gorev_adi') cmp = a.gorev_adi.localeCompare(b.gorev_adi, 'tr')
+      else if (siralama === 'durum') cmp = durumEtiket(a.aktif).localeCompare(durumEtiket(b.aktif), 'tr')
+      else cmp = a.ad_soyad.localeCompare(b.ad_soyad, 'tr')
       return yon === 'asc' ? cmp : -cmp
     })
-  }, [kayitlar, arama, siralama, yon])
+  }, [kayitlar, arama, siralama, yon, durumFiltre, gorevFiltre])
+
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
 
   function excelIndir() {
     listeCsvIndir(
@@ -265,7 +296,14 @@ export default function TasinirGorevBildirimClient({
         />
       </SayfaBasligi>
 
-      <AramaKutusu value={arama} onChange={setArama} placeholder="Ad, sicil, görev veya müdürlük ara…" />
+      <AramaKutusu
+        value={arama}
+        onChange={v => {
+          setArama(v)
+          setSayfa(1)
+        }}
+        placeholder="Ad, sicil, görev veya müdürlük ara…"
+      />
 
       <ListeKarti>
           <ListeBaslikSatiri>
@@ -276,9 +314,48 @@ export default function TasinirGorevBildirimClient({
             <SiralanabilirTh aktif={siralama === 'ad_soyad'} yon={yon} onClick={() => siralamaDegistir('ad_soyad')}>
               Ad Soyad
             </SiralanabilirTh>
-            <Th>Taşınır Görevi</Th>
+            <FiltrelenebilirTh
+              secenekler={gorevSecenekleri}
+              secili={gorevFiltre}
+              onChange={v => {
+                setGorevFiltre(v)
+                setSayfa(1)
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => siralamaDegistir('gorev_adi')}
+                className={`inline-flex items-center gap-1 hover:text-slate-800 ${siralama === 'gorev_adi' ? 'text-slate-800' : ''}`}
+                title="Sırala"
+              >
+                <span>Taşınır Görevi</span>
+                <span className="text-[10px] leading-none" aria-hidden>
+                  {siralama === 'gorev_adi' ? (yon === 'asc' ? '▲' : '▼') : '↕'}
+                </span>
+              </button>
+            </FiltrelenebilirTh>
             <Th>Müdürlük</Th>
-            <Th hiza="center">Durum</Th>
+            <FiltrelenebilirTh
+              hiza="center"
+              secenekler={durumSecenekleri}
+              secili={durumFiltre}
+              onChange={v => {
+                setDurumFiltre(v)
+                setSayfa(1)
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => siralamaDegistir('durum')}
+                className={`inline-flex items-center gap-1 hover:text-slate-800 ${siralama === 'durum' ? 'text-slate-800' : ''}`}
+                title="Sırala"
+              >
+                <span>Durum</span>
+                <span className="text-[10px] leading-none" aria-hidden>
+                  {siralama === 'durum' ? (yon === 'asc' ? '▲' : '▼') : '↕'}
+                </span>
+              </button>
+            </FiltrelenebilirTh>
             <Th hiza="center">Başlangıç</Th>
             <IslemlerTh />
           </ListeBaslikSatiri>
@@ -298,11 +375,11 @@ export default function TasinirGorevBildirimClient({
                 }
               />
             ) : null}
-            {filtreli.map((row, idx) => {
+            {sayfaSatirlari.map((row, idx) => {
               const refId = String(row.id)
               return (
                 <tr key={row.id} className={row.aktif ? 'hover:bg-slate-50' : 'bg-slate-50/80 text-slate-500'}>
-                  <td className="px-4 py-3 tabular-nums">{idx + 1}</td>
+                  <td className="px-4 py-3 tabular-nums">{(guvenliSayfa - 1) * sayfaBoyutu + idx + 1}</td>
                   <td className="px-4 py-3 font-mono text-xs">{row.sicil_no}</td>
                   <td className="px-4 py-3 font-medium text-slate-800">{row.ad_soyad}</td>
                   <td className="px-4 py-3">{row.gorev_adi}</td>
@@ -337,6 +414,20 @@ export default function TasinirGorevBildirimClient({
             })}
           </tbody>
       </ListeKarti>
+
+      {filtreli.length > 0 ? (
+        <Sayfalama
+          sayfa={guvenliSayfa}
+          toplamSayfa={toplamSayfa}
+          sayfaBoyutu={sayfaBoyutu}
+          toplamKayit={filtreli.length}
+          onSayfa={setSayfa}
+          onBoyut={n => {
+            setSayfaBoyutu(n)
+            setSayfa(1)
+          }}
+        />
+      ) : null}
 
       <Modal open={ekleAcik} onClose={kapatEkle} title="Yeni Personel Ekle" size="md">
         <div className="space-y-4">
@@ -402,7 +493,7 @@ export default function TasinirGorevBildirimClient({
               ))}
             </select>
           </div>
-          {hata && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{hata}</p>}
+          {hata ? <DurumBandi tur="hata">{hata}</DurumBandi> : null}
           <div className="flex justify-end gap-2 pt-1 border-t border-slate-100">
             <button type="button" onClick={kapatEkle} className="px-4 py-2 text-sm border border-slate-300 rounded-lg">
               İptal
@@ -442,7 +533,7 @@ export default function TasinirGorevBildirimClient({
                 <option value="pasif">Pasif</option>
               </select>
             </label>
-            {hata && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{hata}</p>}
+            {hata ? <DurumBandi tur="hata">{hata}</DurumBandi> : null}
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setDuzenle(null)} className="px-4 py-2 text-sm border rounded-lg">
                 İptal
@@ -493,7 +584,7 @@ export default function TasinirGorevBildirimClient({
 
       <Modal open={!!tamam} onClose={() => setTamam(null)} title="Bilgi" size="md">
         <div className="space-y-4">
-          <p className="text-sm text-slate-700">{tamam}</p>
+          {tamam ? <DurumBandi tur="basari">{tamam}</DurumBandi> : null}
           <div className="flex justify-end">
             <button
               type="button"

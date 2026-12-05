@@ -9,20 +9,26 @@ import { BildirimFormListeUstCubuk } from '@/components/bildirim/BildirimFormLis
 import {
   AramaKutusu,
   BosListeCta,
+  DurumBandi,
+  FiltrelenebilirTh,
   IslemlerHucresi,
   IslemlerTh,
   ListeBaslikSatiri,
   ListeKarti,
+  SaltOkunurBandi,
   Sayfalama,
+  SilOnayIcerik,
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
   Th,
+  YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import {
   sendikaIstifaAuditDegerGoster,
   sendikaIstifaAuditDiffSatirlari,
 } from '@/lib/sendika-istifa-audit'
+import { listeCsvIndir } from '@/lib/liste-ekran-aktar'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { Tables } from '@/types/database'
 
@@ -44,6 +50,7 @@ interface Props {
   auditLoglarByRefId: Record<string, Tables<'personel_audit_log'>[]>
   adminMi: boolean
   onSil: (id: number) => Promise<{ hata?: string; uyelikGeriAlindi?: boolean }>
+  yeniKayitGoster?: boolean
 }
 
 const BASLIK = 'Sendika İstifa İşlemleri'
@@ -56,10 +63,12 @@ export default function SendikaIstifaListeClient({
   auditLoglarByRefId,
   adminMi,
   onSil,
+  yeniKayitGoster = true,
 }: Props) {
   const router = useRouter()
   const [arama, setArama] = useState('')
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
+  const [sendikaFiltre, setSendikaFiltre] = useState<string[]>([])
   const [silinecek, setSilinecek] = useState<SendikaIstifaListeKayit | null>(null)
   const [engel, setEngel] = useState<string | null>(null)
   const [sonuc, setSonuc] = useState<string | null>(null)
@@ -68,6 +77,16 @@ export default function SendikaIstifaListeClient({
   const [sayfa, setSayfa] = useState(1)
   const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [bekliyor, start] = useTransition()
+
+  const sendikaSecenekleri = useMemo(
+    () =>
+      Array.from(new Set(kayitlar.map(k => k.sendika_adi.trim() || '—'))).sort((a, b) => a.localeCompare(b, 'tr')),
+    [kayitlar],
+  )
+
+  const yeniCtaDugme = yeniKayitGoster ? (
+    <YeniKayitDugmesi etiket="Form Oluştur" href={YENI_HREF} yeniSekme />
+  ) : undefined
 
   const modalAcik = silinecek != null || engel != null || sonuc != null || gecmisRefId != null
   useListeOtomatikYenile(router, { duraklat: modalAcik })
@@ -83,16 +102,17 @@ export default function SendikaIstifaListeClient({
 
   const filtreli = useMemo(() => {
     const q = arama.trim().toLocaleLowerCase('tr-TR')
-    let list = kayitlar
-    if (q) {
-      list = list.filter(
-        k =>
-          k.ad_soyad.toLocaleLowerCase('tr-TR').includes(q) ||
-          k.sicil_no.toLocaleLowerCase('tr-TR').includes(q) ||
-          String(k.tckn ?? '').includes(q) ||
-          k.sendika_adi.toLocaleLowerCase('tr-TR').includes(q),
+    const list = kayitlar.filter(k => {
+      const sendika = k.sendika_adi.trim() || '—'
+      if (sendikaFiltre.length && !sendikaFiltre.includes(sendika)) return false
+      if (!q) return true
+      return (
+        k.ad_soyad.toLocaleLowerCase('tr-TR').includes(q) ||
+        k.sicil_no.toLocaleLowerCase('tr-TR').includes(q) ||
+        String(k.tckn ?? '').includes(q) ||
+        k.sendika_adi.toLocaleLowerCase('tr-TR').includes(q)
       )
-    }
+    })
     return [...list].sort((a, b) => {
       const cmp =
         siralama === 'ad_soyad'
@@ -100,7 +120,34 @@ export default function SendikaIstifaListeClient({
           : a.sendika_adi.localeCompare(b.sendika_adi, 'tr')
       return yon === 'asc' ? cmp : -cmp
     })
-  }, [kayitlar, arama, siralama, yon])
+  }, [kayitlar, arama, siralama, yon, sendikaFiltre])
+
+  function excelIndir() {
+    listeCsvIndir(
+      'sendika-istifa',
+      ['Ad Soyad', 'Sicil', 'T.C. Kimlik No', 'Sendika Adı'],
+      filtreli.map(k => [k.ad_soyad, k.sicil_no, k.tckn ?? '', k.sendika_adi]),
+    )
+  }
+
+  function silOnayla() {
+    if (!silinecek) return
+    const id = silinecek.id
+    start(async () => {
+      const res = await onSil(id)
+      setSilinecek(null)
+      if (res.hata) {
+        setEngel(res.hata)
+        return
+      }
+      router.refresh()
+      setSonuc(
+        res.uyelikGeriAlindi
+          ? 'Dilekçe silindi. Kapattığı üyelik yeniden açıldı; personel yine o sendikanın üyesi görünür.'
+          : 'Dilekçe silindi. Bu dilekçe bir üyeliği kapatmamıştı. Sendika bildirimindeki üyelik aynı kaldı.',
+      )
+    })
+  }
 
   const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
   const guvenliSayfa = Math.min(sayfa, toplamSayfa)
@@ -118,7 +165,15 @@ export default function SendikaIstifaListeClient({
 
   return (
     <>
-      <BildirimFormListeUstCubuk baslik={BASLIK} aciklama={ACIKLAMA} yeniHref={YENI_HREF} />
+      <BildirimFormListeUstCubuk
+        baslik={BASLIK}
+        aciklama={ACIKLAMA}
+        yeniHref={YENI_HREF}
+        yeniGoster={yeniKayitGoster}
+        onExcel={excelIndir}
+      />
+
+      {!yeniKayitGoster ? <SaltOkunurBandi /> : null}
 
       <AramaKutusu
         value={arama}
@@ -136,18 +191,22 @@ export default function SendikaIstifaListeClient({
             Adı Soyadı
           </SiralanabilirTh>
           <Th>T.C. Kimlik No</Th>
-          <SiralanabilirTh
-            aktif={siralama === 'sendika_adi'}
-            yon={yon}
-            onClick={() => siralamaDegistir('sendika_adi')}
+          <FiltrelenebilirTh
+            secenekler={sendikaSecenekleri}
+            secili={sendikaFiltre}
+            onChange={v => {
+              setSendikaFiltre(v)
+              setSayfa(1)
+            }}
+            sirala={{ aktif: siralama === 'sendika_adi', yon, onClick: () => siralamaDegistir('sendika_adi') }}
           >
             Sendika Adı
-          </SiralanabilirTh>
+          </FiltrelenebilirTh>
           <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
           {filtreli.length === 0 ? (
-            <BosListeCta colSpan={5} metin="Henüz bildirim oluşturulmadı." />
+            <BosListeCta colSpan={5} metin="Henüz bildirim oluşturulmadı." dugme={yeniCtaDugme} />
           ) : (
             sayfaSatirlari.map((k, idx) => {
               const refId = String(k.id)
@@ -207,50 +266,24 @@ export default function SendikaIstifaListeClient({
         title="İstifa kaydını sil"
         size="md"
       >
-        <p className="text-sm text-slate-700 leading-relaxed">
-          {silinecek?.silmeDurumu === 'uyelik-acilir'
-            ? 'Bu işlem ile personelin eski sendika üyeliği yeniden aktif olacak. Silme işlemini onaylıyor musunuz?'
-            : 'Bu dilekçe bir üyeliği kapatmamış. Silinirse sendika üyeliği değişmez. Silme işlemini onaylıyor musunuz?'}
-        </p>
-        <div className="mt-5 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => setSilinecek(null)}
-            disabled={bekliyor}
-            className="px-3 py-1.5 text-sm text-slate-600"
-          >
-            Hayır
-          </button>
-          <button
-            type="button"
-            disabled={bekliyor || !silinecek}
-            onClick={() => {
-              if (!silinecek) return
-              const id = silinecek.id
-              start(async () => {
-                const res = await onSil(id)
-                setSilinecek(null)
-                if (res.hata) {
-                  setEngel(res.hata)
-                  return
-                }
-                router.refresh()
-                setSonuc(
-                  res.uyelikGeriAlindi
-                    ? 'Dilekçe silindi. Kapattığı üyelik yeniden açıldı; personel yine o sendikanın üyesi görünür.'
-                    : 'Dilekçe silindi. Bu dilekçe bir üyeliği kapatmamıştı. Sendika bildirimindeki üyelik aynı kaldı.',
-                )
-              })
-            }}
-            className="px-3 py-1.5 text-sm bg-red-700 text-white rounded-lg disabled:opacity-50"
-          >
-            {bekliyor ? 'Siliniyor…' : 'Tamam'}
-          </button>
-        </div>
+        {silinecek ? (
+          <SilOnayIcerik
+            kayitAdi={silinecek.ad_soyad}
+            aciklama={
+              silinecek.silmeDurumu === 'uyelik-acilir'
+                ? 'Bu işlem ile personelin eski sendika üyeliği yeniden aktif olacak. Silme işlemini onaylıyor musunuz?'
+                : 'Bu dilekçe bir üyeliği kapatmamış. Silinirse sendika üyeliği değişmez. Silme işlemini onaylıyor musunuz?'
+            }
+            onIptal={() => setSilinecek(null)}
+            onOnay={silOnayla}
+            yukleniyor={bekliyor}
+            onayEtiket="Tamam"
+          />
+        ) : null}
       </Modal>
 
       <Modal open={engel != null} onClose={() => setEngel(null)} title="Silme yapılamaz" size="md">
-        <p className="text-sm text-slate-700 leading-relaxed">{engel}</p>
+        <DurumBandi tur="hata">{engel}</DurumBandi>
         <div className="mt-5 flex justify-end">
           <button
             type="button"
@@ -263,7 +296,7 @@ export default function SendikaIstifaListeClient({
       </Modal>
 
       <Modal open={sonuc != null} onClose={() => setSonuc(null)} title="Silme sonucu" size="sm">
-        <p className="text-sm text-slate-700 leading-relaxed">{sonuc}</p>
+        <DurumBandi tur="basari">{sonuc}</DurumBandi>
         <div className="mt-5 flex justify-end">
           <button
             type="button"

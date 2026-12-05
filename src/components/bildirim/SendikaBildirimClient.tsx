@@ -8,6 +8,7 @@ import {
   AramaKutusu,
   BosListeCta,
   ExcelDugmesi,
+  FiltrelenebilirTh,
   GeriDugmesi,
   IslemlerHucresi,
   IslemlerTh,
@@ -15,11 +16,11 @@ import {
   ListeKarti,
   PdfDugmesi,
   SayfaBasligi,
+  Sayfalama,
   SilOnayIcerik,
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
-  Th,
   YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
@@ -111,44 +112,60 @@ export default function SendikaBildirimClient({
   const [istifaTarih, setIstifaTarih] = useState('')
   const [istifaHata, setIstifaHata] = useState<string | null>(null)
   const [silinecek, setSilinecek] = useState<SendikaKayit | null>(null)
-  const [siralama, setSiralama] = useState<'sicil_no' | 'ad_soyad'>('ad_soyad')
+  const [siralama, setSiralama] = useState<'sicil_no' | 'ad_soyad' | 'kisa_ad'>('ad_soyad')
   const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [kisaAdFiltre, setKisaAdFiltre] = useState<string[]>([])
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [isPending, startTransition] = useTransition()
+
+  const kisaAdSecenekleri = useMemo(
+    () =>
+      Array.from(new Set(kayitlar.map(k => k.kisa_ad?.trim() || '—'))).sort((a, b) => a.localeCompare(b, 'tr')),
+    [kayitlar],
+  )
 
   useListeOtomatikYenile(router, {
     duraklat: formAcik || istifaKayit != null || gecmisRefId != null || silinecek != null,
   })
 
-  const siralamaDegistir = (anahtar: 'sicil_no' | 'ad_soyad') => {
+  const siralamaDegistir = (anahtar: 'sicil_no' | 'ad_soyad' | 'kisa_ad') => {
     if (siralama === anahtar) {
       setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      setSayfa(1)
       return
     }
     setSiralama(anahtar)
     setYon('asc')
+    setSayfa(1)
   }
 
   const filtreli = useMemo(() => {
     const q = arama.toLocaleLowerCase('tr-TR')
-    const filtered = kayitlar.filter(
-      k =>
-        !q ||
+    const filtered = kayitlar.filter(k => {
+      const kisa = k.kisa_ad?.trim() || '—'
+      if (kisaAdFiltre.length && !kisaAdFiltre.includes(kisa)) return false
+      if (!q) return true
+      return (
         (k.ad_soyad ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
         k.sicil_no.toLocaleLowerCase('tr-TR').includes(q) ||
-        (k.kisa_ad ?? '').toLocaleLowerCase('tr-TR').includes(q),
-    )
+        (k.kisa_ad ?? '').toLocaleLowerCase('tr-TR').includes(q)
+      )
+    })
     const sorted = sortBildirimSendikaList(filtered)
-    if (siralama === 'sicil_no') {
-      return [...sorted].sort((a, b) => {
-        const cmp = a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
-        return yon === 'asc' ? cmp : -cmp
-      })
-    }
     return [...sorted].sort((a, b) => {
-      const cmp = String(a.ad_soyad ?? '').localeCompare(String(b.ad_soyad ?? ''), 'tr')
+      let cmp = 0
+      if (siralama === 'sicil_no') cmp = a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+      else if (siralama === 'kisa_ad') {
+        cmp = String(a.kisa_ad ?? '—').localeCompare(String(b.kisa_ad ?? '—'), 'tr')
+      } else cmp = String(a.ad_soyad ?? '').localeCompare(String(b.ad_soyad ?? ''), 'tr')
       return yon === 'asc' ? cmp : -cmp
     })
-  }, [kayitlar, arama, siralama, yon])
+  }, [kayitlar, arama, siralama, yon, kisaAdFiltre])
+
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
 
   function duzenleAc(k: SendikaKayit) {
     setSecili(k)
@@ -234,7 +251,14 @@ export default function SendikaBildirimClient({
         <YeniKayitDugmesi etiket="Yeni Kayıt" href="/bildirim/sendika/yeni" yeniSekme />
       </SayfaBasligi>
 
-      <AramaKutusu value={arama} onChange={setArama} placeholder="Ad, sicil veya sendika ara…" />
+      <AramaKutusu
+        value={arama}
+        onChange={v => {
+          setArama(v)
+          setSayfa(1)
+        }}
+        placeholder="Ad, sicil veya sendika ara…"
+      />
 
       <ListeKarti>
           <ListeBaslikSatiri>
@@ -250,7 +274,27 @@ export default function SendikaBildirimClient({
             <SiralanabilirTh aktif={siralama === 'ad_soyad'} yon={yon} onClick={() => siralamaDegistir('ad_soyad')}>
               Ad Soyad
             </SiralanabilirTh>
-            <Th className="w-48">Sendika Kısa Adı</Th>
+            <FiltrelenebilirTh
+              className="w-48"
+              secenekler={kisaAdSecenekleri}
+              secili={kisaAdFiltre}
+              onChange={v => {
+                setKisaAdFiltre(v)
+                setSayfa(1)
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => siralamaDegistir('kisa_ad')}
+                className={`inline-flex items-center gap-1 hover:text-slate-800 ${siralama === 'kisa_ad' ? 'text-slate-800' : ''}`}
+                title="Sırala"
+              >
+                <span>Sendika Kısa Adı</span>
+                <span className="text-[10px] leading-none" aria-hidden>
+                  {siralama === 'kisa_ad' ? (yon === 'asc' ? '▲' : '▼') : '↕'}
+                </span>
+              </button>
+            </FiltrelenebilirTh>
             <IslemlerTh />
           </ListeBaslikSatiri>
           <tbody className="divide-y divide-slate-100">
@@ -261,12 +305,12 @@ export default function SendikaBildirimClient({
                 dugme={<YeniKayitDugmesi etiket="Yeni Kayıt" href="/bildirim/sendika/yeni" yeniSekme />}
               />
             ) : null}
-            {filtreli.map((row, idx) => {
+            {sayfaSatirlari.map((row, idx) => {
               const refId = String(row.id)
               const auditLoglar = auditLoglarByRefId[refId] ?? []
               return (
                 <tr key={row.id} className="hover:bg-slate-50 transition-colors">
-                  <td className="px-4 py-3 text-slate-500 tabular-nums">{idx + 1}</td>
+                  <td className="px-4 py-3 text-slate-500 tabular-nums">{(guvenliSayfa - 1) * sayfaBoyutu + idx + 1}</td>
                   <td className="px-4 py-3 font-mono text-xs text-slate-500">{row.sicil_no}</td>
                   <td className="px-4 py-3 font-medium text-slate-800">{row.ad_soyad ?? '—'}</td>
                   <td className="px-4 py-3">
@@ -298,6 +342,20 @@ export default function SendikaBildirimClient({
             })}
           </tbody>
       </ListeKarti>
+
+      {filtreli.length > 0 ? (
+        <Sayfalama
+          sayfa={guvenliSayfa}
+          toplamSayfa={toplamSayfa}
+          sayfaBoyutu={sayfaBoyutu}
+          toplamKayit={filtreli.length}
+          onSayfa={setSayfa}
+          onBoyut={n => {
+            setSayfaBoyutu(n)
+            setSayfa(1)
+          }}
+        />
+      ) : null}
 
       <Modal open={silinecek != null} onClose={() => setSilinecek(null)} title="Kaydı Sil" size="sm">
         {silinecek ? (

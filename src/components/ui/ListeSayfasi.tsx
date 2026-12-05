@@ -408,20 +408,29 @@ export function Sayfalama({
 /** Silme onay paneli (Modal içinde kullanılır). */
 export function SilOnayIcerik({
   kayitAdi,
+  aciklama,
   onIptal,
   onOnay,
   yukleniyor,
+  onayEtiket,
 }: {
   kayitAdi: string
+  /** Varsayılan silme metni yerine tam metin (kayıt adı yine vurgulanabilir). */
+  aciklama?: string
   onIptal: () => void
   onOnay: () => void
   yukleniyor?: boolean
+  onayEtiket?: string
 }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-600">
-        <span className="font-medium text-slate-800">{kayitAdi}</span> kaydını silmek istediğinize emin misiniz? Bu işlem
-        geri alınamaz.
+        {aciklama ?? (
+          <>
+            <span className="font-medium text-slate-800">{kayitAdi}</span> kaydını silmek istediğinize emin misiniz? Bu
+            işlem geri alınamaz.
+          </>
+        )}
       </p>
       <div className="flex justify-end gap-2">
         <IkincilDugme onClick={onIptal} disabled={yukleniyor}>
@@ -433,7 +442,7 @@ export function SilOnayIcerik({
           disabled={yukleniyor}
           className={`${DOLU} bg-red-700 text-white hover:bg-red-600 disabled:opacity-60`}
         >
-          {yukleniyor ? 'Siliniyor…' : 'Evet, Sil'}
+          {yukleniyor ? 'Siliniyor…' : onayEtiket ?? 'Evet, Sil'}
         </button>
       </div>
     </div>
@@ -584,6 +593,7 @@ export function FiltrelenebilirTh({
   secenekler,
   secili,
   onChange,
+  sirala,
   hiza = 'left',
   className = '',
 }: {
@@ -591,6 +601,8 @@ export function FiltrelenebilirTh({
   secenekler: string[]
   secili: string[]
   onChange: (secili: string[]) => void
+  /** Aynı sütunda sıralama (isteğe bağlı). */
+  sirala?: { aktif: boolean; yon: SiralamaYon; onClick: () => void }
   hiza?: 'left' | 'center' | 'right'
   className?: string
 }) {
@@ -712,10 +724,27 @@ export function FiltrelenebilirTh({
         )
       : null
 
+  const sortOk =
+    sirala?.yon === 'asc' ? '▲' : sirala?.yon === 'desc' ? '▼' : '⇅'
+
   return (
     <th className={`${h} px-4 py-3 font-semibold text-slate-600 ${className}`}>
       <div className="inline-flex items-center gap-1">
-        <span>{children}</span>
+        {sirala ? (
+          <button
+            type="button"
+            onClick={sirala.onClick}
+            className={`inline-flex items-center gap-1 hover:text-slate-800 ${sirala.aktif ? 'text-slate-800' : ''}`}
+            title="Sırala"
+          >
+            <span>{children}</span>
+            <span className="text-[10px] leading-none" aria-hidden>
+              {sortOk}
+            </span>
+          </button>
+        ) : (
+          <span>{children}</span>
+        )}
         <button
           ref={dugmeRef}
           type="button"

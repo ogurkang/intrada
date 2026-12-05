@@ -8,18 +8,22 @@ import { BildirimFormListeUstCubuk } from '@/components/bildirim/BildirimFormLis
 import {
   AramaKutusu,
   BosListeCta,
+  FiltrelenebilirTh,
   IslemlerHucresi,
   IslemlerTh,
   ListeBaslikSatiri,
   ListeKarti,
+  SaltOkunurBandi,
   Sayfalama,
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
   Th,
+  YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { harcirahTalepAuditDegerGoster, harcirahTalepAuditDiffSatirlari } from '@/lib/harcirah-talep-audit'
 import { harcirahTalepTarihGoster } from '@/lib/harcirah-talep-belge'
+import { listeCsvIndir } from '@/lib/liste-ekran-aktar'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { Tables } from '@/types/database'
 
@@ -37,19 +41,37 @@ type SiralamaAnahtar = 'ad_soyad' | 'geldigi_kurum' | 'nakil_tarihi'
 interface Props {
   kayitlar: HarcirahTalepListeKayit[]
   auditLoglarByRefId: Record<string, Tables<'personel_audit_log'>[]>
+  yeniKayitGoster?: boolean
 }
 
 const BASLIK = 'Harcırah Talep Bildirimi'
 const YENI_HREF = '/bildirim/harcirah-talep/yeni'
 
-export default function HarcirahTalepListeClient({ kayitlar, auditLoglarByRefId }: Props) {
+export default function HarcirahTalepListeClient({
+  kayitlar,
+  auditLoglarByRefId,
+  yeniKayitGoster = true,
+}: Props) {
   const router = useRouter()
   const [arama, setArama] = useState('')
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
+  const [kurumFiltre, setKurumFiltre] = useState<string[]>([])
   const [siralama, setSiralama] = useState<SiralamaAnahtar>('nakil_tarihi')
   const [yon, setYon] = useState<SiralamaYon>('desc')
   const [sayfa, setSayfa] = useState(1)
   const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
+
+  const kurumSecenekleri = useMemo(
+    () =>
+      Array.from(new Set(kayitlar.map(k => k.geldigi_kurum.trim() || '—'))).sort((a, b) =>
+        a.localeCompare(b, 'tr'),
+      ),
+    [kayitlar],
+  )
+
+  const yeniCtaDugme = yeniKayitGoster ? (
+    <YeniKayitDugmesi etiket="Form Oluştur" href={YENI_HREF} yeniSekme />
+  ) : undefined
 
   useListeOtomatikYenile(router, { duraklat: gecmisRefId != null })
 
@@ -64,16 +86,17 @@ export default function HarcirahTalepListeClient({ kayitlar, auditLoglarByRefId 
 
   const filtreli = useMemo(() => {
     const q = arama.trim().toLocaleLowerCase('tr-TR')
-    let list = kayitlar
-    if (q) {
-      list = list.filter(
-        k =>
-          k.ad_soyad.toLocaleLowerCase('tr-TR').includes(q) ||
-          k.sicil_no.toLocaleLowerCase('tr-TR').includes(q) ||
-          String(k.tckn ?? '').includes(q) ||
-          k.geldigi_kurum.toLocaleLowerCase('tr-TR').includes(q),
+    const list = kayitlar.filter(k => {
+      const kurum = k.geldigi_kurum.trim() || '—'
+      if (kurumFiltre.length && !kurumFiltre.includes(kurum)) return false
+      if (!q) return true
+      return (
+        k.ad_soyad.toLocaleLowerCase('tr-TR').includes(q) ||
+        k.sicil_no.toLocaleLowerCase('tr-TR').includes(q) ||
+        String(k.tckn ?? '').includes(q) ||
+        k.geldigi_kurum.toLocaleLowerCase('tr-TR').includes(q)
       )
-    }
+    })
     return [...list].sort((a, b) => {
       let cmp = 0
       if (siralama === 'ad_soyad') cmp = a.ad_soyad.localeCompare(b.ad_soyad, 'tr')
@@ -81,7 +104,21 @@ export default function HarcirahTalepListeClient({ kayitlar, auditLoglarByRefId 
       else cmp = a.nakil_tarihi.localeCompare(b.nakil_tarihi)
       return yon === 'asc' ? cmp : -cmp
     })
-  }, [kayitlar, arama, siralama, yon])
+  }, [kayitlar, arama, siralama, yon, kurumFiltre])
+
+  function excelIndir() {
+    listeCsvIndir(
+      'harcirah-talep',
+      ['Ad Soyad', 'Sicil', 'T.C. Kimlik No', 'Geldiği Kurum', 'Nakil Tarihi'],
+      filtreli.map(k => [
+        k.ad_soyad,
+        k.sicil_no,
+        k.tckn ?? '',
+        k.geldigi_kurum,
+        harcirahTalepTarihGoster(k.nakil_tarihi),
+      ]),
+    )
+  }
 
   const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
   const guvenliSayfa = Math.min(sayfa, toplamSayfa)
@@ -93,7 +130,11 @@ export default function HarcirahTalepListeClient({ kayitlar, auditLoglarByRefId 
         baslik={BASLIK}
         aciklama="Harcırah talep bildirim formları aşağıda listelenir. Word belgesi indirerek dilekçe çıktısı alabilirsiniz."
         yeniHref={YENI_HREF}
+        yeniGoster={yeniKayitGoster}
+        onExcel={excelIndir}
       />
+
+      {!yeniKayitGoster ? <SaltOkunurBandi /> : null}
 
       <AramaKutusu
         value={arama}
@@ -111,13 +152,17 @@ export default function HarcirahTalepListeClient({ kayitlar, auditLoglarByRefId 
             Adı Soyadı
           </SiralanabilirTh>
           <Th>T.C. Kimlik No</Th>
-          <SiralanabilirTh
-            aktif={siralama === 'geldigi_kurum'}
-            yon={yon}
-            onClick={() => siralamaDegistir('geldigi_kurum')}
+          <FiltrelenebilirTh
+            secenekler={kurumSecenekleri}
+            secili={kurumFiltre}
+            onChange={v => {
+              setKurumFiltre(v)
+              setSayfa(1)
+            }}
+            sirala={{ aktif: siralama === 'geldigi_kurum', yon, onClick: () => siralamaDegistir('geldigi_kurum') }}
           >
             Geldiği Kurum
-          </SiralanabilirTh>
+          </FiltrelenebilirTh>
           <SiralanabilirTh
             aktif={siralama === 'nakil_tarihi'}
             yon={yon}
@@ -129,7 +174,7 @@ export default function HarcirahTalepListeClient({ kayitlar, auditLoglarByRefId 
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
           {filtreli.length === 0 ? (
-            <BosListeCta colSpan={6} metin="Henüz bildirim oluşturulmadı." />
+            <BosListeCta colSpan={6} metin="Henüz bildirim oluşturulmadı." dugme={yeniCtaDugme} />
           ) : (
             sayfaSatirlari.map((k, idx) => {
               const refId = String(k.id)

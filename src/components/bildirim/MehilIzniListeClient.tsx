@@ -2,29 +2,26 @@
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { BildirimFormListeUstCubuk } from '@/components/bildirim/BildirimFormListeUstCubuk'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import { IndirLink } from '@/components/ui/TabloIslemIkonlari'
 import {
   AramaKutusu,
   BosListeCta,
-  ExcelDugmesi,
-  GeriDugmesi,
   IslemlerHucresi,
   IslemlerTh,
   ListeBaslikSatiri,
   ListeKarti,
-  PdfDugmesi,
-  SayfaBasligi,
+  Sayfalama,
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { mehilIzniAuditDegerGoster, mehilIzniAuditDiffSatirlari } from '@/lib/mehil-izni-audit'
 import { mehilIzniTarihGoster } from '@/lib/mehil-izni-belge'
-import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { listeCsvIndir } from '@/lib/liste-ekran-aktar'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { Tables } from '@/types/database'
 
@@ -38,6 +35,8 @@ export interface MehilIzniListeKayit {
   mehil_baslangic_tarihi: string
   mehil_bitis_tarihi: string
 }
+
+type SiralamaAnahtar = 'ad_soyad' | 'geldigi_kurum' | 'mehil_baslangic'
 
 interface Props {
   kayitlar: MehilIzniListeKayit[]
@@ -53,18 +52,20 @@ export default function MehilIzniListeClient({
   const router = useRouter()
   const [arama, setArama] = useState('')
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
-  const [siralama, setSiralama] = useState<'ad_soyad' | 'geldigi_kurum'>('ad_soyad')
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('ad_soyad')
   const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
 
   useListeOtomatikYenile(router, { duraklat: gecmisRefId != null })
 
-  const siralamaDegistir = (anahtar: 'ad_soyad' | 'geldigi_kurum') => {
-    if (siralama === anahtar) {
-      setYon(v => (v === 'asc' ? 'desc' : 'asc'))
-      return
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSiralama(anahtar)
+      setYon('asc')
     }
-    setSiralama(anahtar)
-    setYon('asc')
+    setSayfa(1)
   }
 
   const filtreli = useMemo(() => {
@@ -78,13 +79,18 @@ export default function MehilIzniListeClient({
         k.geldigi_kurum.toLocaleLowerCase('tr-TR').includes(q),
     )
     return [...list].sort((a, b) => {
-      const cmp =
-        siralama === 'geldigi_kurum'
-          ? a.geldigi_kurum.localeCompare(b.geldigi_kurum, 'tr')
-          : a.ad_soyad.localeCompare(b.ad_soyad, 'tr')
+      let cmp = 0
+      if (siralama === 'geldigi_kurum') cmp = a.geldigi_kurum.localeCompare(b.geldigi_kurum, 'tr')
+      else if (siralama === 'mehil_baslangic') {
+        cmp = a.mehil_baslangic_tarihi.localeCompare(b.mehil_baslangic_tarihi, 'tr')
+      } else cmp = a.ad_soyad.localeCompare(b.ad_soyad, 'tr')
       return yon === 'asc' ? cmp : -cmp
     })
   }, [kayitlar, arama, siralama, yon])
+
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
 
   function excelIndir() {
     listeCsvIndir(
@@ -102,20 +108,22 @@ export default function MehilIzniListeClient({
 
   return (
     <>
-      <SayfaBasligi
+      <BildirimFormListeUstCubuk
         baslik="Mehil İzni Bildirimi"
         aciklama="Mehil izni bildirim formları ve Word çıktıları."
-      >
-        <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
-        <ExcelDugmesi onClick={excelIndir} />
-        <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
-        {yeniKayitGoster ? (
-          <YeniKayitDugmesi etiket="Form Oluştur" href="/bildirim/mehil-izni/yeni" yeniSekme />
-        ) : null}
-      </SayfaBasligi>
+        yeniHref="/bildirim/mehil-izni/yeni"
+        yeniGoster={yeniKayitGoster}
+        onExcel={excelIndir}
+      />
 
-      <AramaKutusu value={arama} onChange={setArama} placeholder="Ad, sicil, T.C. kimlik veya kurum ara…" />
+      <AramaKutusu
+        value={arama}
+        onChange={v => {
+          setArama(v)
+          setSayfa(1)
+        }}
+        placeholder="Ad, sicil, T.C. kimlik veya kurum ara…"
+      />
 
       <ListeKarti>
         <ListeBaslikSatiri>
@@ -131,7 +139,13 @@ export default function MehilIzniListeClient({
           >
             Geldiği Kurum
           </SiralanabilirTh>
-          <Th>Mehil Aralığı</Th>
+          <SiralanabilirTh
+            aktif={siralama === 'mehil_baslangic'}
+            yon={yon}
+            onClick={() => siralamaDegistir('mehil_baslangic')}
+          >
+            Mehil Aralığı
+          </SiralanabilirTh>
           <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
@@ -146,13 +160,13 @@ export default function MehilIzniListeClient({
               }
             />
           ) : null}
-          {filtreli.map((k, idx) => {
+          {sayfaSatirlari.map((k, idx) => {
             const refId = String(k.id)
             const auditLoglar = auditLoglarByRefId[refId] ?? []
             const aralik = `${mehilIzniTarihGoster(k.mehil_baslangic_tarihi)} – ${mehilIzniTarihGoster(k.mehil_bitis_tarihi)}`
             return (
               <tr key={k.id} className="hover:bg-slate-50 transition-colors">
-                <td className="px-4 py-3 text-slate-500 tabular-nums">{idx + 1}</td>
+                <td className="px-4 py-3 text-slate-500 tabular-nums">{(guvenliSayfa - 1) * sayfaBoyutu + idx + 1}</td>
                 <td className="px-4 py-3 text-slate-800">
                   <span className="font-medium">{k.ad_soyad}</span>
                   <span className="text-slate-500 font-mono text-xs ml-2">{k.sicil_no}</span>
@@ -176,6 +190,20 @@ export default function MehilIzniListeClient({
           })}
         </tbody>
       </ListeKarti>
+
+      {filtreli.length > 0 ? (
+        <Sayfalama
+          sayfa={guvenliSayfa}
+          toplamSayfa={toplamSayfa}
+          sayfaBoyutu={sayfaBoyutu}
+          toplamKayit={filtreli.length}
+          onSayfa={setSayfa}
+          onBoyut={n => {
+            setSayfaBoyutu(n)
+            setSayfa(1)
+          }}
+        />
+      ) : null}
 
       <AuditGecmisPanel
         acik={gecmisRefId != null}

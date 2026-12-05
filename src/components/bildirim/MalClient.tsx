@@ -11,18 +11,20 @@ import {
   AramaKutusu,
   BosListeCta,
   ExcelDugmesi,
+  FiltrelenebilirTh,
   GeriDugmesi,
   IslemlerHucresi,
   IslemlerTh,
   ListeBaslikSatiri,
   ListeKarti,
   PdfDugmesi,
+  SaltOkunurBandi,
   SayfaBasligi,
+  Sayfalama,
   SilOnayIcerik,
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
-  Th,
   YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
@@ -42,7 +44,7 @@ export interface MalBildirimi {
   kayit_zamani: string
 }
 
-type SiralamaAnahtar = 'sicil_no' | 'ad_soyad'
+type SiralamaAnahtar = 'sicil_no' | 'ad_soyad' | 'onay_tarihi'
 
 interface Props {
   kayitlar: MalBildirimi[]
@@ -58,36 +60,57 @@ export default function MalClient({ kayitlar, onSil, kullaniciModu = false, audi
   const [silinecek, setSilinecek] = useState<MalBildirimi | null>(null)
   const [siralama, setSiralama] = useState<SiralamaAnahtar>('ad_soyad')
   const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [beyanTuruFiltre, setBeyanTuruFiltre] = useState<string[]>([])
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [isPending, startTransition] = useTransition()
+
+  const beyanTuruSecenekleri = useMemo(
+    () =>
+      Array.from(new Set(kayitlar.map(k => k.beyan_turu?.trim() || '—'))).sort((a, b) =>
+        a.localeCompare(b, 'tr'),
+      ),
+    [kayitlar],
+  )
 
   useListeOtomatikYenile(router, { duraklat: gecmisRefId != null || silinecek != null })
 
   const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
     if (siralama === anahtar) {
       setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      setSayfa(1)
       return
     }
     setSiralama(anahtar)
     setYon('asc')
+    setSayfa(1)
   }
 
   const filtreli = useMemo(() => {
     const q = arama.toLocaleLowerCase('tr-TR')
-    const list = kayitlar.filter(
-      k =>
-        !q ||
+    const list = kayitlar.filter(k => {
+      const tur = k.beyan_turu?.trim() || '—'
+      if (beyanTuruFiltre.length && !beyanTuruFiltre.includes(tur)) return false
+      if (!q) return true
+      return (
         (k.ad_soyad ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
         k.sicil_no.toLocaleLowerCase('tr-TR').includes(q) ||
-        (k.beyan_turu ?? '').toLocaleLowerCase('tr-TR').includes(q),
-    )
+        (k.beyan_turu ?? '').toLocaleLowerCase('tr-TR').includes(q)
+      )
+    })
     return [...list].sort((a, b) => {
-      const cmp =
-        siralama === 'sicil_no'
-          ? a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
-          : String(a.ad_soyad ?? '').localeCompare(String(b.ad_soyad ?? ''), 'tr')
+      let cmp = 0
+      if (siralama === 'sicil_no') cmp = a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+      else if (siralama === 'onay_tarihi') {
+        cmp = String(a.onay_tarihi ?? '').localeCompare(String(b.onay_tarihi ?? ''), 'tr')
+      } else cmp = String(a.ad_soyad ?? '').localeCompare(String(b.ad_soyad ?? ''), 'tr')
       return yon === 'asc' ? cmp : -cmp
     })
-  }, [kayitlar, arama, siralama, yon])
+  }, [kayitlar, arama, siralama, yon, beyanTuruFiltre])
+
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
 
   function silOnay() {
     if (!silinecek) return
@@ -133,7 +156,16 @@ export default function MalClient({ kayitlar, onSil, kullaniciModu = false, audi
         ) : null}
       </SayfaBasligi>
 
-      <AramaKutusu value={arama} onChange={setArama} placeholder="Ad, sicil veya beyan türü ara…" />
+      {kullaniciModu ? <SaltOkunurBandi /> : null}
+
+      <AramaKutusu
+        value={arama}
+        onChange={v => {
+          setArama(v)
+          setSayfa(1)
+        }}
+        placeholder="Ad, sicil veya beyan türü ara…"
+      />
 
       <ListeKarti>
         <ListeBaslikSatiri>
@@ -149,10 +181,26 @@ export default function MalClient({ kayitlar, onSil, kullaniciModu = false, audi
           <SiralanabilirTh aktif={siralama === 'ad_soyad'} yon={yon} onClick={() => siralamaDegistir('ad_soyad')}>
             Ad Soyad
           </SiralanabilirTh>
-          <Th className="w-44">Beyan Türü</Th>
-          <Th hiza="center" className="w-28">
+          <FiltrelenebilirTh
+            className="w-44"
+            secenekler={beyanTuruSecenekleri}
+            secili={beyanTuruFiltre}
+            onChange={v => {
+              setBeyanTuruFiltre(v)
+              setSayfa(1)
+            }}
+          >
+            Beyan Türü
+          </FiltrelenebilirTh>
+          <SiralanabilirTh
+            hiza="center"
+            className="w-28"
+            aktif={siralama === 'onay_tarihi'}
+            yon={yon}
+            onClick={() => siralamaDegistir('onay_tarihi')}
+          >
             Onay Tarihi
-          </Th>
+          </SiralanabilirTh>
           {!kullaniciModu ? <IslemlerTh /> : null}
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
@@ -167,7 +215,7 @@ export default function MalClient({ kayitlar, onSil, kullaniciModu = false, audi
               }
             />
           ) : null}
-          {filtreli.map((kayit, idx) => {
+          {sayfaSatirlari.map((kayit, idx) => {
             const refId = String(kayit.id)
             const auditLoglar = auditLoglarByRefId[refId] ?? []
             const duzenleHref = `${malBildirimDetayHref(kayit)}/duzenle`
@@ -178,7 +226,7 @@ export default function MalClient({ kayitlar, onSil, kullaniciModu = false, audi
                 className="hover:bg-slate-50 transition-colors cursor-pointer"
                 onClick={() => router.push(detayHref)}
               >
-                <td className="px-4 py-3 text-slate-500 tabular-nums">{idx + 1}</td>
+                <td className="px-4 py-3 text-slate-500 tabular-nums">{(guvenliSayfa - 1) * sayfaBoyutu + idx + 1}</td>
                 <td className="px-4 py-3 font-mono text-xs text-slate-500">{kayit.sicil_no}</td>
                 <td className="px-4 py-3 font-medium text-slate-800">{kayit.ad_soyad ?? '—'}</td>
                 <td className="px-4 py-3">
@@ -216,6 +264,20 @@ export default function MalClient({ kayitlar, onSil, kullaniciModu = false, audi
           })}
         </tbody>
       </ListeKarti>
+
+      {filtreli.length > 0 ? (
+        <Sayfalama
+          sayfa={guvenliSayfa}
+          toplamSayfa={toplamSayfa}
+          sayfaBoyutu={sayfaBoyutu}
+          toplamKayit={filtreli.length}
+          onSayfa={setSayfa}
+          onBoyut={n => {
+            setSayfaBoyutu(n)
+            setSayfa(1)
+          }}
+        />
+      ) : null}
 
       <Modal open={silinecek != null} onClose={() => setSilinecek(null)} title="Kaydı Sil" size="sm">
         {silinecek ? (

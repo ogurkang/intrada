@@ -41,7 +41,11 @@ export default async function AylikIzinPage() {
 
   return (
     <div className="space-y-6">
-      <AylikIzinListeClient kayitlar={kayitlar} auditLoglarByRefId={auditLoglarByRefId} />
+      <AylikIzinListeClient
+        kayitlar={kayitlar}
+        auditLoglarByRefId={auditLoglarByRefId}
+        yeniKayitGoster={!kullaniciSicil}
+      />
     </div>
   )
 }

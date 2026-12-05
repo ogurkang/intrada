@@ -7,7 +7,9 @@ import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import {
   AramaKutusu,
   BosListeCta,
+  DurumBandi,
   ExcelDugmesi,
+  FiltrelenebilirTh,
   GeriDugmesi,
   IslemlerHucresi,
   IslemlerTh,
@@ -15,6 +17,7 @@ import {
   ListeKarti,
   PdfDugmesi,
   SayfaBasligi,
+  Sayfalama,
   SilOnayIcerik,
   SiraNoTh,
   SiralanabilirTh,
@@ -64,7 +67,7 @@ function dereceAuditDeger(alan: string, deger: unknown): string {
   return String(deger)
 }
 
-type SiralamaAnahtar = 'sicil_no' | 'ad_soyad'
+type SiralamaAnahtar = 'sicil_no' | 'ad_soyad' | 'hedef_etiket' | 'donem_sayisi' | 'updated_at'
 
 interface Props {
   kayitlar: DereceYukseltmeListeSatir[]
@@ -80,7 +83,18 @@ export default function DereceYukseltmeClient({ kayitlar, auditLoglarByRefId = {
   const [silinecek, setSilinecek] = useState<DereceYukseltmeListeSatir | null>(null)
   const [siralama, setSiralama] = useState<SiralamaAnahtar>('ad_soyad')
   const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [sartFiltre, setSartFiltre] = useState<string[]>([])
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [isPending, startTransition] = useTransition()
+
+  const sartSecenekleri = useMemo(
+    () =>
+      Array.from(new Set(kayitlar.map(k => k.sart_mesaj?.trim() || '—'))).sort((a, b) =>
+        a.localeCompare(b, 'tr'),
+      ),
+    [kayitlar],
+  )
 
   useListeOtomatikYenile(router, { duraklat: gecmisRefId != null || silinecek != null })
 
@@ -101,15 +115,19 @@ export default function DereceYukseltmeClient({ kayitlar, auditLoglarByRefId = {
   const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
     if (siralama === anahtar) {
       setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      setSayfa(1)
       return
     }
     setSiralama(anahtar)
     setYon('asc')
+    setSayfa(1)
   }
 
   const filtreli = useMemo(() => {
     const s = q.trim().toLocaleLowerCase('tr-TR')
     const list = kayitlar.filter(k => {
+      const sart = k.sart_mesaj?.trim() || '—'
+      if (sartFiltre.length && !sartFiltre.includes(sart)) return false
       if (!s) return true
       return (
         k.sicil_no.includes(s) ||
@@ -118,13 +136,19 @@ export default function DereceYukseltmeClient({ kayitlar, auditLoglarByRefId = {
       )
     })
     return [...list].sort((a, b) => {
-      const cmp =
-        siralama === 'sicil_no'
-          ? a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
-          : String(a.ad_soyad ?? '').localeCompare(String(b.ad_soyad ?? ''), 'tr')
+      let cmp = 0
+      if (siralama === 'sicil_no') cmp = a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+      else if (siralama === 'hedef_etiket') cmp = a.hedef_etiket.localeCompare(b.hedef_etiket, 'tr')
+      else if (siralama === 'donem_sayisi') cmp = a.donem_sayisi - b.donem_sayisi
+      else if (siralama === 'updated_at') cmp = a.updated_at.localeCompare(b.updated_at, 'tr')
+      else cmp = String(a.ad_soyad ?? '').localeCompare(String(b.ad_soyad ?? ''), 'tr')
       return yon === 'asc' ? cmp : -cmp
     })
-  }, [kayitlar, q, siralama, yon])
+  }, [kayitlar, q, siralama, yon, sartFiltre])
+
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
 
   function silOnay() {
     if (!silinecek) return
@@ -169,9 +193,20 @@ export default function DereceYukseltmeClient({ kayitlar, auditLoglarByRefId = {
         <YeniKayitDugmesi etiket="Yeni Hesaplama" href="/bildirim/derece-yukseltme/yeni" yeniSekme />
       </SayfaBasligi>
 
-      {hata ? <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">{hata}</div> : null}
+      {hata ? (
+        <DurumBandi tur="hata" onKapat={() => setHata(null)}>
+          {hata}
+        </DurumBandi>
+      ) : null}
 
-      <AramaKutusu value={q} onChange={setQ} placeholder="Ad, sicil veya hedef kadro ara…" />
+      <AramaKutusu
+        value={q}
+        onChange={v => {
+          setQ(v)
+          setSayfa(1)
+        }}
+        placeholder="Ad, sicil veya hedef kadro ara…"
+      />
 
       <ListeKarti>
         <ListeBaslikSatiri>
@@ -182,11 +217,35 @@ export default function DereceYukseltmeClient({ kayitlar, auditLoglarByRefId = {
           <SiralanabilirTh aktif={siralama === 'ad_soyad'} yon={yon} onClick={() => siralamaDegistir('ad_soyad')}>
             Ad Soyad
           </SiralanabilirTh>
-          <Th>Hedef</Th>
-          <Th hiza="center">Dönem</Th>
+          <SiralanabilirTh
+            aktif={siralama === 'hedef_etiket'}
+            yon={yon}
+            onClick={() => siralamaDegistir('hedef_etiket')}
+          >
+            Hedef
+          </SiralanabilirTh>
+          <SiralanabilirTh
+            hiza="center"
+            aktif={siralama === 'donem_sayisi'}
+            yon={yon}
+            onClick={() => siralamaDegistir('donem_sayisi')}
+          >
+            Dönem
+          </SiralanabilirTh>
           <Th>Hesaplanan süre</Th>
-          <Th>Şart</Th>
-          <Th>Güncelleme</Th>
+          <FiltrelenebilirTh secenekler={sartSecenekleri} secili={sartFiltre} onChange={v => {
+            setSartFiltre(v)
+            setSayfa(1)
+          }}>
+            Şart
+          </FiltrelenebilirTh>
+          <SiralanabilirTh
+            aktif={siralama === 'updated_at'}
+            yon={yon}
+            onClick={() => siralamaDegistir('updated_at')}
+          >
+            Güncelleme
+          </SiralanabilirTh>
           <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody>
@@ -199,12 +258,12 @@ export default function DereceYukseltmeClient({ kayitlar, auditLoglarByRefId = {
               }
             />
           ) : null}
-          {filtreli.map((k, idx) => {
+          {sayfaSatirlari.map((k, idx) => {
             const refId = String(k.id)
             const auditLoglar = auditLoglarByRefId[refId] ?? []
             return (
               <tr key={k.id} className="border-t border-slate-100 hover:bg-slate-50/80">
-                <td className="px-4 py-3 text-slate-500 tabular-nums">{idx + 1}</td>
+                <td className="px-4 py-3 text-slate-500 tabular-nums">{(guvenliSayfa - 1) * sayfaBoyutu + idx + 1}</td>
                 <td className="px-4 py-3 font-mono text-xs">{k.sicil_no}</td>
                 <td className="px-4 py-3">{k.ad_soyad ?? '—'}</td>
                 <td className="px-4 py-3 text-slate-600">{k.hedef_etiket}</td>
@@ -231,6 +290,20 @@ export default function DereceYukseltmeClient({ kayitlar, auditLoglarByRefId = {
           })}
         </tbody>
       </ListeKarti>
+
+      {filtreli.length > 0 ? (
+        <Sayfalama
+          sayfa={guvenliSayfa}
+          toplamSayfa={toplamSayfa}
+          sayfaBoyutu={sayfaBoyutu}
+          toplamKayit={filtreli.length}
+          onSayfa={setSayfa}
+          onBoyut={n => {
+            setSayfaBoyutu(n)
+            setSayfa(1)
+          }}
+        />
+      ) : null}
 
       <Modal open={silinecek != null} onClose={() => setSilinecek(null)} title="Hesaplamayı Sil" size="sm">
         {silinecek ? (

@@ -8,7 +8,9 @@ import OgrenimIsaretAciklama from '@/components/bildirim/OgrenimIsaretAciklama'
 import {
   AramaKutusu,
   BosListeCta,
+  DurumBandi,
   ExcelDugmesi,
+  FiltrelenebilirTh,
   GeriDugmesi,
   IslemlerHucresi,
   IslemlerTh,
@@ -16,6 +18,7 @@ import {
   ListeKarti,
   PdfDugmesi,
   SayfaBasligi,
+  Sayfalama,
   SekmeCubugu,
   SilOnayIcerik,
   SiraNoTh,
@@ -65,6 +68,14 @@ function mezuniyetInput(row: Ogrenim): string {
   if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10)
   if (row.mezuniyet_yili) return `${row.mezuniyet_yili}-01-01`
   return ''
+}
+
+function mezuniyetSortKey(row: Ogrenim): string {
+  return mezuniyetInput(row)
+}
+
+function varsayilanEtiket(row: Ogrenim): string {
+  return row.varsayilan ?? row.aktif ? 'Evet' : 'Hayır'
 }
 
 type TopluForm = {
@@ -138,10 +149,24 @@ export default function OgrenimClient({
   const [topluMesaj, setTopluMesaj] = useState<string | null>(null)
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
   const [silinecek, setSilinecek] = useState<Ogrenim | null>(null)
-  const [siralama, setSiralama] = useState<'sicil_no' | 'ad_soyad'>('ad_soyad')
+  const [siralama, setSiralama] = useState<'sicil_no' | 'ad_soyad' | 'mezuniyet'>('ad_soyad')
   const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [ogrenimTuruFiltre, setOgrenimTuruFiltre] = useState<string[]>([])
+  const [varsayilanFiltre, setVarsayilanFiltre] = useState<string[]>([])
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [isPending, startTransition] = useTransition()
   const [toplu, setToplu] = useState(() => topluBaslangic(kayitlar))
+
+  const ogrenimTuruSecenekleri = useMemo(
+    () =>
+      Array.from(new Set(kayitlar.map(k => k.ogrenim_turu?.trim() || '—'))).sort((a, b) =>
+        a.localeCompare(b, 'tr'),
+      ),
+    [kayitlar],
+  )
+
+  const varsayilanSecenekleri = useMemo(() => ['Evet', 'Hayır'], [])
 
   useListeOtomatikYenile(router, { duraklat: gecmisRefId != null || silinecek != null })
 
@@ -149,20 +174,25 @@ export default function OgrenimClient({
     setToplu(topluBaslangic(kayitlar))
   }, [kayitlar])
 
-  const siralamaDegistir = (anahtar: 'sicil_no' | 'ad_soyad') => {
+  const siralamaDegistir = (anahtar: 'sicil_no' | 'ad_soyad' | 'mezuniyet') => {
     if (siralama === anahtar) {
       setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      setSayfa(1)
       return
     }
     setSiralama(anahtar)
     setYon('asc')
+    setSayfa(1)
   }
 
   const filtreli = useMemo(() => {
     const q = arama.toLocaleLowerCase('tr-TR')
-    const filtered = kayitlar.filter(
-      k =>
-        !q ||
+    const filtered = kayitlar.filter(k => {
+      const tur = k.ogrenim_turu?.trim() || '—'
+      if (ogrenimTuruFiltre.length && !ogrenimTuruFiltre.includes(tur)) return false
+      if (varsayilanFiltre.length && !varsayilanFiltre.includes(varsayilanEtiket(k))) return false
+      if (!q) return true
+      return (
         (k.ad_soyad ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
         (k.tckn ?? '').includes(q) ||
         (k.kadro_unvani ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
@@ -170,17 +200,23 @@ export default function OgrenimClient({
         k.sicil_no.toLocaleLowerCase('tr-TR').includes(q) ||
         (k.ogrenim_turu ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
         (k.okul_adi ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
-        (k.meslegi ?? '').toLocaleLowerCase('tr-TR').includes(q),
-    )
+        (k.meslegi ?? '').toLocaleLowerCase('tr-TR').includes(q)
+      )
+    })
     const sorted = sortBildirimOgrenimList(filtered)
     return [...sorted].sort((a, b) => {
-      const cmp =
-        siralama === 'sicil_no'
-          ? a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
-          : String(a.ad_soyad ?? '').localeCompare(String(b.ad_soyad ?? ''), 'tr')
+      let cmp = 0
+      if (siralama === 'sicil_no') cmp = a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+      else if (siralama === 'mezuniyet') {
+        cmp = mezuniyetSortKey(a).localeCompare(mezuniyetSortKey(b), 'tr')
+      } else cmp = String(a.ad_soyad ?? '').localeCompare(String(b.ad_soyad ?? ''), 'tr')
       return yon === 'asc' ? cmp : -cmp
     })
-  }, [kayitlar, arama, siralama, yon])
+  }, [kayitlar, arama, siralama, yon, ogrenimTuruFiltre, varsayilanFiltre])
+
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
 
   function silOnay() {
     if (!silinecek) return
@@ -273,7 +309,10 @@ export default function OgrenimClient({
       {sekme === 'liste' ? (
         <AramaKutusu
           value={arama}
-          onChange={setArama}
+          onChange={v => {
+            setArama(v)
+            setSayfa(1)
+          }}
           placeholder="Ad, sicil, ünvan, öğrenim türü, okul veya meslek ara…"
         />
       ) : null}
@@ -291,7 +330,13 @@ export default function OgrenimClient({
           </button>
         </div>
       )}
-      {topluMesaj && <p className="mb-4 text-sm text-slate-700 bg-slate-50 px-3 py-2 rounded-lg">{topluMesaj}</p>}
+      {topluMesaj ? (
+        <div className="mb-4">
+          <DurumBandi tur="bilgi" onKapat={() => setTopluMesaj(null)}>
+            {topluMesaj}
+          </DurumBandi>
+        </div>
+      ) : null}
 
       <div className="overflow-x-auto">
       <ListeKarti>
@@ -310,17 +355,42 @@ export default function OgrenimClient({
             </SiralanabilirTh>
             <Th className="min-w-[8rem]">Kadro Ünvanı</Th>
             <Th className="min-w-[8rem]">Görev Ünvanı</Th>
-            <Th className="w-36">Öğrenim Türü</Th>
+            <FiltrelenebilirTh
+              className="w-36"
+              secenekler={ogrenimTuruSecenekleri}
+              secili={ogrenimTuruFiltre}
+              onChange={v => {
+                setOgrenimTuruFiltre(v)
+                setSayfa(1)
+              }}
+            >
+              Öğrenim Türü
+            </FiltrelenebilirTh>
             <Th className="min-w-[12rem]">{OGRENIM_YERI_BASLIK}</Th>
             <Th className="w-28">Mesleği</Th>
-            <Th hiza="center" className="w-28">
+            <SiralanabilirTh
+              hiza="center"
+              className="w-28"
+              aktif={siralama === 'mezuniyet'}
+              yon={yon}
+              onClick={() => siralamaDegistir('mezuniyet')}
+            >
               Mezuniyet Tarihi
-            </Th>
-            <Th hiza="center" className="w-24">
+            </SiralanabilirTh>
+            <FiltrelenebilirTh
+              hiza="center"
+              className="w-24"
+              secenekler={varsayilanSecenekleri}
+              secili={varsayilanFiltre}
+              onChange={v => {
+                setVarsayilanFiltre(v)
+                setSayfa(1)
+              }}
+            >
               <span className="inline-flex items-center gap-1">
                 Varsayılan <OgrenimIsaretAciklama tur="varsayilan" />
               </span>
-            </Th>
+            </FiltrelenebilirTh>
             <Th hiza="center" className="w-28">
               <span className="inline-flex items-center gap-1">
                 Kadrosu İle İlgili <OgrenimIsaretAciklama tur="kadrosu_ile_ilgili" />
@@ -345,14 +415,16 @@ export default function OgrenimClient({
                 }
               />
             ) : null}
-            {(sekme === 'liste' ? filtreli : kayitlar).map((row, idx) => {
+            {(sekme === 'liste' ? sayfaSatirlari : kayitlar).map((row, idx) => {
               const vars = row.varsayilan ?? row.aktif
               const refId = String(row.id)
               const auditLoglar = auditLoglarByRefId[refId] ?? []
               const t = toplu[row.id]
               return (
                 <tr key={row.id} className="hover:bg-slate-50 transition-colors">
-                  <td className="px-4 py-3 text-slate-500 tabular-nums">{idx + 1}</td>
+                  <td className="px-4 py-3 text-slate-500 tabular-nums">
+                    {sekme === 'liste' ? (guvenliSayfa - 1) * sayfaBoyutu + idx + 1 : idx + 1}
+                  </td>
                   <td className="px-4 py-3 font-mono text-xs text-slate-500">{row.sicil_no}</td>
                   <td className="px-4 py-3 font-medium text-slate-800">{row.ad_soyad ?? '—'}</td>
                   <td className="px-4 py-3 text-slate-700">{row.kadro_unvani?.trim() || '—'}</td>
@@ -503,6 +575,20 @@ export default function OgrenimClient({
           </tbody>
       </ListeKarti>
       </div>
+
+      {sekme === 'liste' && filtreli.length > 0 ? (
+        <Sayfalama
+          sayfa={guvenliSayfa}
+          toplamSayfa={toplamSayfa}
+          sayfaBoyutu={sayfaBoyutu}
+          toplamKayit={filtreli.length}
+          onSayfa={setSayfa}
+          onBoyut={n => {
+            setSayfaBoyutu(n)
+            setSayfa(1)
+          }}
+        />
+      ) : null}
 
       <Modal open={silinecek != null} onClose={() => setSilinecek(null)} title="Kaydı Sil" size="sm">
         {silinecek ? (

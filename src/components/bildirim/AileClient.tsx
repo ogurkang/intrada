@@ -9,13 +9,16 @@ import {
   AramaKutusu,
   BosListeCta,
   ExcelDugmesi,
+  FiltrelenebilirTh,
   GeriDugmesi,
   IslemlerHucresi,
   IslemlerTh,
   ListeBaslikSatiri,
   ListeKarti,
   PdfDugmesi,
+  SaltOkunurBandi,
   SayfaBasligi,
+  Sayfalama,
   SilOnayIcerik,
   SiraNoTh,
   SiralanabilirTh,
@@ -51,7 +54,7 @@ export interface AileBilgisi {
   kayit_zamani: string
 }
 
-type SiralamaAnahtar = 'sicil_no' | 'ad_soyad'
+type SiralamaAnahtar = 'sicil_no' | 'ad_soyad' | 'medeni_hal'
 
 interface Props {
   kayitlar: AileBilgisi[]
@@ -72,35 +75,56 @@ export default function AileClient({
   const [silinecek, setSilinecek] = useState<AileBilgisi | null>(null)
   const [siralama, setSiralama] = useState<SiralamaAnahtar>('ad_soyad')
   const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [medeniHalFiltre, setMedeniHalFiltre] = useState<string[]>([])
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [isPending, startTransition] = useTransition()
+
+  const medeniHalSecenekleri = useMemo(
+    () =>
+      Array.from(new Set(kayitlar.map(k => k.medeni_hal?.trim() || '—'))).sort((a, b) =>
+        a.localeCompare(b, 'tr'),
+      ),
+    [kayitlar],
+  )
 
   useListeOtomatikYenile(router, { duraklat: gecmisRefId != null || silinecek != null })
 
   const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
     if (siralama === anahtar) {
       setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+      setSayfa(1)
       return
     }
     setSiralama(anahtar)
     setYon('asc')
+    setSayfa(1)
   }
 
   const filtreli = useMemo(() => {
     const q = arama.toLocaleLowerCase('tr-TR')
-    const list = kayitlar.filter(
-      k =>
-        !q ||
+    const list = kayitlar.filter(k => {
+      const hal = k.medeni_hal?.trim() || '—'
+      if (medeniHalFiltre.length && !medeniHalFiltre.includes(hal)) return false
+      if (!q) return true
+      return (
         (k.ad_soyad ?? '').toLocaleLowerCase('tr-TR').includes(q) ||
-        k.sicil_no.toLocaleLowerCase('tr-TR').includes(q),
-    )
+        k.sicil_no.toLocaleLowerCase('tr-TR').includes(q)
+      )
+    })
     return [...list].sort((a, b) => {
-      const cmp =
-        siralama === 'sicil_no'
-          ? a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
-          : String(a.ad_soyad ?? '').localeCompare(String(b.ad_soyad ?? ''), 'tr')
+      let cmp = 0
+      if (siralama === 'sicil_no') cmp = a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+      else if (siralama === 'medeni_hal') {
+        cmp = String(a.medeni_hal ?? '—').localeCompare(String(b.medeni_hal ?? '—'), 'tr')
+      } else cmp = String(a.ad_soyad ?? '').localeCompare(String(b.ad_soyad ?? ''), 'tr')
       return yon === 'asc' ? cmp : -cmp
     })
-  }, [kayitlar, arama, siralama, yon])
+  }, [kayitlar, arama, siralama, yon, medeniHalFiltre])
+
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
 
   function silOnay() {
     if (!silinecek) return
@@ -144,7 +168,16 @@ export default function AileClient({
         ) : null}
       </SayfaBasligi>
 
-      <AramaKutusu value={arama} onChange={setArama} placeholder="Ad veya sicil no ara…" />
+      {kullaniciModu ? <SaltOkunurBandi /> : null}
+
+      <AramaKutusu
+        value={arama}
+        onChange={v => {
+          setArama(v)
+          setSayfa(1)
+        }}
+        placeholder="Ad veya sicil no ara…"
+      />
 
       <ListeKarti>
         <ListeBaslikSatiri>
@@ -160,7 +193,27 @@ export default function AileClient({
           <SiralanabilirTh aktif={siralama === 'ad_soyad'} yon={yon} onClick={() => siralamaDegistir('ad_soyad')}>
             Ad Soyad
           </SiralanabilirTh>
-          <Th className="w-28">Medeni Hal</Th>
+          <FiltrelenebilirTh
+            className="w-28"
+            secenekler={medeniHalSecenekleri}
+            secili={medeniHalFiltre}
+            onChange={v => {
+              setMedeniHalFiltre(v)
+              setSayfa(1)
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => siralamaDegistir('medeni_hal')}
+              className={`inline-flex items-center gap-1 hover:text-slate-800 ${siralama === 'medeni_hal' ? 'text-slate-800' : ''}`}
+              title="Sırala"
+            >
+              <span>Medeni Hal</span>
+              <span className="text-[10px] leading-none" aria-hidden>
+                {siralama === 'medeni_hal' ? (yon === 'asc' ? '▲' : '▼') : '↕'}
+              </span>
+            </button>
+          </FiltrelenebilirTh>
           <Th>Eş Adı</Th>
           <Th hiza="center" className="w-20">
             Çocuk
@@ -179,7 +232,7 @@ export default function AileClient({
               }
             />
           ) : null}
-          {filtreli.map((k, idx) => {
+          {sayfaSatirlari.map((k, idx) => {
             const refId = k.sicil_no
             const auditLoglar = auditLoglarByRefId[refId] ?? []
             return (
@@ -188,7 +241,7 @@ export default function AileClient({
                 className="hover:bg-slate-50 transition-colors cursor-pointer"
                 onClick={() => router.push(`/bildirim/aile/${k.id}`)}
               >
-                <td className="px-4 py-3 text-slate-500 tabular-nums">{idx + 1}</td>
+                <td className="px-4 py-3 text-slate-500 tabular-nums">{(guvenliSayfa - 1) * sayfaBoyutu + idx + 1}</td>
                 <td className="px-4 py-3 font-mono text-xs text-slate-500">{k.sicil_no}</td>
                 <td className="px-4 py-3 font-medium text-slate-800">{k.ad_soyad ?? '—'}</td>
                 <td className="px-4 py-3">
@@ -227,6 +280,20 @@ export default function AileClient({
           })}
         </tbody>
       </ListeKarti>
+
+      {filtreli.length > 0 ? (
+        <Sayfalama
+          sayfa={guvenliSayfa}
+          toplamSayfa={toplamSayfa}
+          sayfaBoyutu={sayfaBoyutu}
+          toplamKayit={filtreli.length}
+          onSayfa={setSayfa}
+          onBoyut={n => {
+            setSayfaBoyutu(n)
+            setSayfa(1)
+          }}
+        />
+      ) : null}
 
       <Modal open={silinecek != null} onClose={() => setSilinecek(null)} title="Kaydı Sil" size="sm">
         {silinecek ? (

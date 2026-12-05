@@ -9,21 +9,25 @@ import { BildirimFormListeUstCubuk } from '@/components/bildirim/BildirimFormLis
 import {
   AramaKutusu,
   BosListeCta,
+  FiltrelenebilirTh,
   IslemlerHucresi,
   IslemlerTh,
   ListeBaslikSatiri,
   ListeKarti,
+  SaltOkunurBandi,
   Sayfalama,
   SilOnayIcerik,
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
   Th,
+  YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import {
   okulaUyumIzinAuditDegerGoster,
   okulaUyumIzinAuditDiffSatirlari,
 } from '@/lib/okula-uyum-izni-audit'
+import { listeCsvIndir } from '@/lib/liste-ekran-aktar'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { Tables } from '@/types/database'
 
@@ -38,13 +42,14 @@ export interface OkulaUyumIzniListeKayit {
   baslayacagi_sinif: string
 }
 
-type SiralamaAnahtar = 'ad_soyad' | 'ogrenci_ad_soyad' | 'baslayacagi_sinif'
+type SiralamaAnahtar = 'ad_soyad' | 'ogrenci_ad_soyad' | 'baslayacagi_sinif' | 'unvan'
 
 interface Props {
   kayitlar: OkulaUyumIzniListeKayit[]
   auditLoglarByRefId: Record<string, Tables<'personel_audit_log'>[]>
   canDelete?: boolean
   onSil?: (id: number) => Promise<{ hata?: string }>
+  yeniKayitGoster?: boolean
 }
 
 const BASLIK = 'Okula Uyum İzni'
@@ -57,17 +62,37 @@ export default function OkulaUyumIzniListeClient({
   auditLoglarByRefId,
   canDelete = false,
   onSil,
+  yeniKayitGoster = true,
 }: Props) {
   const router = useRouter()
   const [arama, setArama] = useState('')
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
   const [silinecek, setSilinecek] = useState<OkulaUyumIzniListeKayit | null>(null)
   const [silHata, setSilHata] = useState<string | null>(null)
+  const [sinifFiltre, setSinifFiltre] = useState<string[]>([])
+  const [unvanFiltre, setUnvanFiltre] = useState<string[]>([])
   const [siralama, setSiralama] = useState<SiralamaAnahtar>('ad_soyad')
   const [yon, setYon] = useState<SiralamaYon>('asc')
   const [sayfa, setSayfa] = useState(1)
   const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [isPending, startTransition] = useTransition()
+
+  const sinifSecenekleri = useMemo(
+    () =>
+      Array.from(new Set(kayitlar.map(k => k.baslayacagi_sinif.trim() || '—'))).sort((a, b) =>
+        a.localeCompare(b, 'tr'),
+      ),
+    [kayitlar],
+  )
+
+  const unvanSecenekleri = useMemo(
+    () => Array.from(new Set(kayitlar.map(k => k.unvan.trim() || '—'))).sort((a, b) => a.localeCompare(b, 'tr')),
+    [kayitlar],
+  )
+
+  const yeniCtaDugme = yeniKayitGoster ? (
+    <YeniKayitDugmesi etiket="Form Oluştur" href={YENI_HREF} yeniSekme />
+  ) : undefined
 
   const modalAcik = silinecek != null || gecmisRefId != null
   useListeOtomatikYenile(router, { duraklat: modalAcik })
@@ -83,25 +108,45 @@ export default function OkulaUyumIzniListeClient({
 
   const filtreli = useMemo(() => {
     const q = arama.trim().toLocaleLowerCase('tr-TR')
-    let list = kayitlar
-    if (q) {
-      list = list.filter(
-        k =>
-          k.ad_soyad.toLocaleLowerCase('tr-TR').includes(q) ||
-          k.sicil_no.toLocaleLowerCase('tr-TR').includes(q) ||
-          String(k.tckn ?? '').includes(q) ||
-          k.ogrenci_ad_soyad.toLocaleLowerCase('tr-TR').includes(q) ||
-          k.baslayacagi_sinif.toLocaleLowerCase('tr-TR').includes(q),
+    const list = kayitlar.filter(k => {
+      const sinif = k.baslayacagi_sinif.trim() || '—'
+      const unvan = k.unvan.trim() || '—'
+      if (sinifFiltre.length && !sinifFiltre.includes(sinif)) return false
+      if (unvanFiltre.length && !unvanFiltre.includes(unvan)) return false
+      if (!q) return true
+      return (
+        k.ad_soyad.toLocaleLowerCase('tr-TR').includes(q) ||
+        k.sicil_no.toLocaleLowerCase('tr-TR').includes(q) ||
+        String(k.tckn ?? '').includes(q) ||
+        k.ogrenci_ad_soyad.toLocaleLowerCase('tr-TR').includes(q) ||
+        k.baslayacagi_sinif.toLocaleLowerCase('tr-TR').includes(q) ||
+        k.unvan.toLocaleLowerCase('tr-TR').includes(q)
       )
-    }
+    })
     return [...list].sort((a, b) => {
       let cmp = 0
       if (siralama === 'ad_soyad') cmp = a.ad_soyad.localeCompare(b.ad_soyad, 'tr')
       else if (siralama === 'ogrenci_ad_soyad') cmp = a.ogrenci_ad_soyad.localeCompare(b.ogrenci_ad_soyad, 'tr')
+      else if (siralama === 'unvan') cmp = a.unvan.localeCompare(b.unvan, 'tr')
       else cmp = a.baslayacagi_sinif.localeCompare(b.baslayacagi_sinif, 'tr')
       return yon === 'asc' ? cmp : -cmp
     })
-  }, [kayitlar, arama, siralama, yon])
+  }, [kayitlar, arama, siralama, yon, sinifFiltre, unvanFiltre])
+
+  function excelIndir() {
+    listeCsvIndir(
+      'okula-uyum-izni',
+      ['Ad Soyad', 'Sicil', 'T.C. Kimlik No', 'Unvan', 'Öğrenci', 'Sınıf'],
+      filtreli.map(k => [
+        k.ad_soyad,
+        k.sicil_no,
+        k.tckn ?? '',
+        k.unvan,
+        k.ogrenci_ad_soyad,
+        k.baslayacagi_sinif,
+      ]),
+    )
+  }
 
   const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
   const guvenliSayfa = Math.min(sayfa, toplamSayfa)
@@ -121,7 +166,15 @@ export default function OkulaUyumIzniListeClient({
 
   return (
     <>
-      <BildirimFormListeUstCubuk baslik={BASLIK} aciklama={ACIKLAMA} yeniHref={YENI_HREF} />
+      <BildirimFormListeUstCubuk
+        baslik={BASLIK}
+        aciklama={ACIKLAMA}
+        yeniHref={YENI_HREF}
+        yeniGoster={yeniKayitGoster}
+        onExcel={excelIndir}
+      />
+
+      {!yeniKayitGoster ? <SaltOkunurBandi /> : null}
 
       {silHata ? (
         <p className="mb-4 text-sm text-red-700 bg-red-50 px-3 py-2 rounded-lg">{silHata}</p>
@@ -143,7 +196,17 @@ export default function OkulaUyumIzniListeClient({
             Adı Soyadı
           </SiralanabilirTh>
           <Th>T.C. Kimlik No</Th>
-          <Th>Unvan</Th>
+          <FiltrelenebilirTh
+            secenekler={unvanSecenekleri}
+            secili={unvanFiltre}
+            onChange={v => {
+              setUnvanFiltre(v)
+              setSayfa(1)
+            }}
+            sirala={{ aktif: siralama === 'unvan', yon, onClick: () => siralamaDegistir('unvan') }}
+          >
+            Unvan
+          </FiltrelenebilirTh>
           <SiralanabilirTh
             aktif={siralama === 'ogrenci_ad_soyad'}
             yon={yon}
@@ -151,18 +214,21 @@ export default function OkulaUyumIzniListeClient({
           >
             Öğrenci
           </SiralanabilirTh>
-          <SiralanabilirTh
-            aktif={siralama === 'baslayacagi_sinif'}
-            yon={yon}
-            onClick={() => siralamaDegistir('baslayacagi_sinif')}
+          <FiltrelenebilirTh
+            secenekler={sinifSecenekleri}
+            secili={sinifFiltre}
+            onChange={v => {
+              setSinifFiltre(v)
+              setSayfa(1)
+            }}
           >
             Sınıf
-          </SiralanabilirTh>
+          </FiltrelenebilirTh>
           <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
           {filtreli.length === 0 ? (
-            <BosListeCta colSpan={colSpan} metin="Henüz bildirim oluşturulmadı." />
+            <BosListeCta colSpan={colSpan} metin="Henüz bildirim oluşturulmadı." dugme={yeniCtaDugme} />
           ) : (
             sayfaSatirlari.map((k, idx) => {
               const refId = String(k.id)

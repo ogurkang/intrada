@@ -12,13 +12,15 @@ import {
   IslemlerTh,
   ListeBaslikSatiri,
   ListeKarti,
+  SaltOkunurBandi,
   Sayfalama,
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
-  Th,
+  YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { besIptalAuditDegerGoster, besIptalAuditDiffSatirlari } from '@/lib/bes-iptal-audit'
+import { listeCsvIndir } from '@/lib/liste-ekran-aktar'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { Tables } from '@/types/database'
 
@@ -29,11 +31,12 @@ export interface BesIptalListeKayit {
   tckn: string | null
 }
 
-type SiralamaAnahtar = 'ad_soyad' | 'sicil_no'
+type SiralamaAnahtar = 'ad_soyad' | 'sicil_no' | 'tckn'
 
 interface Props {
   kayitlar: BesIptalListeKayit[]
   auditLoglarByRefId: Record<string, Tables<'personel_audit_log'>[]>
+  yeniKayitGoster?: boolean
 }
 
 const BASLIK = 'BES İptal İşlemleri'
@@ -41,7 +44,11 @@ const ACIKLAMA =
   'BES/OKS iptal talep formları aşağıda listelenir. Word belgesi indirerek dilekçe çıktısı alabilirsiniz.'
 const YENI_HREF = '/bildirim/bes-iptal/yeni'
 
-export default function BesIptalListeClient({ kayitlar, auditLoglarByRefId }: Props) {
+export default function BesIptalListeClient({
+  kayitlar,
+  auditLoglarByRefId,
+  yeniKayitGoster = true,
+}: Props) {
   const router = useRouter()
   const [arama, setArama] = useState('')
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
@@ -49,6 +56,10 @@ export default function BesIptalListeClient({ kayitlar, auditLoglarByRefId }: Pr
   const [yon, setYon] = useState<SiralamaYon>('asc')
   const [sayfa, setSayfa] = useState(1)
   const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
+
+  const yeniCtaDugme = yeniKayitGoster ? (
+    <YeniKayitDugmesi etiket="Form Oluştur" href={YENI_HREF} yeniSekme />
+  ) : undefined
 
   useListeOtomatikYenile(router, { duraklat: gecmisRefId != null })
 
@@ -73,13 +84,22 @@ export default function BesIptalListeClient({ kayitlar, auditLoglarByRefId }: Pr
       )
     }
     return [...list].sort((a, b) => {
-      const cmp =
-        siralama === 'ad_soyad'
-          ? a.ad_soyad.localeCompare(b.ad_soyad, 'tr')
-          : a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+      let cmp = 0
+      if (siralama === 'ad_soyad') cmp = a.ad_soyad.localeCompare(b.ad_soyad, 'tr')
+      else if (siralama === 'tckn') {
+        cmp = String(a.tckn ?? '').localeCompare(String(b.tckn ?? ''), 'tr', { numeric: true })
+      } else cmp = a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
       return yon === 'asc' ? cmp : -cmp
     })
   }, [kayitlar, arama, siralama, yon])
+
+  function excelIndir() {
+    listeCsvIndir(
+      'bes-iptal',
+      ['Ad Soyad', 'Sicil', 'T.C. Kimlik No'],
+      filtreli.map(k => [k.ad_soyad, k.sicil_no, k.tckn ?? '']),
+    )
+  }
 
   const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
   const guvenliSayfa = Math.min(sayfa, toplamSayfa)
@@ -87,7 +107,15 @@ export default function BesIptalListeClient({ kayitlar, auditLoglarByRefId }: Pr
 
   return (
     <>
-      <BildirimFormListeUstCubuk baslik={BASLIK} aciklama={ACIKLAMA} yeniHref={YENI_HREF} />
+      <BildirimFormListeUstCubuk
+        baslik={BASLIK}
+        aciklama={ACIKLAMA}
+        yeniHref={YENI_HREF}
+        yeniGoster={yeniKayitGoster}
+        onExcel={excelIndir}
+      />
+
+      {!yeniKayitGoster ? <SaltOkunurBandi /> : null}
 
       <AramaKutusu
         value={arama}
@@ -104,12 +132,14 @@ export default function BesIptalListeClient({ kayitlar, auditLoglarByRefId }: Pr
           <SiralanabilirTh aktif={siralama === 'ad_soyad'} yon={yon} onClick={() => siralamaDegistir('ad_soyad')}>
             Adı Soyadı
           </SiralanabilirTh>
-          <Th>T.C. Kimlik No</Th>
+          <SiralanabilirTh aktif={siralama === 'tckn'} yon={yon} onClick={() => siralamaDegistir('tckn')}>
+            T.C. Kimlik No
+          </SiralanabilirTh>
           <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
           {filtreli.length === 0 ? (
-            <BosListeCta colSpan={4} metin="Henüz bildirim oluşturulmadı." />
+            <BosListeCta colSpan={4} metin="Henüz bildirim oluşturulmadı." dugme={yeniCtaDugme} />
           ) : (
             sayfaSatirlari.map((k, idx) => {
               const refId = String(k.id)

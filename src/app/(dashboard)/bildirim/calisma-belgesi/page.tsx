@@ -44,7 +44,11 @@ export default async function CalismaBelgesiPage() {
 
   return (
     <div className="space-y-6">
-      <CalismaBelgesiListeClient kayitlar={kayitlar} auditLoglarByRefId={auditLoglarByRefId} />
+      <CalismaBelgesiListeClient
+        kayitlar={kayitlar}
+        auditLoglarByRefId={auditLoglarByRefId}
+        yeniKayitGoster={!kullaniciSicil}
+      />
     </div>
   )
 }

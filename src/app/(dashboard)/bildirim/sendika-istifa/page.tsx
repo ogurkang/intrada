@@ -78,6 +78,7 @@ export default async function SendikaIstifaPage() {
         auditLoglarByRefId={auditLoglarByRefId}
         adminMi={isAdminLike(access)}
         onSil={sendikaIstifaSil}
+        yeniKayitGoster={!kullaniciSicil}
       />
     </div>
   )

@@ -38,7 +38,11 @@ export default async function BesIptalPage() {
 
   return (
     <div className="space-y-6">
-      <BesIptalListeClient kayitlar={kayitlar} auditLoglarByRefId={auditLoglarByRefId} />
+      <BesIptalListeClient
+        kayitlar={kayitlar}
+        auditLoglarByRefId={auditLoglarByRefId}
+        yeniKayitGoster={!kullaniciSicil}
+      />
     </div>
   )
 }
