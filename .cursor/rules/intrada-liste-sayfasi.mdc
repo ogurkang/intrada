@@ -1,5 +1,5 @@
 ---
-description: Intrada liste ve detay ekranı standardı — düğme yeri/rengi/karakteri, sütun adları, İşlemler ikonları. Referans /tanimlar/sablon
+description: Intrada liste ve detay ekranı standardı — düğme yeri/rengi/karakteri, sütun adları, sıralama/filtre, İşlemler ikonları. Referans /tanimlar/sablon
 alwaysApply: true
 ---
 
@@ -10,15 +10,16 @@ Canlı referans: `/tanimlar/sablon`. Ortak parçalar: `src/components/ui/ListeSa
 ## Başlık ve düğmeler
 
 - `SayfaBasligi`: başlık + açıklama solda, düğmeler aynı hizada sağda.
-- Sağdaki sıra (soldan sağa): `ExcelDugmesi` → `YeniKayitDugmesi` → `GeriDugmesi`.
-- Detay ekranında: `IkincilDugme` (Düzenle) → PDF/Excel → `GeriDugmesi`.
+- Sağdaki sıra (**soldan sağa**): `GeriDugmesi` → indirme (`ExcelDugmesi` / PDF) → sayfa düğmesi (**en sağda** `YeniKayitDugmesi` veya detayda Düzenle).
 - Yeni kayıt: `+ Yeni Kayıt` (yazı karakteri «+», SVG artı değil).
 - Geri: `< Hedef Sayfa Adı` (ör. `< Tanımlar`, `< ADABEL Personeli`). Ok (←), «Listeye Dön», «Geri Dön» kullanılmaz.
 - Renk: dolu düğmeler `bg-slate-800` (bkz. `intrada-dugme-rengi.mdc`). Excel İndir istisna: `bg-emerald-700`. Düzenle/Vazgeç çerçeveli.
 
 ## Tablo
 
-- Arama (`AramaKutusu`) başlığın altında, tablonun üstünde; filtreler aramanın sağında.
+- Arama (`AramaKutusu`) başlığın altında, tablonun üstünde — sistemde en yaygın yer. Üst seviye filtreler aramanın sağında.
+- Sıralanabilir sütun: `SiralanabilirTh` (pasif ↕, artan ▲, azalan ▼).
+- Filtrelenebilir sütun: `FiltrelenebilirTh` (başlıktaki ▾, çoklu seçim; boş = tümü).
 - İlk sütun `SiraNoTh` («Sıra No», 1’den), sonra Sicil No, Adı Soyadı, konuya özel sütunlar.
 - Son sütun `IslemlerTh`: «İşlemler», sağa hizalı.
 - Boş liste: `BosSatir` («Kayıt bulunamadı.»).
@@ -29,6 +30,12 @@ Canlı referans: `/tanimlar/sablon`. Ortak parçalar: `src/components/ui/ListeSa
 `IslemlerHucresi` sırayı kendisi uygular: **Saat (geçmiş) → Kalem (düzenle) → Göz (detay) → ek ikonlar → Çöp (sil)**. Yazılı «Düzenle», «Sil», «Detay» düğmesi kullanılmaz.
 
 ```tsx
+<SayfaBasligi baslik="…" aciklama="…">
+  <GeriDugmesi hedef="Tanımlar" href="/tanimlar" />
+  <ExcelDugmesi href="/api/…/excel" />
+  <YeniKayitDugmesi href="/…/yeni" yeniSekme />
+</SayfaBasligi>
+
 <IslemlerHucresi
   gecmis={{ sayi: loglar.length, onClick: () => gecmisAc(id) }}
   duzenle={{ href: `/x/${id}/duzenle` }}

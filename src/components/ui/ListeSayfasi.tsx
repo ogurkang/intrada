@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import type { MouseEvent, ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import {
   CopKutusuSilDugmesi,
   GozDetayDugmesi,
@@ -60,7 +60,7 @@ export function SayfaBasligi({
 }: {
   baslik: string
   aciklama?: string
-  /** Sağdaki düğmeler, soldan sağa: Excel → + Yeni → < Üst sayfa */
+  /** Sağdaki düğmeler, soldan sağa: Geri → İndirme → Sayfa düğmesi (en sağ) */
   children?: ReactNode
 }) {
   return (
@@ -127,7 +127,7 @@ export function AramaKutusu({
   value: string
   onChange: (v: string) => void
   placeholder?: string
-  /** Aramanın sağındaki filtreler */
+  /** Aramanın sağındaki üst seviye filtreler */
   children?: ReactNode
 }) {
   return (
@@ -181,6 +181,127 @@ export function IslemlerTh() {
     <Th hiza="right" className="w-40">
       İşlemler
     </Th>
+  )
+}
+
+export type SiralamaYon = 'asc' | 'desc'
+
+/** Tıklanınca sıralayan sütun başlığı. Pasifte ↕, artanda ▲, azalanda ▼. */
+export function SiralanabilirTh({
+  children,
+  aktif,
+  yon,
+  onClick,
+  hiza = 'left',
+  className = '',
+}: {
+  children: ReactNode
+  aktif: boolean
+  yon: SiralamaYon
+  onClick: () => void
+  hiza?: 'left' | 'center' | 'right'
+  className?: string
+}) {
+  const h = hiza === 'center' ? 'text-center' : hiza === 'right' ? 'text-right' : 'text-left'
+  const ok = aktif ? (yon === 'asc' ? '▲' : '▼') : '↕'
+  return (
+    <th className={`${h} px-4 py-3 font-semibold text-slate-600 ${className}`}>
+      <button
+        type="button"
+        onClick={onClick}
+        className={`inline-flex items-center gap-1 hover:text-slate-800 ${aktif ? 'text-slate-800' : ''}`}
+        title="Sırala"
+      >
+        <span>{children}</span>
+        <span className="text-[10px] leading-none" aria-hidden>
+          {ok}
+        </span>
+      </button>
+    </th>
+  )
+}
+
+/** Başlıkta açılan çoklu seçimli filtre. Secili boşsa «tümü» kabul edilir. */
+export function FiltrelenebilirTh({
+  children,
+  secenekler,
+  secili,
+  onChange,
+  hiza = 'left',
+  className = '',
+}: {
+  children: ReactNode
+  secenekler: string[]
+  secili: string[]
+  onChange: (secili: string[]) => void
+  hiza?: 'left' | 'center' | 'right'
+  className?: string
+}) {
+  const [acik, setAcik] = useState(false)
+  const kutuRef = useRef<HTMLDivElement>(null)
+  const panelId = useId()
+  const h = hiza === 'center' ? 'text-center' : hiza === 'right' ? 'text-right' : 'text-left'
+  const filtreli = secili.length > 0
+
+  useEffect(() => {
+    if (!acik) return
+    const disari = (e: Event) => {
+      if (kutuRef.current && !kutuRef.current.contains(e.target as Node)) setAcik(false)
+    }
+    document.addEventListener('mousedown', disari)
+    return () => document.removeEventListener('mousedown', disari)
+  }, [acik])
+
+  const toggle = (deger: string) => {
+    onChange(secili.includes(deger) ? secili.filter(x => x !== deger) : [...secili, deger])
+  }
+
+  return (
+    <th className={`${h} px-4 py-3 font-semibold text-slate-600 relative ${className}`}>
+      <div ref={kutuRef} className="inline-flex items-center gap-1">
+        <span>{children}</span>
+        <button
+          type="button"
+          onClick={() => setAcik(v => !v)}
+          className={`inline-flex h-5 w-5 items-center justify-center rounded text-[11px] leading-none border ${
+            filtreli
+              ? 'border-slate-700 bg-slate-800 text-white'
+              : 'border-slate-300 text-slate-500 hover:border-slate-400 hover:text-slate-700'
+          }`}
+          title={filtreli ? `${secili.length} filtre seçili` : 'Filtrele'}
+          aria-expanded={acik}
+          aria-controls={panelId}
+        >
+          ▾
+        </button>
+        {acik ? (
+          <div
+            id={panelId}
+            className="absolute left-4 top-full z-20 mt-1 w-72 max-h-64 overflow-auto rounded-lg border border-slate-200 bg-white p-3 text-left shadow-lg font-normal"
+          >
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-xs text-slate-500">Checkbox ile seçiniz</p>
+              <button
+                type="button"
+                onClick={() => onChange([])}
+                className="text-xs text-slate-500 hover:text-slate-700 disabled:opacity-40"
+                disabled={!filtreli}
+              >
+                Temizle
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              {secenekler.map(s => (
+                <label key={s} className="inline-flex items-center gap-2 text-xs text-slate-700 w-full">
+                  <input type="checkbox" checked={secili.includes(s)} onChange={() => toggle(s)} className="h-3.5 w-3.5" />
+                  <span className="truncate">{s}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </th>
   )
 }
 
