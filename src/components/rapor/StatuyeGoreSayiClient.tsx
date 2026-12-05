@@ -1,11 +1,24 @@
 'use client'
 
-import Link from 'next/link'
 import { useCallback, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import {
+  AramaKutusu,
+  ExcelDugmesi,
+  GeriDugmesi,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SaltOkunurBandi,
+  Sayfalama,
+  SiralanabilirTh,
+  SiralamaYon,
+} from '@/components/ui/ListeSayfasi'
 import { FIRMA_STATU_ETIKET } from '@/lib/firma-statu-etiket'
+import { listeYazdir } from '@/lib/liste-ekran-aktar'
 import type { RaporPeriyot } from '@/lib/rapor-statuye-gore-cinsiyet'
 import type { StatuSayiSatir } from '@/lib/rapor-statuye-gore-sayi'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 
 export interface StatuyeGoreSayiTabVerisi {
   periyot: RaporPeriyot
@@ -26,6 +39,8 @@ interface Props {
   aciklama?: string
 }
 
+type SiralamaAnahtar = 'statu' | 'sayi'
+
 function satirVurgusu(etiket: string): string {
   if (etiket === FIRMA_STATU_ETIKET) return 'bg-amber-50/80'
   if (etiket === 'Tanımda olmayan statü') return 'bg-orange-50/50'
@@ -43,14 +58,15 @@ export default function StatuyeGoreSayiClient({
 }: Props) {
   const router = useRouter()
   const [sekmeIndex, setSekmeIndex] = useState(0)
+  const [arama, setArama] = useState('')
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('statu')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
+
   const aktif = tabs[sekmeIndex]
 
-  const tablo = useMemo(() => {
-    if (!aktif) return { satirlar: [] as StatuSayiSatir[], genel: 0 }
-    let genel = 0
-    for (const s of aktif.satirlar) genel += s.sayi
-    return { satirlar: aktif.satirlar, genel }
-  }, [aktif])
+  useListeOtomatikYenile(router)
 
   const yilDegistir = useCallback(
     (y: number) => {
@@ -59,42 +75,73 @@ export default function StatuyeGoreSayiClient({
     [router, raporBasePath],
   )
 
+  const siralamaDegistir = (anahtar: SiralamaAnahtar) => {
+    if (siralama === anahtar) setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSiralama(anahtar)
+      setYon(anahtar === 'statu' ? 'asc' : 'desc')
+    }
+    setSayfa(1)
+  }
+
+  const filtreli = useMemo(() => {
+    if (!aktif) return [] as StatuSayiSatir[]
+    const q = arama.trim().toLocaleLowerCase('tr-TR')
+    const list = aktif.satirlar.filter(r => {
+      if (!q) return true
+      return r.statuEtiket.toLocaleLowerCase('tr-TR').includes(q)
+    })
+    return [...list].sort((a, b) => {
+      let cmp = 0
+      if (siralama === 'sayi') cmp = a.sayi - b.sayi
+      else cmp = a.statuEtiket.localeCompare(b.statuEtiket, 'tr')
+      return yon === 'asc' ? cmp : -cmp
+    })
+  }, [aktif, arama, siralama, yon])
+
+  const genelToplam = useMemo(() => filtreli.reduce((a, s) => a + s.sayi, 0), [filtreli])
+
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
+
+  const excelHref =
+    aktif &&
+    `/api/rapor/statuye-gore-sayi/excel?y=${yil}&p=${aktif.periyot === 'yillik' ? 'yillik' : aktif.periyot}`
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
         <div>
-          <Link
-            href="/rapor"
-            className="text-sm text-slate-500 hover:text-slate-700 inline-flex items-center gap-1 mb-2"
-          >
-            ← Rapor Yönetimi
-          </Link>
           <h1 className="text-2xl font-bold text-slate-800">{baslik}</h1>
-          <p className="text-sm text-slate-600 mt-1">{aciklama}</p>
+          {aciklama ? <p className="text-sm text-slate-500 mt-0.5">{aciklama}</p> : null}
         </div>
-        <div className="flex items-center gap-2">
-          {aktif && (
-            <Link
-              href={`/api/rapor/statuye-gore-sayi/excel?y=${yil}&p=${aktif.periyot === 'yillik' ? 'yillik' : aktif.periyot}`}
-              className="inline-flex items-center rounded-lg bg-emerald-700 text-white px-4 py-2 text-sm font-medium hover:bg-emerald-600 transition-colors"
-            >
-              Excel İndir ({aktif.label})
-            </Link>
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          <GeriDugmesi hedef="Rapor Yönetimi" href="/rapor" />
+          {excelHref ? (
+            <ExcelDugmesi href={excelHref} etiket={aktif ? `Excel (${aktif.label})` : 'Excel İndir'} />
+          ) : (
+            <ExcelDugmesi href="/api/rapor/statuye-gore-sayi/excel" disabled />
           )}
-          <label className="text-sm text-slate-600 whitespace-nowrap">Yıl</label>
-          <select
-            value={yil}
-            onChange={e => yilDegistir(Number(e.target.value))}
-            className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-500"
-          >
-            {Array.from({ length: maxYil - minYil + 1 }, (_, i) => minYil + i).map(y => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
+          <PdfDugmesi onClick={listeYazdir} />
+          <label className="inline-flex items-center gap-2 text-sm text-slate-600">
+            Yıl
+            <select
+              value={yil}
+              onChange={e => yilDegistir(Number(e.target.value))}
+              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
+            >
+              {Array.from({ length: maxYil - minYil + 1 }, (_, i) => minYil + i).map(y => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </div>
+
+      <SaltOkunurBandi />
 
       <div className="border-b border-slate-200 overflow-x-auto">
         <nav className="flex gap-0 min-w-max" aria-label="Dönem sekmeleri">
@@ -102,7 +149,11 @@ export default function StatuyeGoreSayiClient({
             <button
               key={`${t.label}-${i}`}
               type="button"
-              onClick={() => setSekmeIndex(i)}
+              onClick={() => {
+                setSekmeIndex(i)
+                setSayfa(1)
+                setArama('')
+              }}
               className={`px-3 py-2.5 text-xs sm:text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${
                 sekmeIndex === i
                   ? 'border-teal-600 text-teal-800 bg-teal-50/50'
@@ -121,30 +172,57 @@ export default function StatuyeGoreSayiClient({
             Anlık görüntü tarihi: <strong className="text-slate-700">{aktif.sonGunuEtiket}</strong>
           </p>
 
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse min-w-[360px]">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200">
-                    <th className="text-left px-4 py-3 font-semibold text-slate-700">Statü</th>
-                    <th className="text-center px-3 py-3 font-semibold text-slate-700 w-28">Sayı</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tablo.satirlar.map((row, ri) => (
-                    <tr key={`${row.statuEtiket}-${ri}`} className={`border-b border-slate-100 ${satirVurgusu(row.statuEtiket)}`}>
-                      <td className="px-4 py-2.5 text-slate-800 font-medium">{row.statuEtiket}</td>
-                      <td className="px-3 py-2.5 text-center tabular-nums text-slate-800">{row.sayi}</td>
-                    </tr>
-                  ))}
-                  <tr className="bg-slate-100 font-semibold border-t-2 border-slate-200">
-                    <td className="px-4 py-3 text-slate-900">Toplam</td>
-                    <td className="px-3 py-3 text-center tabular-nums text-slate-900">{tablo.genel}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <AramaKutusu
+            value={arama}
+            onChange={v => {
+              setArama(v)
+              setSayfa(1)
+            }}
+            placeholder="Statü ara…"
+          />
+
+          <ListeKarti>
+            <ListeBaslikSatiri>
+              <SiralanabilirTh aktif={siralama === 'statu'} yon={yon} onClick={() => siralamaDegistir('statu')}>
+                Statü
+              </SiralanabilirTh>
+              <SiralanabilirTh
+                hiza="center"
+                className="w-28"
+                aktif={siralama === 'sayi'}
+                yon={yon}
+                onClick={() => siralamaDegistir('sayi')}
+              >
+                Sayı
+              </SiralanabilirTh>
+            </ListeBaslikSatiri>
+            <tbody>
+              {sayfaSatirlari.map((row, ri) => (
+                <tr key={`${row.statuEtiket}-${ri}`} className={`border-b border-slate-100 ${satirVurgusu(row.statuEtiket)}`}>
+                  <td className="px-4 py-2.5 text-slate-800 font-medium">{row.statuEtiket}</td>
+                  <td className="px-3 py-2.5 text-center tabular-nums text-slate-800">{row.sayi}</td>
+                </tr>
+              ))}
+              <tr className="bg-slate-100 font-semibold border-t-2 border-slate-200">
+                <td className="px-4 py-3 text-slate-900">Toplam</td>
+                <td className="px-3 py-3 text-center tabular-nums text-slate-900">{genelToplam}</td>
+              </tr>
+            </tbody>
+          </ListeKarti>
+
+          {filtreli.length > 0 ? (
+            <Sayfalama
+              sayfa={guvenliSayfa}
+              toplamSayfa={toplamSayfa}
+              sayfaBoyutu={sayfaBoyutu}
+              toplamKayit={filtreli.length}
+              onSayfa={setSayfa}
+              onBoyut={n => {
+                setSayfaBoyutu(n)
+                setSayfa(1)
+              }}
+            />
+          ) : null}
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="rounded-xl border border-slate-200 bg-white p-4">
@@ -162,8 +240,8 @@ export default function StatuyeGoreSayiClient({
           </div>
 
           <p className="text-xs text-slate-500">
-            Sayılar, seçili anlık görüntü tarihinde aktif olan kadro asıl personeli ve ADABEL Personeli kayıtlarını kapsar. Yaş hesabı bu
-            raporda kullanılmaz. Gelenler / ayrılanlar diğer statü raporlarıyla aynı dönem mantığındadır.
+            Sayılar, seçili anlık görüntü tarihinde aktif olan kadro asıl personeli ve ADABEL Personeli kayıtlarını kapsar. Yaş
+            hesabı bu raporda kullanılmaz. Gelenler / ayrılanlar diğer statü raporlarıyla aynı dönem mantığındadır.
           </p>
         </>
       )}

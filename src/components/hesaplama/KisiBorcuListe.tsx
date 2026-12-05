@@ -23,7 +23,6 @@ import {
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { paraTr } from '@/lib/ayliktan-kesme-hesap'
@@ -133,7 +132,6 @@ export default function KisiBorcuListe({
         <GeriDugmesi hedef="Hesaplama Yönetimi" href="/hesaplama" />
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         <YeniKayitDugmesi etiket="Form Oluştur" href="/hesaplama/kisi-borcu/yeni" yeniSekme />
       </SayfaBasligi>
 

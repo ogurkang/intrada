@@ -1,8 +1,17 @@
 'use client'
 
-import Link from 'next/link'
 import { useCallback, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import {
+  AramaKutusu,
+  ExcelDugmesi,
+  GeriDugmesi,
+  PdfDugmesi,
+  SaltOkunurBandi,
+  Sayfalama,
+} from '@/components/ui/ListeSayfasi'
+import { listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { RaporPeriyot } from '@/lib/rapor-statuye-gore-cinsiyet'
 import { FIRMA_STATU_ETIKET } from '@/lib/firma-statu-etiket'
 import type { StatuMatrisSatir } from '@/lib/rapor-statuye-gore-ogrenim-meslek'
@@ -64,11 +73,23 @@ export default function StatuyeGoreMatrisRaporClient({
   tabloSatirBaslik = 'Statü',
   variant = 'ogrenim',
   geriHref = '/rapor',
-  geriLabel = '← Rapor Yönetimi',
+  geriLabel = 'Rapor Yönetimi',
 }: Props) {
   const router = useRouter()
   const [sekmeIndex, setSekmeIndex] = useState(0)
+  const [arama, setArama] = useState('')
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const aktif = tabs[sekmeIndex]
+
+  useListeOtomatikYenile(router)
+
+  const filtreliSatirlar = useMemo(() => {
+    if (!aktif) return [] as StatuMatrisSatir[]
+    const q = arama.trim().toLocaleLowerCase('tr-TR')
+    if (!q) return aktif.satirlar
+    return aktif.satirlar.filter(r => r.statuEtiket.toLocaleLowerCase('tr-TR').includes(q))
+  }, [aktif, arama])
 
   const tablo = useMemo(() => {
     if (!aktif) {
@@ -79,7 +100,8 @@ export default function StatuyeGoreMatrisRaporClient({
         genelToplam: 0,
       }
     }
-    const { kolonlar, satirlar } = aktif
+    const { kolonlar } = aktif
+    const satirlar = filtreliSatirlar
     const n = kolonlar.length
     const kolonToplam = new Array(n).fill(0)
     let genelToplam = 0
@@ -91,7 +113,11 @@ export default function StatuyeGoreMatrisRaporClient({
       }
     }
     return { kolonlar, satirlar, kolonToplam, genelToplam }
-  }, [aktif])
+  }, [aktif, filtreliSatirlar])
+
+  const toplamSayfa = Math.max(1, Math.ceil(tablo.satirlar.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = tablo.satirlar.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
 
   const yilDegistir = useCallback(
     (y: number) => {
@@ -100,42 +126,40 @@ export default function StatuyeGoreMatrisRaporClient({
     [router, raporBasePath],
   )
 
+  const excelHref =
+    aktif && excelBasePath && (variant === 'yas' || variant === 'ogrenim' || variant === 'meslek')
+      ? `${excelBasePath}?y=${yil}&p=${aktif.periyot === 'yillik' ? 'yillik' : aktif.periyot}`
+      : null
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
         <div className={aciklamaContainerClassName}>
-          <Link
-            href={geriHref}
-            className="text-sm text-slate-500 hover:text-slate-700 inline-flex items-center gap-1 mb-2"
-          >
-            {geriLabel}
-          </Link>
           <h1 className="text-2xl font-bold text-slate-800">{baslik}</h1>
-          <p className="text-sm text-slate-600 mt-1">{aciklama}</p>
+          <p className="text-sm text-slate-500 mt-0.5">{aciklama}</p>
         </div>
-        <div className="flex items-center gap-2">
-          {(variant === 'yas' || variant === 'ogrenim' || variant === 'meslek') && aktif && excelBasePath && (
-            <Link
-              href={`${excelBasePath}?y=${yil}&p=${aktif.periyot === 'yillik' ? 'yillik' : aktif.periyot}`}
-              className="inline-flex items-center rounded-lg bg-emerald-700 text-white px-4 py-2 text-sm font-medium hover:bg-emerald-600 transition-colors"
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          <GeriDugmesi hedef={geriLabel} href={geriHref} />
+          {excelHref ? <ExcelDugmesi href={excelHref} etiket={aktif ? `Excel (${aktif.label})` : 'Excel İndir'} /> : null}
+          <PdfDugmesi onClick={listeYazdir} />
+          <label className="inline-flex items-center gap-2 text-sm text-slate-600">
+            Yıl
+            <select
+              value={yil}
+              onChange={e => yilDegistir(Number(e.target.value))}
+              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
             >
-              Excel İndir ({aktif.label})
-            </Link>
-          )}
-          <label className="text-sm text-slate-600 whitespace-nowrap">Yıl</label>
-          <select
-            value={yil}
-            onChange={e => yilDegistir(Number(e.target.value))}
-            className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-500"
-          >
-            {Array.from({ length: maxYil - minYil + 1 }, (_, i) => minYil + i).map(y => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
+              {Array.from({ length: maxYil - minYil + 1 }, (_, i) => minYil + i).map(y => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </div>
+
+      <SaltOkunurBandi />
 
       <div className="border-b border-slate-200 overflow-x-auto">
         <nav className="flex gap-0 min-w-max" aria-label="Dönem sekmeleri">
@@ -143,7 +167,11 @@ export default function StatuyeGoreMatrisRaporClient({
             <button
               key={`${t.label}-${i}`}
               type="button"
-              onClick={() => setSekmeIndex(i)}
+              onClick={() => {
+                setSekmeIndex(i)
+                setSayfa(1)
+                setArama('')
+              }}
               className={`px-3 py-2.5 text-xs sm:text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${
                 sekmeIndex === i
                   ? 'border-teal-600 text-teal-800 bg-teal-50/50'
@@ -161,6 +189,15 @@ export default function StatuyeGoreMatrisRaporClient({
           <p className="text-xs text-slate-500">
             Anlık görüntü tarihi: <strong className="text-slate-700">{aktif.sonGunuEtiket}</strong>
           </p>
+
+          <AramaKutusu
+            value={arama}
+            onChange={v => {
+              setArama(v)
+              setSayfa(1)
+            }}
+            placeholder={`${tabloSatirBaslik} ara…`}
+          />
 
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
             <div className="overflow-x-auto">
@@ -195,7 +232,7 @@ export default function StatuyeGoreMatrisRaporClient({
                     </tr>
                   </thead>
                   <tbody>
-                    {tablo.satirlar.map((row, ri) => {
+                    {sayfaSatirlari.map((row, ri) => {
                       const satirTop = row.sayilar.reduce((s, n) => s + (n ?? 0), 0)
                       return (
                         <tr key={`${row.statuEtiket}-${ri}`} className={`border-b border-slate-100 ${satirVurgusu(row.statuEtiket)}`}>
@@ -231,6 +268,20 @@ export default function StatuyeGoreMatrisRaporClient({
               )}
             </div>
           </div>
+
+          {tablo.satirlar.length > 0 ? (
+            <Sayfalama
+              sayfa={guvenliSayfa}
+              toplamSayfa={toplamSayfa}
+              sayfaBoyutu={sayfaBoyutu}
+              toplamKayit={tablo.satirlar.length}
+              onSayfa={setSayfa}
+              onBoyut={n => {
+                setSayfaBoyutu(n)
+                setSayfa(1)
+              }}
+            />
+          ) : null}
 
           {variant === 'ogrenim' &&
             aktif.belirtilmemisListe !== undefined &&

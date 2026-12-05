@@ -2,6 +2,10 @@
 
 import { useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { GeriDugmesi, PdfDugmesi, SaltOkunurBandi, SayfaBasligi } from '@/components/ui/ListeSayfasi'
+import { listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import {
   yokOgrenimEslemeTopluUygula,
   yokOgrenimEslemeUygula,
@@ -33,6 +37,8 @@ function oneriOzet(o: YokFuzzyOneri | null): string {
 }
 
 export default function YokOgrenimEslemeClient({ baslangic, hata: ilkHata }: Props) {
+  const router = useRouter()
+  useListeOtomatikYenile(router)
   const [satirlar, setSatirlar] = useState(baslangic)
   const [secili, setSecili] = useState<Record<number, boolean>>({})
   const [secilenOneri, setSecilenOneri] = useState<Record<number, number>>({})
@@ -176,6 +182,16 @@ export default function YokOgrenimEslemeClient({ baslangic, hata: ilkHata }: Pro
 
   return (
     <div className="space-y-4">
+      <SayfaBasligi
+        baslik="YÖK Öğrenim Eşleme"
+        aciklama="YÖK program veritabanı ile öğrenim kayıtlarının eşleştirilmesi (inceleme ve toplu uygulama aracı)."
+      >
+        <GeriDugmesi hedef="Rapor Yönetimi" href="/rapor" />
+        <PdfDugmesi onClick={listeYazdir} />
+      </SayfaBasligi>
+
+      <SaltOkunurBandi />
+
       <div className="flex flex-wrap gap-2 text-xs">
         <span className="inline-flex px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
           Toplam <strong className="ml-1">{sayac.toplam}</strong>

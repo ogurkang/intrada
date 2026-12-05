@@ -1,8 +1,10 @@
 'use client'
 
-import Link from 'next/link'
 import { useCallback, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import { ExcelDugmesi, GeriDugmesi, PdfDugmesi, SaltOkunurBandi } from '@/components/ui/ListeSayfasi'
+import { listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { RaporPeriyot } from '@/lib/rapor-statuye-gore-cinsiyet'
 import type { YoneticiIletisimSatir } from '@/lib/rapor-yonetici-iletisim-bilgileri-liste'
 import { yoneticiIletisimListeAyarKaydet } from '@/app/(dashboard)/rapor/yonetici-iletisim-bilgileri-liste/actions'
@@ -36,6 +38,7 @@ export default function YoneticiIletisimBilgileriListeClient({
   excelBasePath,
 }: Props) {
   const router = useRouter()
+  useListeOtomatikYenile(router)
   const [ustSekme, setUstSekme] = useState<'liste' | 'toplu'>('liste')
   const [donemSekmeIndex, setDonemSekmeIndex] = useState(0)
   const [isPending, startTransition] = useTransition()
@@ -159,20 +162,14 @@ export default function YoneticiIletisimBilgileriListeClient({
               Toplu Güncelle
             </button>
           </div>
+          <GeriDugmesi hedef="Rapor Yönetimi" href="/rapor" />
           {ustSekme === 'liste' && aktifDonem && (
-            <Link
+            <ExcelDugmesi
               href={`${excelBasePath}?y=${yil}&p=${aktifDonem.periyot === 'yillik' ? 'yillik' : aktifDonem.periyot}`}
-              className="inline-flex items-center rounded-lg bg-emerald-700 text-white px-4 py-2 text-sm font-medium hover:bg-emerald-600 transition-colors"
-            >
-              Excel İndir ({aktifDonem.label})
-            </Link>
+              etiket={`Excel (${aktifDonem.label})`}
+            />
           )}
-          <Link
-            href="/rapor"
-            className="inline-flex items-center rounded-lg border border-slate-300 text-slate-700 px-4 py-2 text-sm font-medium hover:bg-slate-50 transition-colors"
-          >
-            ← Rapor Yönetimi
-          </Link>
+          <PdfDugmesi onClick={listeYazdir} />
           {ustSekme === 'liste' && (
             <>
               <label className="text-sm text-slate-600 whitespace-nowrap">Yıl</label>
@@ -191,6 +188,8 @@ export default function YoneticiIletisimBilgileriListeClient({
           )}
         </div>
       </div>
+
+      <SaltOkunurBandi />
 
       {ustSekme === 'liste' && (
         <>

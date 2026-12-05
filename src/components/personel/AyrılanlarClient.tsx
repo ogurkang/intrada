@@ -23,7 +23,6 @@ import {
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { personelDetayHref } from '@/lib/personel-link'
 import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
@@ -173,7 +172,6 @@ export default function AyrılanlarClient({ ayrilanlar, onAktifEt }: Props) {
         <GeriDugmesi hedef="Çalışanlar" href="/personel" />
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
       </SayfaBasligi>
 
       <AramaKutusu

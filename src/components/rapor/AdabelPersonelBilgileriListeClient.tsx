@@ -18,7 +18,6 @@ import {
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import type { RaporPeriyot } from '@/lib/rapor-statuye-gore-cinsiyet'
 import type { AdabelPersonelBilgileriSatir } from '@/lib/rapor-adabel-personel-bilgileri-liste'
@@ -164,7 +163,6 @@ export default function AdabelPersonelBilgileriListeClient({
           etiket={aktif ? `Excel (${aktif.label})` : 'Excel İndir'}
         />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         <label className="inline-flex items-center gap-2 text-sm text-slate-600">
           Yıl
           <select

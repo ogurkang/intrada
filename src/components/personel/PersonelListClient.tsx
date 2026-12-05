@@ -20,7 +20,6 @@ import {
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
@@ -148,7 +147,6 @@ export default function PersonelListClient({ data }: Props) {
       <SayfaBasligi baslik="Çalışanlar" aciklama={`${data.length} kayıt`}>
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         <YeniKayitDugmesi etiket="Yeni Personel" href="/personel/yeni" yeniSekme />
       </SayfaBasligi>
 

@@ -23,7 +23,6 @@ import {
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import {
@@ -160,7 +159,6 @@ function AdabelGorevTanimClientIc({ data }: Props) {
         <GeriDugmesi hedef="ADABEL Personeli" href="/firma-calisanlar" />
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         <YeniKayitDugmesi etiket="Görev Ekle" href={yeniHref} yeniSekme />
         <Link
           href="/adabel/tanimlar/gorev/ekle"

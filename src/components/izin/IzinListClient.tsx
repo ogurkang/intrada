@@ -20,7 +20,6 @@ import {
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { izinAuditDegerGoster, izinAuditDiffSatirlari } from '@/lib/izin-audit'
@@ -193,7 +192,6 @@ export default function IzinListClient({
       <SayfaBasligi baslik="İzin Hareketleri" aciklama={`${secilenYil} yılı izin kayıtları`}>
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         <YeniKayitDugmesi etiket="Yeni İzin" href={yeniHref} yeniSekme />
       </SayfaBasligi>
 

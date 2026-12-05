@@ -24,7 +24,6 @@ import {
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { kesintiDonemAuditDiffSatirlari, kesintiDonemAuditDegerGoster } from '@/lib/kesinti-donem-audit'
@@ -507,7 +506,6 @@ export default function DonemListClient({
       >
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         <YeniKayitDugmesi etiket="Yeni Dönem" onClick={yeniEkleAc} />
       </SayfaBasligi>
 

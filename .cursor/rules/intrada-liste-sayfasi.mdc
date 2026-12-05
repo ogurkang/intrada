@@ -11,8 +11,9 @@ Canlı referans: `/tanimlar/sablon`. Ortak: `src/components/ui/ListeSayfasi.tsx`
 
 ## Düğmeler
 
-- Sıra (**soldan sağa**): `GeriDugmesi` → `ExcelDugmesi` → `PdfDugmesi` → `YazdirDugmesi` → sayfa düğmesi (`YeniKayitDugmesi` / Düzenle).
-- Renk: dolu `bg-slate-800`. Excel `emerald-700`. PDF **#EB1000 inline stil** (`PdfDugmesi` — Tailwind arbitrary class’a güvenilmez). Yazdır/Düzenle/Vazgeç çerçeveli.
+- Sıra (**soldan sağa**): `GeriDugmesi` → `ExcelDugmesi` → `PdfDugmesi` → sayfa düğmesi (`YeniKayitDugmesi` / Düzenle).
+- **Yazdır düğmesi yok** — PDF yeterli; `YazdirDugmesi` liste/detay üst çubuklarına eklenmez.
+- Renk: dolu `bg-slate-800`. Excel `emerald-700`. PDF **#EB1000 inline stil** (`PdfDugmesi` — Tailwind arbitrary class’a güvenilmez). Düzenle/Vazgeç çerçeveli.
 - Yeni: `+ Yeni Kayıt`. Geri: `< Hedef Sayfa Adı`.
 
 ## Yeni sekme / Kaydet

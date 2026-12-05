@@ -1,8 +1,17 @@
 'use client'
 
-import Link from 'next/link'
 import { useCallback, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import {
+  ExcelDugmesi,
+  GeriDugmesi,
+  PdfDugmesi,
+  SaltOkunurBandi,
+  SayfaBasligi,
+  Sayfalama,
+} from '@/components/ui/ListeSayfasi'
+import { listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 
 export interface BelirliGundeIzinliSatir {
   sicil_no: string
@@ -48,6 +57,9 @@ export default function BelirliGundeIzinliPersonelClient({
   excelBasePath,
 }: Props) {
   const router = useRouter()
+  useListeOtomatikYenile(router)
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [konumFiltre, setKonumFiltre] = useState<'' | 'İç' | 'Dış'>('')
   const [mudurlukFiltreler, setMudurlukFiltreler] = useState<string[]>([])
   const [turFiltre, setTurFiltre] = useState('')
@@ -122,34 +134,22 @@ export default function BelirliGundeIzinliPersonelClient({
     return `${d}.${m}.${y}`
   }
 
+  const toplamSayfa = Math.max(1, Math.ceil(gorunenSatirlar.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = gorunenSatirlar.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
+
   return (
-    <div className="space-y-6">
-      {/* Başlık */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-        <div>
-          <Link
-            href="/rapor"
-            className="text-sm text-slate-500 hover:text-slate-700 inline-flex items-center gap-1 mb-2"
-          >
-            ← Rapor Yönetimi
-          </Link>
-          <h1 className="text-2xl font-bold text-slate-800">Belirli Günde İzinli Olan Personel Listesi</h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Seçilen tarihte devam eden aktif izin kayıtları listelenir. Ayrılış tarihi ≤ seçili gün &lt; başlama tarihi.
-          </p>
-        </div>
-        <div className="shrink-0">
-          <Link
-            href={`${excelBasePath}?${excelParams}`}
-            className="inline-flex items-center rounded-lg bg-emerald-700 text-white px-4 py-2 text-sm font-medium hover:bg-emerald-600 transition-colors gap-2"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-            Excel İndir
-          </Link>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <SayfaBasligi
+        baslik="Belirli Günde İzinli Olan Personel Listesi"
+        aciklama="Seçilen tarihte devam eden aktif izin kayıtları listelenir. Ayrılış tarihi ≤ seçili gün < başlama tarihi."
+      >
+        <GeriDugmesi hedef="Rapor Yönetimi" href="/rapor" />
+        <ExcelDugmesi href={`${excelBasePath}?${excelParams}`} />
+        <PdfDugmesi onClick={listeYazdir} />
+      </SayfaBasligi>
+
+      <SaltOkunurBandi />
 
       {/* Filtreler */}
       <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-center gap-4">
@@ -327,9 +327,11 @@ export default function BelirliGundeIzinliPersonelClient({
                   </td>
                 </tr>
               ) : (
-                gorunenSatirlar.map((row, i) => (
+                sayfaSatirlari.map((row, i) => (
                   <tr key={`${row.sicil_no}-${i}`} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-3 py-2.5 text-center tabular-nums text-slate-500 text-xs">{i + 1}</td>
+                    <td className="px-3 py-2.5 text-center tabular-nums text-slate-500 text-xs">
+                      {(guvenliSayfa - 1) * sayfaBoyutu + i + 1}
+                    </td>
                     <td className="px-3 py-2.5 font-mono text-xs text-slate-700">{row.sicil_no}</td>
                     <td className="px-3 py-2.5 text-slate-800 font-medium">{row.ad_soyad}</td>
                     <td className="px-3 py-2.5 text-slate-600 text-xs">{row.statu || '—'}</td>
@@ -355,6 +357,20 @@ export default function BelirliGundeIzinliPersonelClient({
           </table>
         </div>
       </div>
+
+      {gorunenSatirlar.length > 0 ? (
+        <Sayfalama
+          sayfa={guvenliSayfa}
+          toplamSayfa={toplamSayfa}
+          sayfaBoyutu={sayfaBoyutu}
+          toplamKayit={gorunenSatirlar.length}
+          onSayfa={setSayfa}
+          onBoyut={n => {
+            setSayfaBoyutu(n)
+            setSayfa(1)
+          }}
+        />
+      ) : null}
     </div>
   )
 }

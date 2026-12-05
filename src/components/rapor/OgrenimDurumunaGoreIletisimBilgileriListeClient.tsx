@@ -1,8 +1,10 @@
 ﻿'use client'
 
-import Link from 'next/link'
 import { useCallback, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { ExcelDugmesi, GeriDugmesi, PdfDugmesi, SaltOkunurBandi, SayfaBasligi } from '@/components/ui/ListeSayfasi'
+import { listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { RaporPeriyot } from '@/lib/rapor-statuye-gore-cinsiyet'
 import {
   ogrenimDurumunaGoreIletisimBilgileriFlatten,
@@ -38,6 +40,7 @@ export default function OgrenimDurumunaGoreIletisimBilgileriListeClient({
   excelBasePath,
 }: Props) {
   const router = useRouter()
+  useListeOtomatikYenile(router)
   const [sekmeIndex, setSekmeIndex] = useState(0)
   const [mudurlukFiltreler, setMudurlukFiltreler] = useState<string[]>(initialMudurlukler)
   const aktif = tabs[sekmeIndex]
@@ -60,28 +63,18 @@ export default function OgrenimDurumunaGoreIletisimBilgileriListeClient({
   )
   const excelMudurluk = mudurlukFiltreler.length ? `&m=${encodeURIComponent(mudurlukFiltreler.join(','))}` : ''
 
+  const excelHref =
+    aktif && `${excelBasePath}?y=${yil}&p=${aktif.periyot === 'yillik' ? 'yillik' : aktif.periyot}${excelMudurluk}`
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="max-w-4xl">
-          <Link href="/rapor" className="text-sm text-slate-500 hover:text-slate-700 inline-flex items-center gap-1 mb-2">
-            ← Rapor Yönetimi
-          </Link>
-          <h1 className="text-2xl font-bold text-slate-800">Öğrenim Durumuna Göre İletişim Bilgileri Listesi</h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Öğrenim durumuna göre personel listesine cep telefonu ve e-posta bilgileri eklenir. Birden fazla öğrenim
-            kaydında kimlik ve iletişim sütunları satır birleştirme ile tek blok gösterilir.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 justify-end">
-          {aktif && (
-            <Link
-              href={`${excelBasePath}?y=${yil}&p=${aktif.periyot === 'yillik' ? 'yillik' : aktif.periyot}${excelMudurluk}`}
-              className="inline-flex items-center rounded-lg bg-emerald-700 text-white px-4 py-2 text-sm font-medium hover:bg-emerald-600 transition-colors"
-            >
-              Excel İndir ({aktif.label})
-            </Link>
-          )}
+    <div className="space-y-4">
+      <SayfaBasligi
+        baslik="Öğrenim Durumuna Göre İletişim Bilgileri Listesi"
+        aciklama="Öğrenim durumuna göre personel listesine cep telefonu ve e-posta eklenir; birden fazla öğrenimde kimlik ve iletişim sütunları birleştirilir."
+      >
+        <GeriDugmesi hedef="Rapor Yönetimi" href="/rapor" />
+        {excelHref ? <ExcelDugmesi href={excelHref} etiket={aktif ? `Excel (${aktif.label})` : 'Excel İndir'} /> : null}
+        <PdfDugmesi onClick={listeYazdir} />
           <label className="text-sm text-slate-600 whitespace-nowrap">Müdürlük</label>
           <details className="relative">
             <summary className="list-none cursor-pointer min-w-[220px] max-w-[min(100vw-2rem,340px)] px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
@@ -112,11 +105,12 @@ export default function OgrenimDurumunaGoreIletisimBilgileriListeClient({
               </div>
             </div>
           </details>
-          <label className="text-sm text-slate-600 whitespace-nowrap">Yıl</label>
+        <label className="inline-flex items-center gap-2 text-sm text-slate-600">
+          Yıl
           <select
             value={yil}
             onChange={e => yilDegistir(Number(e.target.value))}
-            className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-500"
+            className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
           >
             {Array.from({ length: maxYil - minYil + 1 }, (_, i) => minYil + i).map(y => (
               <option key={y} value={y}>
@@ -124,8 +118,10 @@ export default function OgrenimDurumunaGoreIletisimBilgileriListeClient({
               </option>
             ))}
           </select>
-        </div>
-      </div>
+        </label>
+      </SayfaBasligi>
+
+      <SaltOkunurBandi />
 
       <div className="border-b border-slate-200 overflow-x-auto">
         <nav className="flex gap-0 min-w-max" aria-label="Dönem sekmeleri">

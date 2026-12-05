@@ -20,7 +20,6 @@ import {
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
-  YazdirDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
 import { personelDetayHref } from '@/lib/personel-link'
@@ -135,7 +134,6 @@ export default function GorevlendirmeBildirimClient({ data }: { data: Satir[] })
         <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
       </SayfaBasligi>
 
       <AramaKutusu

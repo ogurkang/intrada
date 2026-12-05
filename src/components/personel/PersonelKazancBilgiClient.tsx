@@ -10,9 +10,8 @@ import {
   PdfDugmesi,
   SaltOkunurBandi,
   SayfaBasligi,
-  YazdirDugmesi,
 } from '@/components/ui/ListeSayfasi'
-import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { listeCsvIndir } from '@/lib/liste-ekran-aktar'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import { trNormalize } from '@/lib/turkce-search'
 import { toGgAayyyy } from '@/lib/tarih'
@@ -269,7 +268,6 @@ export default function PersonelKazancBilgiClient({ kartlar }: Props) {
           disabled={pdfYukleniyor || filtreli.length === 0}
           etiket={pdfYukleniyor ? 'PDF hazırlanıyor…' : 'PDF İndir'}
         />
-        <YazdirDugmesi onClick={listeYazdir} />
       </SayfaBasligi>
 
       <SaltOkunurBandi />

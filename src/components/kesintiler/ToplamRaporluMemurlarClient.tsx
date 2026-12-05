@@ -16,7 +16,6 @@ import {
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
-  YazdirDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
@@ -107,7 +106,6 @@ export default function ToplamRaporluMemurlarClient({ yil, baslangicStr, bitisSt
         <GeriDugmesi hedef="Kesintiler" href="/kesintiler" />
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
       </SayfaBasligi>
 
       <SaltOkunurBandi />

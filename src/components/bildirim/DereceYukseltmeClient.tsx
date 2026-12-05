@@ -23,7 +23,6 @@ import {
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { dereceYukseltmeSil } from '@/app/(dashboard)/bildirim/derece-yukseltme/actions'
@@ -189,7 +188,6 @@ export default function DereceYukseltmeClient({ kayitlar, auditLoglarByRefId = {
         <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         <YeniKayitDugmesi etiket="Yeni Hesaplama" href="/bildirim/derece-yukseltme/yeni" yeniSekme />
       </SayfaBasligi>
 

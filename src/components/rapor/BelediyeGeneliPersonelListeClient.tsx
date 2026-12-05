@@ -1,8 +1,10 @@
 ﻿'use client'
 
-import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { GeriDugmesi, ExcelDugmesi, PdfDugmesi, SaltOkunurBandi } from '@/components/ui/ListeSayfasi'
+import { listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import IsgRaporUstBaslik from '@/components/isg/IsgRaporUstBaslik'
 import type { RaporPeriyot } from '@/lib/rapor-statuye-gore-cinsiyet'
 import type { BelediyeGeneliPersonelSatir } from '@/lib/rapor-belediye-geneli-personel-liste'
@@ -37,9 +39,10 @@ export default function BelediyeGeneliPersonelListeClient({
   raporBasePath,
   excelBasePath,
   geriHref,
-  geriLabel = '← Rapor Yönetimi',
+  geriLabel = 'Rapor Yönetimi',
 }: Props) {
   const router = useRouter()
+  useListeOtomatikYenile(router)
   const [sekmeIndex, setSekmeIndex] = useState(0)
   const aktif = tabs[sekmeIndex]
 
@@ -117,40 +120,41 @@ export default function BelediyeGeneliPersonelListeClient({
           onYilChange={yilDegistir}
         />
       ) : (
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-4xl">
-            <Link href="/rapor" className="text-sm text-slate-500 hover:text-slate-700 inline-flex items-center gap-1 mb-2">
-              ← Rapor Yönetimi
-            </Link>
             <h1 className="text-2xl font-bold text-slate-800">Belediye Geneli Personel Listesi</h1>
-            <p className="text-sm text-slate-600 mt-1">
+            <p className="text-sm text-slate-500 mt-0.5">
               Belediye genelindeki aktif personelin kimlik, statü, kadro ve görev bilgileri.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            {aktif && (
-              <Link
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            <GeriDugmesi hedef="Rapor Yönetimi" href="/rapor" />
+            {aktif ? (
+              <ExcelDugmesi
                 href={`${excelBasePath}?y=${yil}&p=${aktif.periyot === 'yillik' ? 'yillik' : aktif.periyot}`}
-                className="inline-flex items-center rounded-lg bg-emerald-700 text-white px-4 py-2 text-sm font-medium hover:bg-emerald-600 transition-colors"
+                etiket={`Excel (${aktif.label})`}
+              />
+            ) : null}
+            <PdfDugmesi onClick={listeYazdir} />
+            <label className="inline-flex items-center gap-2 text-sm text-slate-600">
+              Yıl
+              <select
+                value={yil}
+                onChange={e => yilDegistir(Number(e.target.value))}
+                className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
               >
-                Excel İndir ({aktif.label})
-              </Link>
-            )}
-            <label className="text-sm text-slate-600 whitespace-nowrap">Yıl</label>
-            <select
-              value={yil}
-              onChange={e => yilDegistir(Number(e.target.value))}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-500"
-            >
-              {Array.from({ length: maxYil - minYil + 1 }, (_, i) => minYil + i).map(y => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
+                {Array.from({ length: maxYil - minYil + 1 }, (_, i) => minYil + i).map(y => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
         </div>
       )}
+
+      <SaltOkunurBandi />
 
       <div className="border-b border-slate-200 overflow-x-auto">
         <nav className="flex gap-0 min-w-max" aria-label="Dönem sekmeleri">

@@ -1,8 +1,16 @@
 'use client'
 
-import Link from 'next/link'
 import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import {
+  ExcelDugmesi,
+  GeriDugmesi,
+  PdfDugmesi,
+  SaltOkunurBandi,
+  SayfaBasligi,
+} from '@/components/ui/ListeSayfasi'
+import { listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { Tables } from '@/types/database'
 import RaporGecmisPanel from '@/components/rapor/RaporGecmisPanel'
 import {
@@ -30,7 +38,7 @@ interface Props {
 }
 
 export default function GorevYerineGoreListeClient({
-  satirlar,
+  satirlar: _satirlar,
   tumSatirlar,
   seciliKeyler,
   anlikTarihEtiket,
@@ -38,7 +46,9 @@ export default function GorevYerineGoreListeClient({
   excelHref,
   auditLoglar = [],
 }: Props) {
+  void _satirlar
   const router = useRouter()
+  useListeOtomatikYenile(router)
   const [sekme, setSekme] = useState<'liste' | 'toplu'>('liste')
   const [gecmisAcik, setGecmisAcik] = useState(false)
   const [isPending, startTransition] = useTransition()
@@ -173,20 +183,11 @@ export default function GorevYerineGoreListeClient({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="max-w-3xl">
-          <Link
-            href="/rapor"
-            className="text-sm text-slate-500 hover:text-slate-700 inline-flex items-center gap-1 mb-2"
-          >
-            ← Rapor Yönetimi
-          </Link>
-          <h1 className="text-2xl font-bold text-slate-800">Görev Yerine Göre Personel Listesi</h1>
-          <p className="text-sm text-slate-600 mt-1 leading-relaxed">{aciklama}</p>
-          <p className="text-sm text-slate-600 mt-2 leading-relaxed">{SATIR_RENK_ACIKLAMA}</p>
-          <p className="text-xs text-slate-500 mt-2">Anlık görüntü: {anlikTarihEtiket}</p>
-        </div>
+    <div className="space-y-4">
+      <SayfaBasligi baslik="Görev Yerine Göre Personel Listesi" aciklama={aciklama}>
+        <GeriDugmesi hedef="Rapor Yönetimi" href="/rapor" />
+        {excelHref ? <ExcelDugmesi href={`${excelHref}${excelMud}`} /> : null}
+        <PdfDugmesi onClick={listeYazdir} />
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex bg-slate-100 rounded-lg p-1 gap-1">
             <button className={`px-4 py-1.5 text-sm rounded-md ${sekme === 'liste' ? 'bg-white shadow' : ''}`} onClick={() => setSekme('liste')}>
@@ -229,14 +230,6 @@ export default function GorevYerineGoreListeClient({
               </div>
             </div>
           </details>
-          {excelHref && (
-            <Link
-              href={`${excelHref}${excelMud}`}
-              className="inline-flex items-center rounded-lg bg-emerald-700 text-white px-4 py-2 text-sm font-medium hover:bg-emerald-600 transition-colors"
-            >
-              Excel İndir
-            </Link>
-          )}
           {auditLoglar.length > 0 && (
             <button
               type="button"
@@ -252,7 +245,12 @@ export default function GorevYerineGoreListeClient({
             </button>
           )}
         </div>
-      </div>
+      </SayfaBasligi>
+
+      <SaltOkunurBandi />
+
+      <p className="text-sm text-slate-600 leading-relaxed">{SATIR_RENK_ACIKLAMA}</p>
+      <p className="text-xs text-slate-500">Anlık görüntü: {anlikTarihEtiket}</p>
 
       <div className="flex flex-wrap items-center gap-3">
         <label className="text-sm text-slate-600">Ara (ad veya sicil)</label>

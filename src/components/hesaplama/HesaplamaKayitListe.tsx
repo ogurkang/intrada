@@ -23,7 +23,6 @@ import {
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { paraTr } from '@/lib/ayliktan-kesme-hesap'
@@ -181,7 +180,6 @@ export default function HesaplamaKayitListe({
         {geriGoster ? <GeriDugmesi hedef="Hesaplama Yönetimi" href="/hesaplama" /> : null}
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         <YeniKayitDugmesi etiket={yeniEtiket} href={yeniHref} yeniSekme />
       </SayfaBasligi>
 

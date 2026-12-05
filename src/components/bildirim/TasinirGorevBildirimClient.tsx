@@ -22,7 +22,6 @@ import {
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { useIntradaTabRefresh } from '@/lib/intrada-tab-sync'
@@ -286,7 +285,6 @@ export default function TasinirGorevBildirimClient({
         <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         <YeniKayitDugmesi
           etiket="Yeni Personel Ekle"
           onClick={() => {

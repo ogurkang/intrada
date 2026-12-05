@@ -1,8 +1,11 @@
 'use client'
 
 import ExcelJS from 'exceljs'
-import Link from 'next/link'
 import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { ExcelDugmesi, GeriDugmesi, PdfDugmesi, SaltOkunurBandi, SayfaBasligi } from '@/components/ui/ListeSayfasi'
+import { listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import {
   ISTIHDAM_SECENEKLERI,
   SIHIRBAZ_IZIN_HAK_SUTUNLARI,
@@ -31,6 +34,8 @@ function dosyaAdi(ham: string) {
 }
 
 export default function RaporSihirbazClient({ satirlar }: { satirlar: SihirbazSatir[] }) {
+  const router = useRouter()
+  useListeOtomatikYenile(router)
   const [istihdamlar, setIstihdamlar] = useState<Istihdam[]>([])
   const [baslikSirasi, setBaslikSirasi] = useState<string[]>([])
   const [yon, setYon] = useState<SayfaYonu>('yatay')
@@ -128,16 +133,17 @@ export default function RaporSihirbazClient({ satirlar }: { satirlar: SihirbazSa
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link href="/rapor" className="text-sm text-slate-500 hover:text-slate-700 inline-flex items-center gap-1 mb-2">
-          ← Rapor Yönetimi
-        </Link>
-        <h1 className="text-2xl font-bold text-slate-800">Rapor Sihirbazı</h1>
-        <p className="text-sm text-slate-600 mt-1 max-w-3xl">
-          İşaretlenen istihdam türlerindeki personelin tamamı rapora girer. Seçilen başlıklar önizlemede görünür. Sıra No her zaman ilk sütundur. Yatay ve dikey, Excel sayfasının basım yönüdür.
-        </p>
-      </div>
+    <div className="space-y-4">
+      <SayfaBasligi
+        baslik="Rapor Sihirbazı"
+        aciklama="İşaretlenen istihdam türlerindeki personelin tamamı rapora girer. Seçilen başlıklar önizlemede görünür. Sıra No her zaman ilk sütundur. Yatay ve dikey, Excel sayfasının basım yönüdür."
+      >
+        <GeriDugmesi hedef="Rapor Yönetimi" href="/rapor" />
+        <ExcelDugmesi onClick={indir} disabled={!basliklar.length || !raporSatirlari.length || indiriliyor} etiket={indiriliyor ? 'Hazırlanıyor…' : 'Excel İndir'} />
+        <PdfDugmesi onClick={listeYazdir} />
+      </SayfaBasligi>
+
+      <SaltOkunurBandi />
 
       <section className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

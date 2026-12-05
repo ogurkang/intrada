@@ -25,7 +25,6 @@ import {
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { izinHakkiAuditDegerGoster, izinHakkiAuditDiffSatirlari, izinHakkiAuditRefId } from '@/lib/izin-hakki-audit'
@@ -242,7 +241,6 @@ export default function IzinHakYonetimClient({
       >
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         {canEdit && onYenidenHesapla ? (
           <button
             type="button"

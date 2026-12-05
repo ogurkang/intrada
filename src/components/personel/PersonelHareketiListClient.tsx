@@ -20,7 +20,6 @@ import {
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
@@ -205,7 +204,6 @@ export default function PersonelHareketiListClient({ hareketler, hareketTipleri 
       >
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         <YeniKayitDugmesi etiket="Ekle" href="/personel-hareketleri/ekle?popup=1" yeniSekme />
       </SayfaBasligi>
 

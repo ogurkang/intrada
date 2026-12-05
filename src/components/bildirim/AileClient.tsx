@@ -24,7 +24,6 @@ import {
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { aileAuditDegerGoster, aileAuditDiffSatirlari } from '@/lib/aile-audit'
@@ -161,7 +160,6 @@ export default function AileClient({
         <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         {kullaniciModu ? <DashboardAnaSayfaLink /> : null}
         {!kullaniciModu ? (
           <YeniKayitDugmesi etiket="Yeni Kayıt" href="/bildirim/aile/yeni" yeniSekme />

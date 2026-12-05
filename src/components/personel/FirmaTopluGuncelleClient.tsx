@@ -18,7 +18,6 @@ import {
   SekmeCubugu,
   SiraNoTh,
   Th,
-  YazdirDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
@@ -318,7 +317,6 @@ export default function FirmaTopluGuncelleClient({
         <GeriDugmesi hedef="ADABEL Personeli" href="/firma-calisanlar" />
         <ExcelDugmesi onClick={excelIndir} disabled={!filtreli.length} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         <button
           type="button"
           onClick={baslikModalAc}

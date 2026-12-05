@@ -28,7 +28,6 @@ import {
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { IntradaLoader } from '@/components/ui/IntradaLoader'
@@ -92,7 +91,7 @@ const EKLEME_TURLERI: {
 
 /** Şablonda tamamlanması gereken standartlar — sistem entegrasyonundan önce eksik kalmasın. */
 const STANDART_KONTROL: { id: string; baslik: string }[] = [
-  { id: 'dugme-sira', baslik: 'Düğme sırası: Geri → Excel → PDF → Yazdır → sayfa düğmesi' },
+  { id: 'dugme-sira', baslik: 'Düğme sırası: Geri → Excel → PDF → sayfa düğmesi' },
   { id: 'pdf-renk', baslik: 'PDF Adobe kırmızısı (#EB1000, inline stil)' },
   { id: 'islemler-orta', baslik: 'İşlemler başlık + ikonlar ortalı' },
   { id: 'siralama', baslik: 'Sütun sıralama' },
@@ -107,7 +106,6 @@ const STANDART_KONTROL: { id: string; baslik: string }[] = [
   { id: 'sayfalama', baslik: 'Sayfalama 25/50/100' },
   { id: 'salt', baslik: 'Salt okunur durumu' },
   { id: 'sekme', baslik: 'Üst sekmeler' },
-  { id: 'yazdir', baslik: 'Yazdır düğmesi' },
   { id: 'bos-cta', baslik: 'Boş liste CTA' },
   { id: 'yardim', baslik: 'Alan yardım ikonu (?) + zorunlu * ekran okuyucu' },
   { id: 'a11y', baslik: 'Erişilebilirlik: fokus halkası, aria, zorunlu alan sr-only' },
@@ -118,7 +116,7 @@ const TUR_ADIMLARI: { hedef: string; baslik: string; metin: string }[] = [
   {
     hedef: 'tur-baslik',
     baslik: 'Sayfa başlığı ve düğmeler',
-    metin: 'Solda başlık; sağda soldan sağa Geri → Excel (yeşil) → PDF (kırmızı) → Yazdır → + Yeni Kayıt.',
+    metin: 'Solda başlık; sağda soldan sağa Geri → Excel (yeşil) → PDF (kırmızı) → + Yeni Kayıt.',
   },
   {
     hedef: 'tur-arama',
@@ -143,7 +141,7 @@ const TUR_ADIMLARI: { hedef: string; baslik: string; metin: string }[] = [
 ]
 
 const KURALLAR: { konu: string; kural: string }[] = [
-  { konu: 'Düğme sırası', kural: 'Geri → Excel → PDF → Yazdır → sayfa düğmesi (en sağ).' },
+  { konu: 'Düğme sırası', kural: 'Geri → Excel → PDF → sayfa düğmesi (en sağ).' },
   { konu: 'Renk', kural: 'Slate-800 dolu. Excel emerald-700. PDF #EB1000 (inline). Düzenle/Vazgeç/Yazdır çerçeveli.' },
   { konu: 'Yeni sekme', kural: 'Yeni, Düzenle, Detay yeni sekmede. Kaydet → kaydetSonrasiKapatVeYenile.' },
   { konu: 'İşlemler', kural: 'Ortalı. Saat → Kalem → Göz → Çöp. Silmeden önce onay modalı.' },
@@ -280,7 +278,6 @@ export default function SablonSayfaClient() {
             <GeriDugmesi hedef="Tanımlar" href="/tanimlar" />
             <ExcelDugmesi onClick={() => bildir('bilgi', 'Excel İndir tıklandı')} />
             <PdfDugmesi onClick={() => bildir('bilgi', 'PDF İndir tıklandı (Adobe kırmızı)')} />
-            <YazdirDugmesi onClick={() => typeof window !== 'undefined' && window.print()} />
             {!saltOkunur ? (
               <YeniKayitDugmesi onClick={() => bildir('bilgi', '+ Yeni Kayıt → yeni sekmede açılır')} />
             ) : null}
@@ -454,13 +451,12 @@ export default function SablonSayfaClient() {
             <GeriDugmesi hedef="Örnek Liste" href="/tanimlar/sablon" />
             <ExcelDugmesi onClick={() => bildir('bilgi', 'Excel İndir')} />
             <PdfDugmesi onClick={() => bildir('bilgi', 'PDF İndir (Adobe kırmızı)')} />
-            <YazdirDugmesi onClick={() => typeof window !== 'undefined' && window.print()} />
             {!saltOkunur ? (
               <IkincilDugme onClick={() => bildir('bilgi', 'Düzenle → yeni sekme')}>Düzenle</IkincilDugme>
             ) : null}
           </SayfaBasligi>
           <p className="text-sm text-slate-500">
-            Sıra: &lt; Liste → Excel (yeşil) → PDF (kırmızı düğme) → Yazdır → Düzenle (en sağda).
+            Sıra: &lt; Liste → Excel (yeşil) → PDF (kırmızı düğme) → Düzenle (en sağda).
           </p>
         </div>
       </section>

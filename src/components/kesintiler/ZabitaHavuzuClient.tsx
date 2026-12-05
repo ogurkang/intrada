@@ -20,7 +20,6 @@ import {
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
@@ -134,7 +133,6 @@ export default function ZabitaHavuzuClient({ satirlar: baslangic, closeAfterSave
         <GeriDugmesi hedef="Kesintiler" href="/kesintiler" />
         <ExcelDugmesi onClick={excelIndir} disabled={satirlar.length === 0} />
         <PdfDugmesi onClick={listeYazdir} disabled={satirlar.length === 0} />
-        <YazdirDugmesi onClick={listeYazdir} disabled={satirlar.length === 0} />
       </SayfaBasligi>
 
       {hata ? (

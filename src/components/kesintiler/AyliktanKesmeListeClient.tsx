@@ -22,7 +22,6 @@ import {
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { paraTr } from '@/lib/ayliktan-kesme-hesap'
@@ -149,7 +148,6 @@ export default function AyliktanKesmeListeClient({
       >
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         <YeniKayitDugmesi etiket="Bordro Oluştur" href="/kesintiler/ayliktan-kesme/yeni" yeniSekme />
       </SayfaBasligi>
 

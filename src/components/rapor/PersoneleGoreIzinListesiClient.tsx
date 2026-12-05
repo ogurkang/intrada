@@ -1,8 +1,18 @@
 'use client'
 
-import Link from 'next/link'
 import { useCallback, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import {
+  AramaKutusu,
+  ExcelDugmesi,
+  GeriDugmesi,
+  PdfDugmesi,
+  SaltOkunurBandi,
+  SayfaBasligi,
+  Sayfalama,
+} from '@/components/ui/ListeSayfasi'
+import { listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 
 interface PersoneleGoreIzinSatir {
   sicil_no: string
@@ -47,6 +57,9 @@ export default function PersoneleGoreIzinListesiClient({
   excelBasePath,
 }: Props) {
   const router = useRouter()
+  useListeOtomatikYenile(router)
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [mudurlukFiltreler, setMudurlukFiltreler] = useState<string[]>([])
   const [sicilFiltre, setSicilFiltre] = useState('')
   const [turFiltre, setTurFiltre] = useState('')
@@ -129,31 +142,22 @@ export default function PersoneleGoreIzinListesiClient({
       sortKey === key ? 'text-teal-800' : ''
     }`
 
+  const toplamSayfa = Math.max(1, Math.ceil(gorunenSatirlar.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = gorunenSatirlar.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-        <div>
-          <Link
-            href="/rapor"
-            className="text-sm text-slate-500 hover:text-slate-700 inline-flex items-center gap-1 mb-2"
-          >
-            ← Rapor Yönetimi
-          </Link>
-          <h1 className="text-2xl font-bold text-slate-800">Personele Göre Kullanılan İzin Listesi</h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Seçili yılda kullanılan izinler; müdürlük, sicil, tür, durum ve personele göre filtrelenebilir.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 justify-end shrink-0">
-          <Link
-            href={`${excelBasePath}?${excelParams}`}
-            className="inline-flex items-center rounded-lg bg-emerald-700 text-white px-4 py-2 text-sm font-medium hover:bg-emerald-600 transition-colors"
-          >
-            Excel İndir
-          </Link>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <SayfaBasligi
+        baslik="Personele Göre Kullanılan İzin Listesi"
+        aciklama="Seçili yılda kullanılan izinler; müdürlük, sicil, tür, durum ve personele göre filtrelenebilir."
+      >
+        <GeriDugmesi hedef="Rapor Yönetimi" href="/rapor" />
+        <ExcelDugmesi href={`${excelBasePath}?${excelParams}`} />
+        <PdfDugmesi onClick={listeYazdir} />
+      </SayfaBasligi>
+
+      <SaltOkunurBandi />
 
       {/* Filters */}
       <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-center gap-4">
@@ -350,12 +354,14 @@ export default function PersoneleGoreIzinListesiClient({
                   </td>
                 </tr>
               ) : (
-                gorunenSatirlar.map((row, i) => (
+                sayfaSatirlari.map((row, i) => (
                   <tr
                     key={`${row.sicil_no}-${row.ayrilis}-${row.baslama}-${row.durum}-${i}`}
                     className="hover:bg-slate-50 transition-colors"
                   >
-                    <td className="px-3 py-2.5 text-center tabular-nums text-slate-600">{i + 1}</td>
+                    <td className="px-3 py-2.5 text-center tabular-nums text-slate-600">
+                      {(guvenliSayfa - 1) * sayfaBoyutu + i + 1}
+                    </td>
                     <td className="px-4 py-2.5 font-mono text-xs text-slate-700">{row.sicil_no}</td>
                     <td className="px-4 py-2.5 text-slate-800">{row.ad_soyad}</td>
                     <td className="px-4 py-2.5 text-slate-700 text-xs">{row.sinif ?? '—'}</td>
@@ -385,6 +391,20 @@ export default function PersoneleGoreIzinListesiClient({
           </table>
         </div>
       </div>
+
+      {gorunenSatirlar.length > 0 ? (
+        <Sayfalama
+          sayfa={guvenliSayfa}
+          toplamSayfa={toplamSayfa}
+          sayfaBoyutu={sayfaBoyutu}
+          toplamKayit={gorunenSatirlar.length}
+          onSayfa={setSayfa}
+          onBoyut={n => {
+            setSayfaBoyutu(n)
+            setSayfa(1)
+          }}
+        />
+      ) : null}
     </div>
   )
 }

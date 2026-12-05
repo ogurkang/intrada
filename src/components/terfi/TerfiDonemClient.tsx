@@ -26,7 +26,6 @@ import {
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import type { Tables } from '@/types/database'
@@ -199,7 +198,6 @@ export default function TerfiDonemClient({
         <GeriDugmesi hedef="Terfi" href="/terfi" />
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         <YeniKayitDugmesi etiket="Yeni Dönem" onClick={yeniEkleAc} />
         <Link
           href="/terfi/bilgiler"

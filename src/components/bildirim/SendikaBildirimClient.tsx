@@ -21,7 +21,6 @@ import {
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { useIntradaTabRefresh } from '@/lib/intrada-tab-sync'
@@ -247,7 +246,6 @@ export default function SendikaBildirimClient({
         <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         <YeniKayitDugmesi etiket="Yeni Kayıt" href="/bildirim/sendika/yeni" yeniSekme />
       </SayfaBasligi>
 

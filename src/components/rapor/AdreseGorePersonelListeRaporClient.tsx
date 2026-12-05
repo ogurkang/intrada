@@ -1,8 +1,10 @@
 'use client'
 
-import Link from 'next/link'
 import { useCallback, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { ExcelDugmesi, GeriDugmesi, PdfDugmesi, SaltOkunurBandi, SayfaBasligi } from '@/components/ui/ListeSayfasi'
+import { listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { RaporPeriyot } from '@/lib/rapor-statuye-gore-cinsiyet'
 import {
   adreseGorePersonelListeFiltrele,
@@ -48,6 +50,7 @@ export default function AdreseGorePersonelListeRaporClient({
   aciklama,
 }: Props) {
   const router = useRouter()
+  useListeOtomatikYenile(router)
   const [sekmeIndex, setSekmeIndex] = useState(0)
   const [il, setIl] = useState(initialIl)
   const [ilce, setIlce] = useState(initialIlce)
@@ -108,40 +111,28 @@ export default function AdreseGorePersonelListeRaporClient({
   const filtreAktif = Boolean(il || ilce || mahalle)
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="max-w-3xl">
-          <Link href="/rapor" className="text-sm text-slate-500 hover:text-slate-700 inline-flex items-center gap-1 mb-2">
-            ← Rapor Yönetimi
-          </Link>
-          <h1 className="text-2xl font-bold text-slate-800">{baslik}</h1>
-          <p className="text-sm text-slate-600 mt-1">{aciklama}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 justify-end">
-          {excelHref && (
-            <Link
-              href={excelHref}
-              className="inline-flex items-center rounded-lg bg-emerald-700 text-white px-4 py-2 text-sm font-medium hover:bg-emerald-600 transition-colors"
-            >
-              Excel İndir ({aktif?.label})
-            </Link>
-          )}
-          <div className="flex items-center gap-2">
-            <label className="text-sm text-slate-600 whitespace-nowrap">Yıl</label>
-            <select
-              value={yil}
-              onChange={e => yilDegistir(Number(e.target.value))}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-500"
-            >
-              {Array.from({ length: maxYil - minYil + 1 }, (_, i) => minYil + i).map(y => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <SayfaBasligi baslik={baslik} aciklama={aciklama}>
+        <GeriDugmesi hedef="Rapor Yönetimi" href="/rapor" />
+        {excelHref ? <ExcelDugmesi href={excelHref} etiket={aktif ? `Excel (${aktif.label})` : 'Excel İndir'} /> : null}
+        <PdfDugmesi onClick={listeYazdir} />
+        <label className="inline-flex items-center gap-2 text-sm text-slate-600">
+          Yıl
+          <select
+            value={yil}
+            onChange={e => yilDegistir(Number(e.target.value))}
+            className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
+          >
+            {Array.from({ length: maxYil - minYil + 1 }, (_, i) => minYil + i).map(y => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </label>
+      </SayfaBasligi>
+
+      <SaltOkunurBandi />
 
       <div className="bg-white rounded-xl border border-slate-200 p-4">
         <div className="flex flex-wrap items-end gap-3">

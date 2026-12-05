@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { SaltOkunurBandi } from '@/components/ui/ListeSayfasi'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { Tables } from '@/types/database'
 import RaporGecmisPanel from '@/components/rapor/RaporGecmisPanel'
 import type { RaporYonetimSatir } from '@/lib/rapor-yonetim-load'
@@ -32,6 +34,7 @@ function tarihSaatGoster(v: string | null | undefined): string {
 
 export default function RaporYonetimClient({ raporlar, auditLoglarByKod, kullaniciModu }: Props) {
   const router = useRouter()
+  useListeOtomatikYenile(router)
   const [gecmisKod, setGecmisKod] = useState<string | null>(null)
   const gecmisRapor = gecmisKod ? raporlar.find(r => r.kod === gecmisKod) : null
 
@@ -49,6 +52,8 @@ export default function RaporYonetimClient({ raporlar, auditLoglarByKod, kullani
           </p>
         )}
       </div>
+
+      <SaltOkunurBandi />
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {raporlar.map(r => (

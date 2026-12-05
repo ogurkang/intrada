@@ -30,7 +30,6 @@ import {
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 
@@ -296,7 +295,6 @@ export default function FirmaCalisanlarClient({
       >
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         <YeniKayitDugmesi etiket="Yeni Personel" href="/firma-calisanlar/yeni" yeniSekme />
       </SayfaBasligi>
 

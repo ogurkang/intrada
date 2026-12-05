@@ -5,12 +5,11 @@ import {
   GeriDugmesi,
   PdfDugmesi,
   SayfaBasligi,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { listeYazdir } from '@/lib/liste-ekran-aktar'
 
-/** Form kayıt listelerinde ortak üst çubuk: Geri → Excel → PDF → Yazdır → Yeni. */
+/** Form kayıt listelerinde ortak üst çubuk: Geri → Excel → PDF → Yeni. */
 export function BildirimFormListeUstCubuk({
   baslik,
   aciklama,
@@ -27,7 +26,7 @@ export function BildirimFormListeUstCubuk({
   yeniGoster?: boolean
   /** CSV / Excel indir — verilmezse düğme disabled. */
   onExcel?: () => void
-  /** PDF indir — verilmezse yazdırma kullanılır. */
+  /** PDF indir — verilmezse liste yazdırma diyaloğu (PDF) kullanılır. */
   onPdf?: () => void
 }) {
   return (
@@ -41,9 +40,8 @@ export function BildirimFormListeUstCubuk({
       {onPdf ? (
         <PdfDugmesi onClick={onPdf} />
       ) : (
-        <PdfDugmesi onClick={listeYazdir} etiket="PDF / Yazdır" />
+        <PdfDugmesi onClick={listeYazdir} />
       )}
-      <YazdirDugmesi onClick={listeYazdir} />
       {yeniGoster ? <YeniKayitDugmesi etiket={yeniEtiket} href={yeniHref} yeniSekme /> : null}
     </SayfaBasligi>
   )

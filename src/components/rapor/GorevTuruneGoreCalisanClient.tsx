@@ -1,45 +1,77 @@
 'use client'
 
-import Link from 'next/link'
 import { useCallback, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import {
+  AramaKutusu,
+  BosListeCta,
+  ExcelDugmesi,
+  FiltrelenebilirTh,
+  GeriDugmesi,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SaltOkunurBandi,
+  SayfaBasligi,
+  Sayfalama,
+  SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
+} from '@/components/ui/ListeSayfasi'
 import { GOREV_TURU_RAPOR_TURLERI } from '@/lib/gorev-bilgileri'
+import { listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 
 export interface GorevTuruSatir {
-  sicil_no:   string
-  ad_soyad:   string
-  statu:      string
-  mudurluk:   string
+  sicil_no: string
+  ad_soyad: string
+  statu: string
+  mudurluk: string
   gorev_turu: string
-  aciklama:   string
-  baslangic:  string
-  bitis:      string
+  aciklama: string
+  baslangic: string
+  bitis: string
 }
 
 type SortKey = 'sicil_no' | 'ad_soyad' | 'statu' | 'mudurluk' | 'gorev_turu' | 'aciklama' | 'baslangic' | 'bitis'
-type SortDir = 'asc' | 'desc'
 
 interface Props {
-  satirlar:       GorevTuruSatir[]
+  satirlar: GorevTuruSatir[]
   tumMudurlukler: string[]
-  raporBasePath:  string
-  excelBasePath:  string
-}
-
-function SortIcon({ dir }: { dir: SortDir | null }) {
-  if (!dir) return <span className="ml-1 text-slate-400 text-xs">↕</span>
-  return <span className="ml-1 text-teal-700 text-xs">{dir === 'asc' ? '↑' : '↓'}</span>
+  raporBasePath: string
+  excelBasePath: string
 }
 
 function turBadge(tur: string) {
   if (tur === 'Geçici Görevlendirme')
-    return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">Geçici</span>
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+        Geçici
+      </span>
+    )
   if (tur === 'Kurum Görevlendirme')
-    return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">Kurum</span>
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+        Kurum
+      </span>
+    )
   if (tur === 'Aylıksız İzin')
-    return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-rose-100 text-rose-800">Aylıksız İzin</span>
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-rose-100 text-rose-800">
+        Aylıksız İzin
+      </span>
+    )
   if (tur === 'Yarı Zamanlı')
-    return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-violet-100 text-violet-800">Yarı Zamanlı</span>
-  return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">{tur}</span>
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-violet-100 text-violet-800">
+        Yarı Zamanlı
+      </span>
+    )
+  return (
+    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
+      {tur}
+    </span>
+  )
 }
 
 export default function GorevTuruneGoreCalisanClient({
@@ -48,46 +80,74 @@ export default function GorevTuruneGoreCalisanClient({
   raporBasePath: _raporBasePath,
   excelBasePath,
 }: Props) {
-  const [turFiltre, setTurFiltre]           = useState('')
+  void _raporBasePath
+  const router = useRouter()
+  const [turFiltre, setTurFiltre] = useState<string[]>([])
   const [mudurlukFiltreler, setMudurlukFiltreler] = useState<string[]>([])
-  const [sicilFiltre, setSicilFiltre]       = useState('')
-  const [sortKey, setSortKey]               = useState<SortKey>('sicil_no')
-  const [sortDir, setSortDir]               = useState<SortDir>('asc')
+  const [arama, setArama] = useState('')
+  const [sortKey, setSortKey] = useState<SortKey>('sicil_no')
+  const [sortDir, setSortDir] = useState<SiralamaYon>('asc')
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [excelYukleniyor, setExcelYukleniyor] = useState(false)
 
-  const handleSort = useCallback((key: SortKey) => {
-    if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
-    else { setSortKey(key); setSortDir('asc') }
-  }, [sortKey])
+  useListeOtomatikYenile(router)
+
+  const turSecenekleri = useMemo(
+    () => [...new Set([...GOREV_TURU_RAPOR_TURLERI, ...satirlar.map(r => r.gorev_turu)])].sort((a, b) => a.localeCompare(b, 'tr')),
+    [satirlar],
+  )
+
+  const handleSort = useCallback(
+    (key: SortKey) => {
+      if (sortKey === key) setSortDir(d => (d === 'asc' ? 'desc' : 'asc'))
+      else {
+        setSortKey(key)
+        setSortDir('asc')
+      }
+      setSayfa(1)
+    },
+    [sortKey],
+  )
 
   const gorunenSatirlar = useMemo(() => {
     let rows = satirlar
-    if (turFiltre) rows = rows.filter(r => r.gorev_turu === turFiltre)
+    if (turFiltre.length > 0) {
+      const set = new Set(turFiltre)
+      rows = rows.filter(r => set.has(r.gorev_turu))
+    }
     if (mudurlukFiltreler.length > 0) {
       const set = new Set(mudurlukFiltreler)
       rows = rows.filter(r => set.has(r.mudurluk))
     }
-    const trim = sicilFiltre.trim().toLocaleLowerCase('tr-TR')
-    if (trim) {
-      rows = rows.filter(r =>
-        r.sicil_no.toLocaleLowerCase('tr-TR').includes(trim) ||
-        r.ad_soyad.toLocaleLowerCase('tr-TR').includes(trim) ||
-        r.mudurluk.toLocaleLowerCase('tr-TR').includes(trim),
+    const q = arama.trim().toLocaleLowerCase('tr-TR')
+    if (q) {
+      rows = rows.filter(
+        r =>
+          r.sicil_no.toLocaleLowerCase('tr-TR').includes(q) ||
+          r.ad_soyad.toLocaleLowerCase('tr-TR').includes(q) ||
+          r.mudurluk.toLocaleLowerCase('tr-TR').includes(q) ||
+          r.statu.toLocaleLowerCase('tr-TR').includes(q) ||
+          r.aciklama.toLocaleLowerCase('tr-TR').includes(q),
       )
     }
     const dir = sortDir === 'asc' ? 1 : -1
-    return [...rows].sort((a, b) =>
-      a[sortKey].localeCompare(b[sortKey], 'tr', { numeric: sortKey === 'sicil_no' }) * dir
+    return [...rows].sort(
+      (a, b) => a[sortKey].localeCompare(b[sortKey], 'tr', { numeric: sortKey === 'sicil_no' }) * dir,
     )
-  }, [satirlar, turFiltre, mudurlukFiltreler, sicilFiltre, sortKey, sortDir])
+  }, [satirlar, turFiltre, mudurlukFiltreler, arama, sortKey, sortDir])
+
+  const toplamSayfa = Math.max(1, Math.ceil(gorunenSatirlar.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = gorunenSatirlar.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
 
   const excelParams = useMemo(() => {
     const p = new URLSearchParams()
-    if (turFiltre) p.set('t', turFiltre)
+    if (turFiltre.length === 1) p.set('t', turFiltre[0]!)
     if (mudurlukFiltreler.length) p.set('m', mudurlukFiltreler.join(','))
-    if (sicilFiltre.trim()) p.set('s', sicilFiltre.trim())
+    if (arama.trim()) p.set('s', arama.trim())
     return p.toString()
-  }, [turFiltre, mudurlukFiltreler, sicilFiltre])
+  }, [turFiltre, mudurlukFiltreler, arama])
 
   async function excelIndir() {
     setExcelYukleniyor(true)
@@ -111,178 +171,150 @@ export default function GorevTuruneGoreCalisanClient({
     }
   }
 
-  const thClass = (key: SortKey) =>
-    `px-3 py-3 font-semibold text-slate-700 cursor-pointer select-none hover:bg-slate-100 transition-colors whitespace-nowrap ${
-      sortKey === key ? 'text-teal-800' : ''
-    }`
-
   return (
-    <div className="space-y-6">
-      {/* Başlık */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-        <div>
-          <Link href="/rapor" className="text-sm text-slate-500 hover:text-slate-700 inline-flex items-center gap-1 mb-2">
-            ← Rapor Yönetimi
-          </Link>
-          <h1 className="text-2xl font-bold text-slate-800">Görev Türüne Göre Çalışan Bilgisi</h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Görev türü &quot;Çalışan&quot; olmayan personel listesi (aylıksız izin, yarı zamanlı, görevlendirme vb.)
-          </p>
-        </div>
-        <div className="shrink-0">
-          <button
-            onClick={excelIndir}
-            disabled={excelYukleniyor || gorunenSatirlar.length === 0}
-            className="inline-flex items-center rounded-lg bg-emerald-700 text-white px-4 py-2 text-sm font-medium hover:bg-emerald-600 disabled:opacity-50 transition-colors gap-2"
+    <div className="space-y-4">
+      <SayfaBasligi
+        baslik="Görev Türüne Göre Çalışan Bilgisi"
+        aciklama='Görev türü "Çalışan" olmayan personel listesi (aylıksız izin, yarı zamanlı, görevlendirme vb.)'
+      >
+        <GeriDugmesi hedef="Rapor Yönetimi" href="/rapor" />
+        <ExcelDugmesi
+          onClick={excelIndir}
+          disabled={excelYukleniyor || gorunenSatirlar.length === 0}
+          etiket={excelYukleniyor ? 'Hazırlanıyor…' : 'Excel İndir'}
+        />
+        <PdfDugmesi onClick={listeYazdir} />
+      </SayfaBasligi>
+
+      <SaltOkunurBandi />
+
+      <AramaKutusu
+        value={arama}
+        onChange={v => {
+          setArama(v)
+          setSayfa(1)
+        }}
+        placeholder="Sicil, ad, müdürlük, statü veya kurum ara…"
+      />
+
+      <ListeKarti>
+        <ListeBaslikSatiri>
+          <SiraNoTh />
+          <SiralanabilirTh
+            className="w-28"
+            aktif={sortKey === 'sicil_no'}
+            yon={sortDir}
+            onClick={() => handleSort('sicil_no')}
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-            {excelYukleniyor ? 'Hazırlanıyor…' : 'Excel İndir'}
-          </button>
-        </div>
-      </div>
-
-      {/* Filtreler */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-center gap-4">
-        {/* Görev Türü */}
-        <div className="flex items-center gap-2">
-          <label className="text-sm text-slate-600 whitespace-nowrap font-medium">Görev Türü</label>
-          <select
-            value={turFiltre}
-            onChange={e => setTurFiltre(e.target.value)}
-            className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+            Sicil No
+          </SiralanabilirTh>
+          <SiralanabilirTh
+            className="min-w-[180px]"
+            aktif={sortKey === 'ad_soyad'}
+            yon={sortDir}
+            onClick={() => handleSort('ad_soyad')}
           >
-            <option value="">Tümü</option>
-            {GOREV_TURU_RAPOR_TURLERI.map(tur => (
-              <option key={tur} value={tur}>{tur}</option>
-            ))}
-          </select>
-        </div>
-
-        {/* Müdürlük */}
-        <div className="flex items-center gap-2">
-          <label className="text-sm text-slate-600 whitespace-nowrap">Müdürlük</label>
-          <details className="relative">
-            <summary className="list-none cursor-pointer min-w-[200px] max-w-[280px] px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
-              {mudurlukFiltreler.length ? `${mudurlukFiltreler.length} müdürlük seçili` : 'Tümü'}
-            </summary>
-            <div className="absolute left-0 z-10 mt-1 w-80 max-h-64 overflow-auto rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-xs text-slate-500">Birden fazla seçilebilir</p>
-                <button type="button" onClick={() => setMudurlukFiltreler([])} className="text-xs text-slate-500 hover:text-slate-700">
-                  Temizle
-                </button>
-              </div>
-              <div className="space-y-1.5">
-                {tumMudurlukler.map(m => (
-                  <label key={m} className="inline-flex items-center gap-2 text-xs text-slate-700 w-full">
-                    <input
-                      type="checkbox"
-                      checked={mudurlukFiltreler.includes(m)}
-                      onChange={e =>
-                        setMudurlukFiltreler(prev =>
-                          e.target.checked ? Array.from(new Set([...prev, m])) : prev.filter(x => x !== m),
-                        )
-                      }
-                    />
-                    {m}
-                  </label>
-                ))}
-              </div>
-            </div>
-          </details>
-        </div>
-
-        {/* Sicil / Ad */}
-        <div className="flex items-center gap-2">
-          <label className="text-sm text-slate-600 whitespace-nowrap">Sicil / Ad</label>
-          <input
-            type="text"
-            value={sicilFiltre}
-            onChange={e => setSicilFiltre(e.target.value)}
-            placeholder="Ara…"
-            className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 w-40"
-          />
-        </div>
-
-        <span className="ml-auto text-sm text-slate-500">
-          <span className="font-semibold text-slate-700">{gorunenSatirlar.length}</span> personel
-        </span>
-      </div>
-
-      {/* Tablo */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-          <span className="text-sm font-medium text-slate-700">Görev Türü Listesi</span>
-          <span className="text-xs text-slate-400">{satirlar.length} toplam kayıt</span>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse min-w-[1000px]">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-left">
-                <th className="px-3 py-3 font-semibold text-slate-600 w-12 text-center">No</th>
-                <th className={`${thClass('sicil_no')} w-28`} onClick={() => handleSort('sicil_no')}>
-                  Sicil No <SortIcon dir={sortKey === 'sicil_no' ? sortDir : null} />
-                </th>
-                <th className={`${thClass('ad_soyad')} min-w-[180px]`} onClick={() => handleSort('ad_soyad')}>
-                  Adı Soyadı <SortIcon dir={sortKey === 'ad_soyad' ? sortDir : null} />
-                </th>
-                <th className={`${thClass('statu')} w-28`} onClick={() => handleSort('statu')}>
-                  Statü <SortIcon dir={sortKey === 'statu' ? sortDir : null} />
-                </th>
-                <th className={`${thClass('mudurluk')} min-w-[160px]`} onClick={() => handleSort('mudurluk')}>
-                  Müdürlük <SortIcon dir={sortKey === 'mudurluk' ? sortDir : null} />
-                </th>
-                <th className={`${thClass('gorev_turu')} w-36`} onClick={() => handleSort('gorev_turu')}>
-                  Görev Türü <SortIcon dir={sortKey === 'gorev_turu' ? sortDir : null} />
-                </th>
-                <th className={`${thClass('aciklama')} min-w-[160px]`} onClick={() => handleSort('aciklama')}>
-                  Görevlendirildiği Kurum <SortIcon dir={sortKey === 'aciklama' ? sortDir : null} />
-                </th>
-                <th className={`${thClass('baslangic')} w-28 text-center`} onClick={() => handleSort('baslangic')}>
-                  Başlangıç <SortIcon dir={sortKey === 'baslangic' ? sortDir : null} />
-                </th>
-                <th className={`${thClass('bitis')} w-28 text-center`} onClick={() => handleSort('bitis')}>
-                  Bitiş <SortIcon dir={sortKey === 'bitis' ? sortDir : null} />
-                </th>
+            Adı Soyadı
+          </SiralanabilirTh>
+          <SiralanabilirTh className="w-28" aktif={sortKey === 'statu'} yon={sortDir} onClick={() => handleSort('statu')}>
+            Statü
+          </SiralanabilirTh>
+          <FiltrelenebilirTh
+            className="min-w-[160px]"
+            secenekler={tumMudurlukler}
+            secili={mudurlukFiltreler}
+            onChange={v => {
+              setMudurlukFiltreler(v)
+              setSayfa(1)
+            }}
+            sirala={{ aktif: sortKey === 'mudurluk', yon: sortDir, onClick: () => handleSort('mudurluk') }}
+          >
+            Müdürlük
+          </FiltrelenebilirTh>
+          <FiltrelenebilirTh
+            className="w-36"
+            secenekler={turSecenekleri}
+            secili={turFiltre}
+            onChange={v => {
+              setTurFiltre(v)
+              setSayfa(1)
+            }}
+            sirala={{ aktif: sortKey === 'gorev_turu', yon: sortDir, onClick: () => handleSort('gorev_turu') }}
+          >
+            Görev Türü
+          </FiltrelenebilirTh>
+          <SiralanabilirTh
+            className="min-w-[160px]"
+            aktif={sortKey === 'aciklama'}
+            yon={sortDir}
+            onClick={() => handleSort('aciklama')}
+          >
+            Görevlendirildiği Kurum
+          </SiralanabilirTh>
+          <SiralanabilirTh
+            hiza="center"
+            className="w-28"
+            aktif={sortKey === 'baslangic'}
+            yon={sortDir}
+            onClick={() => handleSort('baslangic')}
+          >
+            Başlangıç
+          </SiralanabilirTh>
+          <SiralanabilirTh
+            hiza="center"
+            className="w-28"
+            aktif={sortKey === 'bitis'}
+            yon={sortDir}
+            onClick={() => handleSort('bitis')}
+          >
+            Bitiş
+          </SiralanabilirTh>
+        </ListeBaslikSatiri>
+        <tbody className="divide-y divide-slate-100">
+          {sayfaSatirlari.length === 0 ? (
+            <BosListeCta colSpan={9} metin="Filtrelere uygun kayıt bulunamadı." />
+          ) : (
+            sayfaSatirlari.map((row, i) => (
+              <tr key={`${row.sicil_no}-${i}`} className="hover:bg-slate-50 transition-colors">
+                <td className="px-3 py-2.5 text-center tabular-nums text-slate-500 text-xs">
+                  {(guvenliSayfa - 1) * sayfaBoyutu + i + 1}
+                </td>
+                <td className="px-3 py-2.5 font-mono text-xs text-slate-700">{row.sicil_no}</td>
+                <td className="px-3 py-2.5 text-slate-800 font-medium">{row.ad_soyad}</td>
+                <td className="px-3 py-2.5 text-slate-600 text-xs">{row.statu || '—'}</td>
+                <td className="px-3 py-2.5 text-slate-700 text-xs">{row.mudurluk || '—'}</td>
+                <td className="px-3 py-2.5">{turBadge(row.gorev_turu)}</td>
+                <td className="px-3 py-2.5 text-slate-700 text-xs">{row.aciklama || '—'}</td>
+                <td className="px-3 py-2.5 text-center tabular-nums text-slate-600 text-xs">{row.baslangic}</td>
+                <td className="px-3 py-2.5 text-center tabular-nums text-slate-600 text-xs">{row.bitis}</td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {gorunenSatirlar.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="px-4 py-12 text-center text-slate-400">
-                    Filtrelere uygun kayıt bulunamadı.
-                  </td>
-                </tr>
-              ) : (
-                gorunenSatirlar.map((row, i) => (
-                  <tr key={`${row.sicil_no}-${i}`} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-3 py-2.5 text-center tabular-nums text-slate-500 text-xs">{i + 1}</td>
-                    <td className="px-3 py-2.5 font-mono text-xs text-slate-700">{row.sicil_no}</td>
-                    <td className="px-3 py-2.5 text-slate-800 font-medium">{row.ad_soyad}</td>
-                    <td className="px-3 py-2.5 text-slate-600 text-xs">{row.statu || '—'}</td>
-                    <td className="px-3 py-2.5 text-slate-700 text-xs">{row.mudurluk || '—'}</td>
-                    <td className="px-3 py-2.5">{turBadge(row.gorev_turu)}</td>
-                    <td className="px-3 py-2.5 text-slate-700 text-xs">{row.aciklama || '—'}</td>
-                    <td className="px-3 py-2.5 text-center tabular-nums text-slate-600 text-xs">{row.baslangic}</td>
-                    <td className="px-3 py-2.5 text-center tabular-nums text-slate-600 text-xs">{row.bitis}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-            {gorunenSatirlar.length > 0 && (
-              <tfoot>
-                <tr className="bg-slate-50 border-t-2 border-slate-200 font-semibold">
-                  <td colSpan={9} className="px-3 py-2.5 text-slate-700">
-                    Toplam ({gorunenSatirlar.length} kayıt)
-                  </td>
-                </tr>
-              </tfoot>
-            )}
-          </table>
-        </div>
-      </div>
+            ))
+          )}
+        </tbody>
+        {gorunenSatirlar.length > 0 && (
+          <tfoot>
+            <tr className="bg-slate-50 border-t-2 border-slate-200 font-semibold">
+              <td colSpan={9} className="px-3 py-2.5 text-slate-700">
+                Toplam ({gorunenSatirlar.length} kayıt)
+              </td>
+            </tr>
+          </tfoot>
+        )}
+      </ListeKarti>
+
+      {gorunenSatirlar.length > 0 ? (
+        <Sayfalama
+          sayfa={guvenliSayfa}
+          toplamSayfa={toplamSayfa}
+          sayfaBoyutu={sayfaBoyutu}
+          toplamKayit={gorunenSatirlar.length}
+          onSayfa={setSayfa}
+          onBoyut={n => {
+            setSayfaBoyutu(n)
+            setSayfa(1)
+          }}
+        />
+      ) : null}
     </div>
   )
 }

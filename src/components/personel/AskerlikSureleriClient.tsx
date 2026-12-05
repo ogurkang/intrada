@@ -21,7 +21,6 @@ import {
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
@@ -312,7 +311,6 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
         <GeriDugmesi hedef="Çalışanlar" href="/personel" />
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
       </SayfaBasligi>
 
       <p className="text-xs text-amber-700 -mt-2">Geçici veri girişi ekranıdır.</p>

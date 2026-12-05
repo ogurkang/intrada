@@ -26,7 +26,6 @@ import {
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import type { Tables } from '@/types/database'
@@ -225,7 +224,6 @@ export default function YevmiyeDonemClient({
         {saltOkunur ? <DashboardAnaSayfaLink /> : null}
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         {!saltOkunur ? <YeniKayitDugmesi etiket="Yeni Dönem" onClick={yeniEkleAc} /> : null}
       </SayfaBasligi>
 

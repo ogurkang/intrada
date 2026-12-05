@@ -31,7 +31,6 @@ import {
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 
@@ -515,7 +514,6 @@ export default function KadroListClient({ data, personeller, statuler, mudurlule
       <SayfaBasligi baslik="Kadro Hareketleri" aciklama="Pozisyon atama ve görev kayıtları">
         <ExcelDugmesi onClick={csvExcelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         <BirincilDugme onClick={() => void memurDbExcelIndir(data, unvanlar)}>Memur DB</BirincilDugme>
         <BirincilDugme onClick={() => void isciDbExcelIndir(data, unvanlar)}>İşçi DB</BirincilDugme>
         <BirincilDugme onClick={() => void normKadroExcelIndir()}>Norm Kadro Excel</BirincilDugme>

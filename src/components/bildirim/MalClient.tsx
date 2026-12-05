@@ -25,7 +25,6 @@ import {
   SiraNoTh,
   SiralanabilirTh,
   SiralamaYon,
-  YazdirDugmesi,
   YeniKayitDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { malAuditDegerGoster, malAuditDiffSatirlari } from '@/lib/mal-audit'
@@ -149,7 +148,6 @@ export default function MalClient({ kayitlar, onSil, kullaniciModu = false, audi
         <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
-        <YazdirDugmesi onClick={listeYazdir} />
         {kullaniciModu ? <DashboardAnaSayfaLink /> : null}
         {!kullaniciModu ? (
           <YeniKayitDugmesi etiket="Yeni Beyan" href="/bildirim/mal/yeni" yeniSekme />

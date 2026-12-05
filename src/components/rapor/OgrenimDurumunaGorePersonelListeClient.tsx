@@ -1,8 +1,18 @@
 ﻿'use client'
 
-import Link from 'next/link'
 import { useCallback, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import {
+  AramaKutusu,
+  ExcelDugmesi,
+  GeriDugmesi,
+  PdfDugmesi,
+  SaltOkunurBandi,
+  SayfaBasligi,
+  Sayfalama,
+} from '@/components/ui/ListeSayfasi'
+import { listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { RaporPeriyot } from '@/lib/rapor-statuye-gore-cinsiyet'
 import {
   ogrenimDurumunaGorePersonelFlatten,
@@ -38,20 +48,37 @@ export default function OgrenimDurumunaGorePersonelListeClient({
   excelBasePath,
 }: Props) {
   const router = useRouter()
+  useListeOtomatikYenile(router)
+  const [arama, setArama] = useState('')
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [sekmeIndex, setSekmeIndex] = useState(0)
   const [mudurlukFiltreler, setMudurlukFiltreler] = useState<string[]>(initialMudurlukler)
   const aktif = tabs[sekmeIndex]
 
-  const gorunenSatirlar = useMemo(
-    () => {
-      if (!aktif) return []
-      const rows = ogrenimDurumunaGorePersonelFlatten(aktif.satirlar)
-      if (!mudurlukFiltreler.length) return rows
+  const gorunenSatirlar = useMemo(() => {
+    if (!aktif) return []
+    let rows = ogrenimDurumunaGorePersonelFlatten(aktif.satirlar)
+    if (mudurlukFiltreler.length) {
       const secili = new Set(mudurlukFiltreler)
-      return rows.filter(r => secili.has(r.mudurluk))
-    },
-    [aktif, mudurlukFiltreler],
-  )
+      rows = rows.filter(r => secili.has(r.mudurluk))
+    }
+    const q = arama.trim().toLocaleLowerCase('tr-TR')
+    if (q) {
+      rows = rows.filter(
+        r =>
+          r.sicil_no.toLocaleLowerCase('tr-TR').includes(q) ||
+          r.ad_soyad.toLocaleLowerCase('tr-TR').includes(q) ||
+          r.mudurluk.toLocaleLowerCase('tr-TR').includes(q) ||
+          r.ogrenim_durumu.toLocaleLowerCase('tr-TR').includes(q),
+      )
+    }
+    return rows
+  }, [aktif, mudurlukFiltreler, arama])
+
+  const toplamSayfa = Math.max(1, Math.ceil(gorunenSatirlar.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = gorunenSatirlar.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
 
   const yilDegistir = useCallback(
     (y: number) => {
@@ -63,28 +90,18 @@ export default function OgrenimDurumunaGorePersonelListeClient({
   )
   const excelMudurluk = mudurlukFiltreler.length ? `&m=${encodeURIComponent(mudurlukFiltreler.join(','))}` : ''
 
+  const excelHref =
+    aktif && `${excelBasePath}?y=${yil}&p=${aktif.periyot === 'yillik' ? 'yillik' : aktif.periyot}${excelMudurluk}`
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="max-w-4xl">
-          <Link href="/rapor" className="text-sm text-slate-500 hover:text-slate-700 inline-flex items-center gap-1 mb-2">
-            ← Rapor Yönetimi
-          </Link>
-          <h1 className="text-2xl font-bold text-slate-800">Öğrenim Durumuna Göre Personel Listesi</h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Önlisans ve üzeri birden fazla öğrenim kaydı olan personelde (ör. önlisans + lisans, lisans + yüksek lisans)
-            kimlik sütunları satır birleştirme ile tek blok; tüm öğrenim satırları ayrı gösterilir.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 justify-end">
-          {aktif && (
-            <Link
-              href={`${excelBasePath}?y=${yil}&p=${aktif.periyot === 'yillik' ? 'yillik' : aktif.periyot}${excelMudurluk}`}
-              className="inline-flex items-center rounded-lg bg-emerald-700 text-white px-4 py-2 text-sm font-medium hover:bg-emerald-600 transition-colors"
-            >
-              Excel İndir ({aktif.label})
-            </Link>
-          )}
+    <div className="space-y-4">
+      <SayfaBasligi
+        baslik="Öğrenim Durumuna Göre Personel Listesi"
+        aciklama="Önlisans ve üzeri birden fazla öğrenim kaydı olan personelde kimlik sütunları satır birleştirme ile tek blok; tüm öğrenim satırları ayrı gösterilir."
+      >
+        <GeriDugmesi hedef="Rapor Yönetimi" href="/rapor" />
+        {excelHref ? <ExcelDugmesi href={excelHref} etiket={aktif ? `Excel (${aktif.label})` : 'Excel İndir'} /> : null}
+        <PdfDugmesi onClick={listeYazdir} />
           <label className="text-sm text-slate-600 whitespace-nowrap">Müdürlük</label>
           <details className="relative">
             <summary className="list-none cursor-pointer min-w-[220px] max-w-[min(100vw-2rem,340px)] px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
@@ -115,11 +132,12 @@ export default function OgrenimDurumunaGorePersonelListeClient({
               </div>
             </div>
           </details>
-          <label className="text-sm text-slate-600 whitespace-nowrap">Yıl</label>
+        <label className="inline-flex items-center gap-2 text-sm text-slate-600">
+          Yıl
           <select
             value={yil}
             onChange={e => yilDegistir(Number(e.target.value))}
-            className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-500"
+            className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
           >
             {Array.from({ length: maxYil - minYil + 1 }, (_, i) => minYil + i).map(y => (
               <option key={y} value={y}>
@@ -127,8 +145,10 @@ export default function OgrenimDurumunaGorePersonelListeClient({
               </option>
             ))}
           </select>
-        </div>
-      </div>
+        </label>
+      </SayfaBasligi>
+
+      <SaltOkunurBandi />
 
       <div className="border-b border-slate-200 overflow-x-auto">
         <nav className="flex gap-0 min-w-max" aria-label="Dönem sekmeleri">
@@ -155,6 +175,15 @@ export default function OgrenimDurumunaGorePersonelListeClient({
             Anlık görüntü tarihi: <strong className="text-slate-700">{aktif.sonGunuEtiket}</strong>
           </p>
 
+          <AramaKutusu
+            value={arama}
+            onChange={v => {
+              setArama(v)
+              setSayfa(1)
+            }}
+            placeholder="Sicil, ad, müdürlük veya öğrenim ara…"
+          />
+
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm border-collapse min-w-[1000px]">
@@ -176,7 +205,7 @@ export default function OgrenimDurumunaGorePersonelListeClient({
                       </td>
                     </tr>
                   ) : (
-                    gorunenSatirlar.map((row, i) => (
+                    sayfaSatirlari.map((row, i) => (
                       <tr key={`${row.sicil_no}-${i}`} className="hover:bg-slate-50/80">
                         {row.grup_ilk_satir && (
                           <>
@@ -203,6 +232,20 @@ export default function OgrenimDurumunaGorePersonelListeClient({
               </table>
             </div>
           </div>
+
+          {gorunenSatirlar.length > 0 ? (
+            <Sayfalama
+              sayfa={guvenliSayfa}
+              toplamSayfa={toplamSayfa}
+              sayfaBoyutu={sayfaBoyutu}
+              toplamKayit={gorunenSatirlar.length}
+              onSayfa={setSayfa}
+              onBoyut={n => {
+                setSayfaBoyutu(n)
+                setSayfa(1)
+              }}
+            />
+          ) : null}
         </>
       )}
     </div>

@@ -25,7 +25,6 @@ import {
   SiralanabilirTh,
   SiralamaYon,
   Th,
-  YazdirDugmesi,
 } from '@/components/ui/ListeSayfasi'
 import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
 import { KalemDuzenleDugmesi, SaatGecmisDugmesi } from '@/components/ui/TabloIslemIkonlari'
@@ -64,7 +63,7 @@ interface Props {
     sonraki: unknown,
   ) => { alan: string; etiket: string; onceki: unknown; sonraki: unknown }[]
   auditDegerGoster?: (alan: string, deger: unknown) => string
-  /** Bildirim modülü liste şablonu (Geri/Excel/PDF/Yazdır, ListeKarti, IslemlerHucresi). */
+  /** Bildirim modülü liste şablonu (Geri/Excel/PDF, ListeKarti, IslemlerHucresi). */
   listeSablonu?: boolean
   /** listeSablonu Geri düğmesi (varsayılan: Bildirim). */
   geriHref?: string
@@ -324,7 +323,6 @@ export default function PersonelTekAlanTopluClient({
       <GeriDugmesi hedef={geriHedef} href={geriHref} />
       <ExcelDugmesi onClick={excelIndir} />
       <PdfDugmesi onClick={listeYazdir} />
-      <YazdirDugmesi onClick={listeYazdir} />
     </SayfaBasligi>
   ) : (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
