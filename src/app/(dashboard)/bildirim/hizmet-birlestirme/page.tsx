@@ -25,7 +25,15 @@ export default async function HizmetBirlestirmeIslemleriPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: kayitlarRaw } = await (q as any)
 
-  const kayitlar: HizmetBirlestirmeListeKayit[] = ((kayitlarRaw ?? []) as any[]).map(k => ({
+  const kayitlar: HizmetBirlestirmeListeKayit[] = (
+    (kayitlarRaw ?? []) as Array<{
+      id: number
+      sicil_no: string | null
+      ad_soyad: string
+      tckn: string | null
+      personel_durum: string | null
+    }>
+  ).map(k => ({
     id: k.id,
     sicil_no: k.sicil_no ?? null,
     ad_soyad: k.ad_soyad,

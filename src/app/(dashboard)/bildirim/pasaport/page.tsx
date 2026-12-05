@@ -25,7 +25,16 @@ export default async function PasaportIslemleriPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: kayitlarRaw } = await (q as any)
 
-  const kayitlar: PasaportListeKayit[] = ((kayitlarRaw ?? []) as any[]).map(k => ({
+  const kayitlar: PasaportListeKayit[] = (
+    (kayitlarRaw ?? []) as Array<{
+      id: number
+      sicil_no: string | null
+      ad_soyad: string
+      mudurluk: string | null
+      unvan: string | null
+      personel_durum: string | null
+    }>
+  ).map(k => ({
     id: k.id,
     sicil_no: k.sicil_no ?? null,
     ad_soyad: k.ad_soyad,
