@@ -1,8 +1,25 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
+import { useRef, useState, useTransition } from 'react'
 import Modal from '@/components/ui/Modal'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
+import {
+  AlanEtiketi,
+  BosListeCta,
+  DurumBandi,
+  FormAltCubugu,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  SaltOkunurBandi,
+  SayfaBasligi,
+  SiraNoTh,
+  Th,
+  YeniKayitDugmesi,
+} from '@/components/ui/ListeSayfasi'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { Tables } from '@/types/database'
 import { tatilYapisiHesapla } from '@/lib/tatil-yapisi'
 
@@ -38,7 +55,9 @@ interface Props {
 }
 
 export default function TatilClient({ data, tatilTurSecenekleri, onAdd, onUpdate, onToggle }: Props) {
+  const router = useRouter()
   const saltOkunur = useTanimlarSaltOkunur()
+  const formRef = useRef<HTMLFormElement>(null)
   const thisYear = new Date().getFullYear()
   const yilSecenekleri = Array.from(
     new Set(
@@ -55,6 +74,8 @@ export default function TatilClient({ data, tatilTurSecenekleri, onAdd, onUpdate
   const [secili, setSecili]          = useState<Tatil | null>(null)
   const [sunuciHata, setSunuciHata]  = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+
+  useListeOtomatikYenile(router, { duraklat: modalAcik })
 
   function yeniEkle()       { setSecili(null); setSunuciHata(null); setModalAcik(true) }
   function duzenle(t: Tatil){ setSecili(t);    setSunuciHata(null); setModalAcik(true) }
@@ -82,25 +103,19 @@ export default function TatilClient({ data, tatilTurSecenekleri, onAdd, onUpdate
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Tatil Tanımları</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Bu ekrandaki tatil tür tanımları 2429 sayılı Ulusal Bayram ve Genel Tatiller Hakkında Kanun hükümlerine göre belirlenmiştir.
-          </p>
-        </div>
-        {!saltOkunur && (
-        <button onClick={yeniEkle}
-          className="flex items-center gap-2 bg-slate-800 text-white text-sm px-4 py-2 rounded-lg hover:bg-slate-700 transition-colors font-medium">
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-          Yeni Ekle
-        </button>
-        )}
-      </div>
+      <SayfaBasligi
+        baslik="Tatil Tanımları"
+        aciklama="Bu ekrandaki tatil tür tanımları 2429 sayılı Ulusal Bayram ve Genel Tatiller Hakkında Kanun hükümlerine göre belirlenmiştir."
+      >
+        {!saltOkunur ? <YeniKayitDugmesi onClick={yeniEkle} /> : null}
+      </SayfaBasligi>
 
-      {sunuciHata && <div className="mb-4 bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">{sunuciHata}</div>}
+      {saltOkunur ? <SaltOkunurBandi /> : null}
+      {sunuciHata ? (
+        <DurumBandi tur="hata" onKapat={() => setSunuciHata(null)}>
+          {sunuciHata}
+        </DurumBandi>
+      ) : null}
 
       <div className="mb-4 border-b border-slate-200 overflow-x-auto">
         <nav className="flex min-w-max">
@@ -119,26 +134,31 @@ export default function TatilClient({ data, tatilTurSecenekleri, onAdd, onUpdate
         </nav>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 w-12">#</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600">Tatil Adı</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 w-32">Tatil Yapısı</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 w-32">Tür</th>
-              <th className="text-center px-4 py-3 font-semibold text-slate-600 w-28">Başlangıç</th>
-              <th className="text-center px-4 py-3 font-semibold text-slate-600 w-28">Bitiş</th>
-              <th className="text-center px-4 py-3 font-semibold text-slate-600 w-20">Süre</th>
-              <th className="text-left px-4 py-3 font-semibold text-slate-600 w-32">Tatil Yapısı</th>
-              <th className="text-center px-4 py-3 font-semibold text-slate-600 w-24">Durum</th>
-              <th className="text-right px-4 py-3 font-semibold text-slate-600 w-28">İşlem</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {gorunenData.length === 0 && (
-              <tr><td colSpan={9} className="text-center py-12 text-slate-400">Seçili yıl için tatil kaydı yok.</td></tr>
-            )}
+      <ListeKarti>
+        <ListeBaslikSatiri>
+          <SiraNoTh />
+          <Th>Tatil Adı</Th>
+          <Th className="w-32">Tatil Yapısı</Th>
+          <Th className="w-32">Tür</Th>
+          <Th hiza="center" className="w-28">
+            Başlangıç
+          </Th>
+          <Th hiza="center" className="w-28">
+            Bitiş
+          </Th>
+          <Th hiza="center" className="w-20">
+            Süre
+          </Th>
+          <Th className="w-32">Tatil Yapısı</Th>
+          <Th hiza="center" className="w-24">
+            Durum
+          </Th>
+          <IslemlerTh />
+        </ListeBaslikSatiri>
+        <tbody className="divide-y divide-slate-100">
+          {gorunenData.length === 0 ? (
+            <BosListeCta colSpan={9} metin="Seçili yıl için tatil kaydı yok." dugme={!saltOkunur ? <YeniKayitDugmesi onClick={yeniEkle} /> : undefined} />
+          ) : null}
             {gorunenData.map((t, i) => (
               <tr key={t.id} className="hover:bg-slate-50 transition-colors">
                 <td className="px-4 py-3 text-slate-400 tabular-nums">{i + 1}</td>
@@ -156,31 +176,28 @@ export default function TatilClient({ data, tatilTurSecenekleri, onAdd, onUpdate
                     {t.durum ? 'Aktif' : 'Pasif'}
                   </button>
                 </td>
-                <td className="px-4 py-3 text-right">
-                  {!saltOkunur ? (
-                  <button onClick={() => duzenle(t)}
-                    className="text-sm text-slate-600 hover:text-slate-900 font-medium px-3 py-1.5 rounded-lg hover:bg-slate-100 transition-colors">
-                    Düzenle
-                  </button>
-                  ) : <span className="text-xs text-slate-400">—</span>}
-                </td>
+                <IslemlerHucresi duzenle={saltOkunur ? undefined : { onClick: () => duzenle(t), title: 'Düzenle' }} />
               </tr>
             ))}
           </tbody>
-        </table>
-        {gorunenData.length > 0 && <div className="px-4 py-3 border-t border-slate-100 text-xs text-slate-400">{aktifYil} yılı için toplam {gorunenData.length} kayıt</div>}
-      </div>
+      </ListeKarti>
+
+      {gorunenData.length > 0 ? (
+        <p className="mt-3 text-xs text-slate-400">
+          {aktifYil} yılı için toplam {gorunenData.length} kayıt
+        </p>
+      ) : null}
 
       <Modal open={modalAcik} onClose={kapat} title={secili ? 'Tatil Düzenle' : 'Yeni Tatil Ekle'} size="md">
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">Tatil Adı <span className="text-red-500">*</span></label>
+            <AlanEtiketi zorunlu>Tatil Adı</AlanEtiketi>
             <input name="tatil_adi" type="text" required defaultValue={secili?.tatil_adi ?? ''}
               className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
               placeholder="Cumhuriyet Bayramı" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">Tatil Türü</label>
+            <AlanEtiketi>Tatil Türü</AlanEtiketi>
             <select name="tatil_turu" defaultValue={secili?.tatil_turu ?? ''}
               className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 bg-white">
               <option value="">— Seçin —</option>
@@ -191,25 +208,23 @@ export default function TatilClient({ data, tatilTurSecenekleri, onAdd, onUpdate
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Başlangıç <span className="text-red-500">*</span></label>
+              <AlanEtiketi zorunlu>Başlangıç</AlanEtiketi>
               <input name="tatil_baslangici" type="date" required defaultValue={secili?.tatil_baslangici ?? `${aktifYil}-01-01`}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Bitiş <span className="text-red-500">*</span></label>
+              <AlanEtiketi zorunlu>Bitiş</AlanEtiketi>
               <input name="tatil_bitisi" type="date" required defaultValue={secili?.tatil_bitisi ?? `${aktifYil}-01-01`}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
             </div>
           </div>
           {sunuciHata && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{sunuciHata}</p>}
-          <div className="flex justify-end gap-3 pt-2">
-            <button type="button" onClick={kapat}
-              className="px-4 py-2 text-sm font-medium text-slate-600 border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors">İptal</button>
-            <button type="submit" disabled={isPending}
-              className="px-4 py-2 text-sm font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-700 transition-colors disabled:opacity-50">
-              {isPending ? 'Kaydediliyor…' : secili ? 'Güncelle' : 'Ekle'}
-            </button>
-          </div>
+          <FormAltCubugu
+            vazgec={{ onClick: kapat }}
+            kaydet={() => formRef.current?.requestSubmit()}
+            kaydetEtiket={isPending ? 'Kaydediliyor…' : secili ? 'Güncelle' : 'Kaydet'}
+            kaydediliyor={isPending}
+          />
         </form>
       </Modal>
     </div>

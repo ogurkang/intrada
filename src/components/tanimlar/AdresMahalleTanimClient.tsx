@@ -1,10 +1,26 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
+import { useMemo, useRef, useState, useTransition } from 'react'
 import Modal from '@/components/ui/Modal'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
-import { KalemDuzenleDugmesi, SaatGecmisDugmesi } from '@/components/ui/TabloIslemIkonlari'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
+import {
+  AramaKutusu,
+  BosListeCta,
+  DurumBandi,
+  FormAltCubugu,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  SaltOkunurBandi,
+  SayfaBasligi,
+  SiraNoTh,
+  Th,
+  YeniKayitDugmesi,
+} from '@/components/ui/ListeSayfasi'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import AdresIlIlceSecim from '@/components/tanimlar/AdresIlIlceSecim'
 import { tanimAdresAuditDegerGoster, tanimAdresAuditDiffSatirlari } from '@/lib/tanim-adres-audit'
 import { trNormalize } from '@/lib/turkce-search'
@@ -47,13 +63,18 @@ export default function AdresMahalleTanimClient({
   onExcelYukle,
   loadHata,
 }: Props) {
+  const router = useRouter()
   const saltOkunur = useTanimlarSaltOkunur()
+  const ekleFormRef = useRef<HTMLFormElement>(null)
+  const duzenleFormRef = useRef<HTMLFormElement>(null)
   const [arama, setArama] = useState('')
   const [ekleAcik, setEkleAcik] = useState(false)
   const [duzenleSatir, setDuzenleSatir] = useState<Row | null>(null)
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
   const [hata, setHata] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+
+  useListeOtomatikYenile(router, { duraklat: ekleAcik || !!duzenleSatir })
 
   const [ekleIl, setEkleIl] = useState('Sakarya')
   const [ekleIlce, setEkleIlce] = useState('')
@@ -112,30 +133,19 @@ export default function AdresMahalleTanimClient({
 
   return (
     <div>
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Adres Tanımları</h1>
-          <p className="text-sm text-slate-500 mt-1">İl, ilçe ve mahalle kayıtları personel adres seçiminde kullanılır.</p>
-        </div>
-        {!saltOkunur && (
-          <button
-            type="button"
-            onClick={ekleAc}
-            className="flex items-center justify-center gap-2 bg-slate-800 text-white text-sm px-4 py-2 rounded-lg hover:bg-slate-700 transition-colors font-medium shrink-0"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            Ekle
-          </button>
-        )}
-      </div>
+      <SayfaBasligi
+        baslik="Adres Tanımları"
+        aciklama="İl, ilçe ve mahalle kayıtları personel adres seçiminde kullanılır."
+      >
+        {!saltOkunur ? <YeniKayitDugmesi etiket="Ekle" onClick={ekleAc} /> : null}
+      </SayfaBasligi>
 
-      {(loadHata || hata) && !ekleAcik && !duzenleSatir && (
-        <div className="mb-4 bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">
+      {saltOkunur ? <SaltOkunurBandi /> : null}
+      {(loadHata || hata) && !ekleAcik && !duzenleSatir ? (
+        <DurumBandi tur="hata" onKapat={() => setHata(null)}>
           {loadHata || hata}
-        </div>
-      )}
+        </DurumBandi>
+      ) : null}
 
       {!saltOkunur && (
         <div className="mb-6">
@@ -143,35 +153,24 @@ export default function AdresMahalleTanimClient({
         </div>
       )}
 
-      <div className="mb-4">
-        <input
-          value={arama}
-          onChange={e => setArama(e.target.value)}
-          placeholder="İl, ilçe veya mahalle ara…"
-          className="w-full max-w-md px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
-        />
-      </div>
+      <AramaKutusu value={arama} onChange={setArama} placeholder="İl, ilçe veya mahalle ara…" />
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <ListeKarti>
         <div className="overflow-x-auto">
           <table className="w-full text-sm min-w-[720px]">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200">
-                <th className="text-left px-4 py-3 font-semibold text-slate-600 w-14">Sıra</th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600">İl</th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600">İlçe</th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600">Mahalle</th>
-                <th className="text-center px-4 py-3 font-semibold text-slate-600 w-24">Durum</th>
-                <th className="text-right px-4 py-3 font-semibold text-slate-600 w-28">İşlem</th>
-              </tr>
-            </thead>
+            <ListeBaslikSatiri>
+              <SiraNoTh />
+              <Th>İl</Th>
+              <Th>İlçe</Th>
+              <Th>Mahalle</Th>
+              <Th hiza="center" className="w-24">
+                Durum
+              </Th>
+              <IslemlerTh />
+            </ListeBaslikSatiri>
             <tbody className="divide-y divide-slate-100">
               {filtreli.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="text-center py-14 text-slate-400">
-                    Kayıt bulunamadı.
-                  </td>
-                </tr>
+                <BosListeCta colSpan={6} metin="Kayıt bulunamadı." />
               ) : (
                 filtreli.map((row, i) => (
                   <tr key={row.id} className={!row.aktif ? 'bg-slate-50/80' : 'hover:bg-slate-50'}>
@@ -188,27 +187,23 @@ export default function AdresMahalleTanimClient({
                         {row.aktif ? 'Aktif' : 'Pasif'}
                       </span>
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1">
-                        <SaatGecmisDugmesi
-                          sayi={(auditLoglarByRefId[String(row.id)] ?? []).length}
-                          onClick={() => setGecmisRefId(String(row.id))}
-                        />
-                        {!saltOkunur && (
-                          <KalemDuzenleDugmesi onClick={() => duzenleAc(row)} disabled={isPending} />
-                        )}
-                      </div>
-                    </td>
+                    <IslemlerHucresi
+                      gecmis={{
+                        sayi: (auditLoglarByRefId[String(row.id)] ?? []).length,
+                        onClick: () => setGecmisRefId(String(row.id)),
+                      }}
+                      duzenle={saltOkunur ? undefined : { onClick: () => duzenleAc(row), title: 'Düzenle' }}
+                    />
                   </tr>
                 ))
               )}
             </tbody>
           </table>
         </div>
-      </div>
+      </ListeKarti>
 
       <Modal open={ekleAcik} onClose={() => setEkleAcik(false)} title="Mahalle Tanımı Ekle">
-        <form onSubmit={handleEkle} className="space-y-4">
+        <form ref={ekleFormRef} onSubmit={handleEkle} className="space-y-4">
           <AdresIlIlceSecim
             il={ekleIl}
             ilce={ekleIlce}
@@ -230,28 +225,17 @@ export default function AdresMahalleTanimClient({
           </div>
           <AktifSecim defaultAktif />
           {hata && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{hata}</p>}
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setEkleAcik(false)}
-              className="px-4 py-2 text-sm border border-slate-300 rounded-lg hover:bg-slate-50"
-            >
-              İptal
-            </button>
-            <button
-              type="submit"
-              disabled={isPending}
-              className="px-4 py-2 text-sm font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-700 disabled:opacity-50"
-            >
-              {isPending ? 'Kaydediliyor…' : 'Kaydet'}
-            </button>
-          </div>
+          <FormAltCubugu
+            vazgec={{ onClick: () => setEkleAcik(false) }}
+            kaydet={() => ekleFormRef.current?.requestSubmit()}
+            kaydediliyor={isPending}
+          />
         </form>
       </Modal>
 
       <Modal open={!!duzenleSatir} onClose={() => setDuzenleSatir(null)} title="Mahalle Tanımı Düzenle">
         {duzenleSatir && (
-          <form onSubmit={handleDuzenle} className="space-y-4">
+          <form ref={duzenleFormRef} onSubmit={handleDuzenle} className="space-y-4">
             <AdresIlIlceSecim
               il={duzenleIl}
               ilce={duzenleIlce}
@@ -272,22 +256,11 @@ export default function AdresMahalleTanimClient({
             </div>
             <AktifSecim defaultAktif={duzenleSatir.aktif} />
             {hata && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{hata}</p>}
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setDuzenleSatir(null)}
-                className="px-4 py-2 text-sm border border-slate-300 rounded-lg hover:bg-slate-50"
-              >
-                İptal
-              </button>
-              <button
-                type="submit"
-                disabled={isPending}
-                className="px-4 py-2 text-sm font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-700 disabled:opacity-50"
-              >
-                {isPending ? 'Kaydediliyor…' : 'Kaydet'}
-              </button>
-            </div>
+            <FormAltCubugu
+              vazgec={{ onClick: () => setDuzenleSatir(null) }}
+              kaydet={() => duzenleFormRef.current?.requestSubmit()}
+              kaydediliyor={isPending}
+            />
           </form>
         )}
       </Modal>

@@ -1,13 +1,26 @@
 'use client'
 
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState, useTransition } from 'react'
+import { useRef, useState, useTransition } from 'react'
 import Modal from '@/components/ui/Modal'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
-import { KalemDuzenleDugmesi, SaatGecmisDugmesi } from '@/components/ui/TabloIslemIkonlari'
 import TanimAktifSecim from '@/components/tanimlar/TanimAktifSecim'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
+import {
+  BosListeCta,
+  DurumBandi,
+  FormAltCubugu,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  SaltOkunurBandi,
+  SayfaBasligi,
+  SiraNoTh,
+  Th,
+  YeniKayitDugmesi,
+} from '@/components/ui/ListeSayfasi'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import { tanimYerleskeAuditDegerGoster, tanimYerleskeAuditDiffSatirlari } from '@/lib/tanim-yerleske-audit'
 import type { Tables } from '@/types/database'
 import { yerleskeAdresiGuncelle } from '@/app/(dashboard)/tanimlar/yerleske-adresi/actions'
@@ -26,6 +39,9 @@ export default function YerleskeAdresiTanimClient({ data, auditLoglarByRefId = {
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
   const [sunuciHata, setSunuciHata] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const formRef = useRef<HTMLFormElement>(null)
+
+  useListeOtomatikYenile(router, { duraklat: !!duzenleSatir })
 
   function duzenleKaydet(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -46,44 +62,40 @@ export default function YerleskeAdresiTanimClient({ data, auditLoglarByRefId = {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-slate-800">Yerleşke Adresleri</h1>
-        {!saltOkunur && (
-          <Link
-            href="/tanimlar/yerleske-adresi/ekle"
-            className="flex items-center gap-2 bg-slate-800 text-white text-sm px-4 py-2 rounded-lg hover:bg-slate-700 transition-colors font-medium"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            Yerleşke Adresi Ekle
-          </Link>
-        )}
-      </div>
+      <SayfaBasligi baslik="Yerleşke Adresleri">
+        {!saltOkunur ? (
+          <YeniKayitDugmesi etiket="Yerleşke Adresi Ekle" href="/tanimlar/yerleske-adresi/ekle" yeniSekme />
+        ) : null}
+      </SayfaBasligi>
 
-      {sunuciHata && !duzenleSatir && (
-        <div className="mb-4 bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">{sunuciHata}</div>
-      )}
+      {saltOkunur ? <SaltOkunurBandi /> : null}
+      {sunuciHata && !duzenleSatir ? (
+        <DurumBandi tur="hata" onKapat={() => setSunuciHata(null)}>
+          {sunuciHata}
+        </DurumBandi>
+      ) : null}
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="text-left px-5 py-3 font-semibold text-slate-600 w-20">Sıra No</th>
-              <th className="text-left px-5 py-3 font-semibold text-slate-600">Yerleşke Adı</th>
-              <th className="text-left px-5 py-3 font-semibold text-slate-600">Adresi</th>
-              <th className="text-center px-5 py-3 font-semibold text-slate-600 w-28">Durum</th>
-              <th className="text-right px-5 py-3 font-semibold text-slate-600 w-28">İşlem</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {data.length === 0 && (
-              <tr>
-                <td colSpan={5} className="text-center py-12 text-slate-400">
-                  Henüz kayıt yok.
-                </td>
-              </tr>
-            )}
+      <ListeKarti>
+        <ListeBaslikSatiri>
+          <SiraNoTh />
+          <Th>Yerleşke Adı</Th>
+          <Th>Adresi</Th>
+          <Th hiza="center" className="w-28">
+            Durum
+          </Th>
+          <IslemlerTh />
+        </ListeBaslikSatiri>
+        <tbody className="divide-y divide-slate-100">
+          {data.length === 0 ? (
+            <BosListeCta
+              colSpan={5}
+              dugme={
+                !saltOkunur ? (
+                  <YeniKayitDugmesi etiket="Yerleşke Adresi Ekle" href="/tanimlar/yerleske-adresi/ekle" yeniSekme />
+                ) : undefined
+              }
+            />
+          ) : null}
             {data.map((row, i) => (
               <tr key={row.id} className={!row.aktif ? 'bg-slate-50/80' : ''}>
                 <td className="px-5 py-3 text-slate-500 tabular-nums">{i + 1}</td>
@@ -98,28 +110,27 @@ export default function YerleskeAdresiTanimClient({ data, auditLoglarByRefId = {
                     {row.aktif ? 'Aktif' : 'Pasif'}
                   </span>
                 </td>
-                <td className="px-5 py-3">
-                  <div className="flex justify-end items-center gap-1">
-                    <SaatGecmisDugmesi
-                      sayi={(auditLoglarByRefId[String(row.id)] ?? []).length}
-                      onClick={() => setGecmisRefId(String(row.id))}
-                    />
-                    {!saltOkunur && (
-                      <KalemDuzenleDugmesi
-                        onClick={() => {
-                          setSunuciHata(null)
-                          setDuzenleSatir(row)
-                        }}
-                        disabled={isPending}
-                      />
-                    )}
-                  </div>
-                </td>
+                <IslemlerHucresi
+                  gecmis={{
+                    sayi: (auditLoglarByRefId[String(row.id)] ?? []).length,
+                    onClick: () => setGecmisRefId(String(row.id)),
+                  }}
+                  duzenle={
+                    saltOkunur
+                      ? undefined
+                      : {
+                          onClick: () => {
+                            setSunuciHata(null)
+                            setDuzenleSatir(row)
+                          },
+                          title: 'Düzenle',
+                        }
+                  }
+                />
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+      </ListeKarti>
 
       <Modal
         open={!!duzenleSatir}
@@ -130,7 +141,7 @@ export default function YerleskeAdresiTanimClient({ data, auditLoglarByRefId = {
         }}
       >
         {duzenleSatir && (
-          <form onSubmit={duzenleKaydet} className="space-y-4">
+          <form ref={formRef} onSubmit={duzenleKaydet} className="space-y-4">
             {sunuciHata && (
               <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">{sunuciHata}</div>
             )}
@@ -155,22 +166,16 @@ export default function YerleskeAdresiTanimClient({ data, auditLoglarByRefId = {
               />
             </label>
             <TanimAktifSecim defaultAktif={duzenleSatir.aktif} />
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setDuzenleSatir(null)}
-                className="text-sm text-slate-600 px-3 py-2 rounded-lg hover:bg-slate-100"
-              >
-                İptal
-              </button>
-              <button
-                type="submit"
-                disabled={isPending || saltOkunur}
-                className="text-sm bg-slate-800 text-white px-4 py-2 rounded-lg hover:bg-slate-700 disabled:opacity-50"
-              >
-                {isPending ? 'Kaydediliyor…' : 'Kaydet'}
-              </button>
-            </div>
+            <FormAltCubugu
+              vazgec={{
+                onClick: () => {
+                  setDuzenleSatir(null)
+                  setSunuciHata(null)
+                },
+              }}
+              kaydet={() => formRef.current?.requestSubmit()}
+              kaydediliyor={isPending || saltOkunur}
+            />
           </form>
         )}
       </Modal>

@@ -1,9 +1,24 @@
 'use client'
 
-import Link from 'next/link'
-import { useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
+import { useRef, useState, useTransition } from 'react'
 import Modal from '@/components/ui/Modal'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
+import {
+  BosListeCta,
+  DurumBandi,
+  FormAltCubugu,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  SaltOkunurBandi,
+  SayfaBasligi,
+  SiraNoTh,
+  Th,
+  YeniKayitDugmesi,
+} from '@/components/ui/ListeSayfasi'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { Tables } from '@/types/database'
 import { gostergeGuncelle, gostergeToggleAktif } from '@/app/(dashboard)/tanimlar/gosterge/actions'
 
@@ -13,10 +28,14 @@ const DERECE_SEC = Array.from({ length: 15 }, (_, i) => i + 1)
 const KADEME_SEC = Array.from({ length: 9 }, (_, i) => i + 1)
 
 export default function GostergeTanimClient({ data }: { data: GostergeRow[] }) {
+  const router = useRouter()
   const saltOkunur = useTanimlarSaltOkunur()
+  const formRef = useRef<HTMLFormElement>(null)
   const [duzenleSatir, setDuzenleSatir] = useState<GostergeRow | null>(null)
   const [sunuciHata, setSunuciHata] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+
+  useListeOtomatikYenile(router, { duraklat: !!duzenleSatir })
 
   function duzenleKaydet(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -32,47 +51,38 @@ export default function GostergeTanimClient({ data }: { data: GostergeRow[] }) {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-slate-800">Gösterge Tanımları</h1>
-        {!saltOkunur && (
-          <Link
-            href="/tanimlar/gosterge/ekle"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2 bg-slate-800 text-white text-sm px-4 py-2 rounded-lg hover:bg-slate-700 transition-colors font-medium"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            Gösterge Ekle
-          </Link>
-        )}
-      </div>
+      <SayfaBasligi baslik="Gösterge Tanımları">
+        {!saltOkunur ? <YeniKayitDugmesi etiket="Gösterge Ekle" href="/tanimlar/gosterge/ekle" yeniSekme /> : null}
+      </SayfaBasligi>
 
-      {sunuciHata && !duzenleSatir && (
-        <div className="mb-4 bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">{sunuciHata}</div>
-      )}
+      {saltOkunur ? <SaltOkunurBandi /> : null}
+      {sunuciHata && !duzenleSatir ? (
+        <DurumBandi tur="hata" onKapat={() => setSunuciHata(null)}>
+          {sunuciHata}
+        </DurumBandi>
+      ) : null}
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="text-left px-5 py-3 font-semibold text-slate-600 w-14">#</th>
-              <th className="text-left px-5 py-3 font-semibold text-slate-600">Derece</th>
-              <th className="text-left px-5 py-3 font-semibold text-slate-600">Kademe</th>
-              <th className="text-left px-5 py-3 font-semibold text-slate-600">Gösterge</th>
-              <th className="text-center px-5 py-3 font-semibold text-slate-600 w-28">Durum</th>
-              <th className="text-right px-5 py-3 font-semibold text-slate-600 w-40">İşlem</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {data.length === 0 && (
-              <tr>
-                <td colSpan={6} className="text-center py-12 text-slate-400">
-                  Henüz kayıt yok. &ldquo;Gösterge Ekle&rdquo; yeni sekmede açılır.
-                </td>
-              </tr>
-            )}
+      <ListeKarti>
+        <ListeBaslikSatiri>
+          <SiraNoTh />
+          <Th>Derece</Th>
+          <Th>Kademe</Th>
+          <Th>Gösterge</Th>
+          <Th hiza="center" className="w-28">
+            Durum
+          </Th>
+          <IslemlerTh />
+        </ListeBaslikSatiri>
+        <tbody className="divide-y divide-slate-100">
+          {data.length === 0 ? (
+            <BosListeCta
+              colSpan={6}
+              metin='Henüz kayıt yok. "Gösterge Ekle" yeni sekmede açılır.'
+              dugme={
+                !saltOkunur ? <YeniKayitDugmesi etiket="Gösterge Ekle" href="/tanimlar/gosterge/ekle" yeniSekme /> : undefined
+              }
+            />
+          ) : null}
             {data.map((row, i) => (
               <tr key={row.id} className={!row.aktif ? 'bg-slate-50/80' : ''}>
                 <td className="px-5 py-3 text-slate-500">{i + 1}</td>
@@ -88,19 +98,20 @@ export default function GostergeTanimClient({ data }: { data: GostergeRow[] }) {
                     {row.aktif ? 'Aktif' : 'Pasif'}
                   </span>
                 </td>
-                <td className="px-5 py-3 text-right">
-                  {!saltOkunur && (
-                    <div className="flex justify-end gap-2 flex-wrap">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSunuciHata(null)
-                          setDuzenleSatir(row)
-                        }}
-                        className="text-sky-600 hover:text-sky-800 text-xs font-medium"
-                      >
-                        Değiştir
-                      </button>
+                <IslemlerHucresi
+                  duzenle={
+                    saltOkunur
+                      ? undefined
+                      : {
+                          onClick: () => {
+                            setSunuciHata(null)
+                            setDuzenleSatir(row)
+                          },
+                          title: 'Değiştir',
+                        }
+                  }
+                  ek={
+                    saltOkunur ? undefined : (
                       <button
                         type="button"
                         disabled={isPending}
@@ -111,18 +122,17 @@ export default function GostergeTanimClient({ data }: { data: GostergeRow[] }) {
                             if (res.hata) setSunuciHata(res.hata)
                           })
                         }}
-                        className="text-slate-600 hover:text-slate-900 text-xs font-medium"
+                        className="text-xs font-medium text-slate-600 hover:text-slate-900 px-2 py-1 rounded-lg hover:bg-slate-100"
                       >
                         {row.aktif ? 'Pasifleştir' : 'Aktifleştir'}
                       </button>
-                    </div>
-                  )}
-                </td>
+                    )
+                  }
+                />
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+      </ListeKarti>
 
       <Modal
         open={!!duzenleSatir}
@@ -133,7 +143,7 @@ export default function GostergeTanimClient({ data }: { data: GostergeRow[] }) {
         }}
       >
         {duzenleSatir && (
-          <form onSubmit={duzenleKaydet} className="space-y-4">
+          <form ref={formRef} onSubmit={duzenleKaydet} className="space-y-4">
             {sunuciHata && (
               <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">{sunuciHata}</div>
             )}
@@ -187,22 +197,16 @@ export default function GostergeTanimClient({ data }: { data: GostergeRow[] }) {
                 Pasif
               </label>
             </fieldset>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setDuzenleSatir(null)}
-                className="text-sm text-slate-600 px-3 py-2 rounded-lg hover:bg-slate-100"
-              >
-                İptal
-              </button>
-              <button
-                type="submit"
-                disabled={isPending || saltOkunur}
-                className="text-sm bg-slate-800 text-white px-4 py-2 rounded-lg hover:bg-slate-700 disabled:opacity-50"
-              >
-                {isPending ? 'Kaydediliyor…' : 'Kaydet'}
-              </button>
-            </div>
+            <FormAltCubugu
+              vazgec={{
+                onClick: () => {
+                  setDuzenleSatir(null)
+                  setSunuciHata(null)
+                },
+              }}
+              kaydet={() => formRef.current?.requestSubmit()}
+              kaydediliyor={isPending || saltOkunur}
+            />
           </form>
         )}
       </Modal>

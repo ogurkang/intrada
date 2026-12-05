@@ -1,9 +1,25 @@
 'use client'
 
-import { useEffect, useState, useTransition, useRef } from 'react'
+import { useRouter } from 'next/navigation'
+import { useState, useTransition, useRef } from 'react'
 import Modal from '@/components/ui/Modal'
 import SutunAciklama from '@/components/ui/SutunAciklama'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
+import {
+  BosListeCta,
+  DurumBandi,
+  FormAltCubugu,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  SaltOkunurBandi,
+  SayfaBasligi,
+  SiraNoTh,
+  Th,
+  YeniKayitDugmesi,
+} from '@/components/ui/ListeSayfasi'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { MudurlukKayit } from '@/app/(dashboard)/tanimlar/mudurluk/page'
 
 export type MudurlukYerleskeEsleme = {
@@ -65,6 +81,7 @@ export default function MudurlukTanimClient({
   onUpdate,
   onToggle,
 }: Props) {
+  const router = useRouter()
   const saltOkunur = useTanimlarSaltOkunur()
   const [modalAcik, setModalAcik] = useState(false)
   const [secili, setSecili] = useState<MudurlukKayit | null>(null)
@@ -73,21 +90,19 @@ export default function MudurlukTanimClient({
   const [yerleskeSatirlar, setYerleskeSatirlar] = useState<YerleskeFormSatir[]>([])
   const formRef = useRef<HTMLFormElement>(null)
 
-  useEffect(() => {
-    if (modalAcik) {
-      setYerleskeSatirlar(yerleskeSatirlariniHazirla(yerleskeSecenekleri, secili))
-    }
-  }, [modalAcik, secili, yerleskeSecenekleri])
+  useListeOtomatikYenile(router, { duraklat: modalAcik })
 
   function yeniEkle() {
     setSecili(null)
     setSunuciHata(null)
+    setYerleskeSatirlar(yerleskeSatirlariniHazirla(yerleskeSecenekleri, null))
     setModalAcik(true)
   }
 
   function duzenle(item: MudurlukKayit) {
     setSecili(item)
     setSunuciHata(null)
+    setYerleskeSatirlar(yerleskeSatirlariniHazirla(yerleskeSecenekleri, item))
     setModalAcik(true)
   }
 
@@ -128,58 +143,48 @@ export default function MudurlukTanimClient({
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <h1 className="text-2xl font-bold text-slate-800">Müdürlükler</h1>
-        {!saltOkunur && (
-          <button
-            type="button"
-            onClick={yeniEkle}
-            className="flex items-center gap-2 bg-slate-800 text-white text-sm px-4 py-2 rounded-lg hover:bg-slate-700 transition-colors font-medium"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            Yeni Ekle
-          </button>
-        )}
-      </div>
+      <SayfaBasligi baslik="Müdürlükler">
+        {!saltOkunur ? <YeniKayitDugmesi onClick={yeniEkle} /> : null}
+      </SayfaBasligi>
 
-      {sunuciHata && !modalAcik && (
-        <div className="mb-4 bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">{sunuciHata}</div>
-      )}
+      {saltOkunur ? <SaltOkunurBandi /> : null}
+      {sunuciHata && !modalAcik ? (
+        <DurumBandi tur="hata" onKapat={() => setSunuciHata(null)}>
+          {sunuciHata}
+        </DurumBandi>
+      ) : null}
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="text-left px-5 py-3 font-semibold text-slate-600 w-16">#</th>
-              <th className="text-left px-5 py-3 font-semibold text-slate-600">Müdürlük Adı</th>
-              <th className="text-left px-5 py-3 font-semibold text-slate-600">Yerleşke Adresi (Konum)</th>
-              <th className="text-left px-5 py-3 font-semibold text-slate-600 w-36">Tehlike Sınıfı</th>
-              <th className="text-center px-5 py-3 font-semibold text-slate-600 w-32">
-                <SutunAciklama
-                  baslik="Kadro Durumu"
-                  aciklama="Aynı adlı müdür unvanındaki Kadro Durumu (Diğer / İdari / Zorunlu). Unvan tanımlarından okunur; burada düzenlenmez."
-                />
-              </th>
-              <th className="text-center px-5 py-3 font-semibold text-slate-600 w-28">
-                <SutunAciklama
-                  baslik="Zorunlu mu?"
-                  aciklama="Norm kadro yönetmeliğindeki zorunlu müdürlük / birim. Evet ise zorunlu birim olarak işaretlenir."
-                />
-              </th>
-              <th className="text-center px-5 py-3 font-semibold text-slate-600 w-28">Durum</th>
-              <th className="text-right px-5 py-3 font-semibold text-slate-600 w-36">İşlem</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {data.length === 0 && (
-              <tr>
-                <td colSpan={8} className="text-center py-12 text-slate-400">
-                  Henüz kayıt yok. &ldquo;Yeni Ekle&rdquo; butonu ile başlayın.
-                </td>
-              </tr>
-            )}
+      <ListeKarti>
+        <ListeBaslikSatiri>
+          <SiraNoTh />
+          <Th>Müdürlük Adı</Th>
+          <Th>Yerleşke Adresi (Konum)</Th>
+          <Th className="w-36">Tehlike Sınıfı</Th>
+          <Th hiza="center" className="w-32">
+            <SutunAciklama
+              baslik="Kadro Durumu"
+              aciklama="Aynı adlı müdür unvanındaki Kadro Durumu (Diğer / İdari / Zorunlu). Unvan tanımlarından okunur; burada düzenlenmez."
+            />
+          </Th>
+          <Th hiza="center" className="w-28">
+            <SutunAciklama
+              baslik="Zorunlu mu?"
+              aciklama="Norm kadro yönetmeliğindeki zorunlu müdürlük / birim. Evet ise zorunlu birim olarak işaretlenir."
+            />
+          </Th>
+          <Th hiza="center" className="w-28">
+            Durum
+          </Th>
+          <IslemlerTh />
+        </ListeBaslikSatiri>
+        <tbody className="divide-y divide-slate-100">
+          {data.length === 0 ? (
+            <BosListeCta
+              colSpan={8}
+              metin='Henüz kayıt yok. "Yeni Kayıt" ile başlayın.'
+              dugme={!saltOkunur ? <YeniKayitDugmesi onClick={yeniEkle} /> : undefined}
+            />
+          ) : null}
             {data.map((item, i) => (
               <tr key={item.id} className="hover:bg-slate-50 transition-colors">
                 <td className="px-5 py-3 text-slate-400 tabular-nums">{i + 1}</td>
@@ -210,28 +215,15 @@ export default function MudurlukTanimClient({
                     {item.aktif ? 'Aktif' : 'Pasif'}
                   </button>
                 </td>
-                <td className="px-5 py-3 text-right">
-                  {!saltOkunur && (
-                    <button
-                      onClick={() => duzenle(item)}
-                      className="text-sm text-slate-600 hover:text-slate-900 font-medium px-3 py-1.5 rounded-lg hover:bg-slate-100 transition-colors"
-                    >
-                      Düzenle
-                    </button>
-                  )}
-                  {saltOkunur && <span className="text-xs text-slate-400">—</span>}
-                </td>
+                <IslemlerHucresi
+                  duzenle={saltOkunur ? undefined : { onClick: () => duzenle(item), title: 'Düzenle' }}
+                />
               </tr>
             ))}
           </tbody>
-        </table>
+      </ListeKarti>
 
-        {data.length > 0 && (
-          <div className="px-5 py-3 border-t border-slate-100 text-xs text-slate-400">
-            Toplam {data.length} kayıt
-          </div>
-        )}
-      </div>
+      {data.length > 0 ? <p className="mt-3 text-xs text-slate-400">Toplam {data.length} kayıt</p> : null}
 
       <Modal
         open={modalAcik}
@@ -331,22 +323,12 @@ export default function MudurlukTanimClient({
             <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{sunuciHata}</p>
           )}
 
-          <div className="flex justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={kapat}
-              className="px-4 py-2 text-sm font-medium text-slate-600 border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
-            >
-              İptal
-            </button>
-            <button
-              type="submit"
-              disabled={isPending || saltOkunur}
-              className="px-4 py-2 text-sm font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-700 transition-colors disabled:opacity-50"
-            >
-              {isPending ? 'Kaydediliyor…' : secili ? 'Güncelle' : 'Ekle'}
-            </button>
-          </div>
+          <FormAltCubugu
+            vazgec={{ onClick: kapat }}
+            kaydet={() => formRef.current?.requestSubmit()}
+            kaydetEtiket={isPending ? 'Kaydediliyor…' : secili ? 'Güncelle' : 'Kaydet'}
+            kaydediliyor={isPending || saltOkunur}
+          />
         </form>
       </Modal>
     </div>

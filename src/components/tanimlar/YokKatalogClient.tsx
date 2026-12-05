@@ -2,6 +2,15 @@
 
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { useState, useTransition } from 'react'
+import {
+  AramaKutusu,
+  ListeBaslikSatiri,
+  ListeKarti,
+  SayfaBasligi,
+  SekmeCubugu,
+  Th,
+} from '@/components/ui/ListeSayfasi'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 
 export type YokKatalogSekme = 'universite' | 'birim' | 'program'
 
@@ -89,6 +98,8 @@ export default function YokKatalogClient({
   const [arama, setArama] = useState(q)
   const [isPending, startTransition] = useTransition()
 
+  useListeOtomatikYenile(router)
+
   const toplamSayfa = Math.max(1, Math.ceil(toplam / sayfaBoyutu))
 
   function git(patch: Record<string, string | null>) {
@@ -107,28 +118,18 @@ export default function YokKatalogClient({
     git({ q: arama.trim() || null, sayfa: '1' })
   }
 
-  const sekmeBtn = (s: YokKatalogSekme, label: string, n: number) => (
-    <button
-      key={s}
-      type="button"
-      onClick={() => git({ sekme: s, sayfa: '1' })}
-      className={`px-4 py-1.5 text-sm rounded-md transition-colors ${
-        sekme === s ? 'bg-white shadow text-slate-800 font-medium' : 'text-slate-500 hover:text-slate-700'
-      }`}
-    >
-      {label} <span className="text-slate-400 tabular-nums">({n.toLocaleString('tr-TR')})</span>
-    </button>
-  )
+  const sekmeEtiketleri: { id: YokKatalogSekme; etiket: string }[] = [
+    { id: 'universite', etiket: `Üniversiteler (${sayilar.universite.toLocaleString('tr-TR')})` },
+    { id: 'birim', etiket: `Akademik Birimler (${sayilar.birim.toLocaleString('tr-TR')})` },
+    { id: 'program', etiket: `Programlar (${sayilar.program.toLocaleString('tr-TR')})` },
+  ]
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-800">YÖK Kataloğu</h1>
-        <p className="text-sm text-slate-500 mt-0.5">
-          YÖK Atlas üniversite / akademik birim / program listesi (öğrenim süresi dahil). Görevde yükselme ve unvan
-          değişikliği çalışmalarında altlık olarak kullanılacak.
-        </p>
-      </div>
+      <SayfaBasligi
+        baslik="YÖK Kataloğu"
+        aciklama="YÖK Atlas üniversite / akademik birim / program listesi (öğrenim süresi dahil). Görevde yükselme ve unvan değişikliği çalışmalarında altlık olarak kullanılacak."
+      />
 
       <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-700">
         {sonSync ? (
@@ -156,40 +157,34 @@ export default function YokKatalogClient({
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex bg-slate-100 rounded-lg p-1 gap-1">
-          {sekmeBtn('universite', 'Üniversiteler', sayilar.universite)}
-          {sekmeBtn('birim', 'Akademik Birimler', sayilar.birim)}
-          {sekmeBtn('program', 'Programlar', sayilar.program)}
-        </div>
-        <form onSubmit={araSubmit} className="flex gap-2 ml-auto">
-          <input
-            value={arama}
-            onChange={e => setArama(e.target.value)}
-            placeholder="Ara…"
-            className="w-56 px-3 py-2 border border-slate-300 rounded-lg text-sm"
-          />
+        <SekmeCubugu
+          sekmeler={sekmeEtiketleri}
+          aktif={sekme}
+          onChange={id => git({ sekme: id, sayfa: '1' })}
+        />
+        <form onSubmit={araSubmit} className="flex gap-2 ml-auto items-end">
+          <AramaKutusu value={arama} onChange={setArama} placeholder="Ara…" />
           <button
             type="submit"
             disabled={isPending}
-            className="px-4 py-2 text-sm font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-700 disabled:opacity-50"
+            className="px-4 py-2 text-sm font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-700 disabled:opacity-50 mb-4"
           >
             Ara
           </button>
         </form>
       </div>
 
-      <div className={`bg-white border border-slate-200 rounded-xl overflow-hidden ${isPending ? 'opacity-60' : ''}`}>
+      <ListeKarti>
+      <div className={`${isPending ? 'opacity-60' : ''}`}>
         <div className="overflow-x-auto">
           {sekme === 'universite' && (
             <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-100 text-left">
-                  <th className="px-3 py-2.5 font-semibold text-slate-600">YÖK ID</th>
-                  <th className="px-3 py-2.5 font-semibold text-slate-600">Adı</th>
-                  <th className="px-3 py-2.5 font-semibold text-slate-600">Tür</th>
-                  <th className="px-3 py-2.5 font-semibold text-slate-600">İl</th>
-                </tr>
-              </thead>
+              <ListeBaslikSatiri>
+                <Th>YÖK ID</Th>
+                <Th>Adı</Th>
+                <Th>Tür</Th>
+                <Th>İl</Th>
+              </ListeBaslikSatiri>
               <tbody className="divide-y divide-slate-100">
                 {universiteler.length === 0 ? (
                   <tr>
@@ -211,14 +206,12 @@ export default function YokKatalogClient({
 
           {sekme === 'birim' && (
             <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-100 text-left">
-                  <th className="px-3 py-2.5 font-semibold text-slate-600">Üniversite</th>
-                  <th className="px-3 py-2.5 font-semibold text-slate-600">Birim</th>
-                  <th className="px-3 py-2.5 font-semibold text-slate-600">Tür</th>
-                  <th className="px-3 py-2.5 font-semibold text-slate-600">İl</th>
-                </tr>
-              </thead>
+              <ListeBaslikSatiri>
+                <Th>Üniversite</Th>
+                <Th>Birim</Th>
+                <Th>Tür</Th>
+                <Th>İl</Th>
+              </ListeBaslikSatiri>
               <tbody className="divide-y divide-slate-100">
                 {birimler.length === 0 ? (
                   <tr>
@@ -240,18 +233,16 @@ export default function YokKatalogClient({
 
           {sekme === 'program' && (
             <table className="w-full text-sm min-w-[960px]">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-100 text-left">
-                  <th className="px-3 py-2.5 font-semibold text-slate-600">Üniversite</th>
-                  <th className="px-3 py-2.5 font-semibold text-slate-600">Birim</th>
-                  <th className="px-3 py-2.5 font-semibold text-slate-600">Program</th>
-                  <th className="px-3 py-2.5 font-semibold text-slate-600">Düzey</th>
-                  <th className="px-3 py-2.5 font-semibold text-slate-600 whitespace-nowrap">Süre (yıl)</th>
-                  <th className="px-3 py-2.5 font-semibold text-slate-600">Puan</th>
-                  <th className="px-3 py-2.5 font-semibold text-slate-600">Dil</th>
-                  <th className="px-3 py-2.5 font-semibold text-slate-600">Kılavuz</th>
-                </tr>
-              </thead>
+              <ListeBaslikSatiri>
+                <Th>Üniversite</Th>
+                <Th>Birim</Th>
+                <Th>Program</Th>
+                <Th>Düzey</Th>
+                <Th className="whitespace-nowrap">Süre (yıl)</Th>
+                <Th>Puan</Th>
+                <Th>Dil</Th>
+                <Th>Kılavuz</Th>
+              </ListeBaslikSatiri>
               <tbody className="divide-y divide-slate-100">
                 {programlar.length === 0 ? (
                   <tr>
@@ -305,6 +296,7 @@ export default function YokKatalogClient({
           </div>
         </div>
       </div>
+      </ListeKarti>
     </div>
   )
 }

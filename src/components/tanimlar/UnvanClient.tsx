@@ -1,9 +1,27 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
+import { useMemo, useRef, useState, useTransition } from 'react'
 import Modal from '@/components/ui/Modal'
 import SutunAciklama from '@/components/ui/SutunAciklama'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
+import {
+  AramaKutusu,
+  BosSatir,
+  DurumBandi,
+  FormAltCubugu,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  SaltOkunurBandi,
+  SayfaBasligi,
+  SekmeCubugu,
+  SiraNoTh,
+  Th,
+  YeniKayitDugmesi,
+} from '@/components/ui/ListeSayfasi'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import { trNormalize } from '@/lib/turkce-search'
 import type { UnvanTopluSatir } from '@/app/(dashboard)/tanimlar/unvan/actions'
 import type { Tables } from '@/types/database'
@@ -75,7 +93,9 @@ function draftDegisti(u: Unvan, d: TopluDraft): boolean {
 }
 
 export default function UnvanClient({ data, onAdd, onUpdate, onToggle, onTopluKaydet }: Props) {
+  const router = useRouter()
   const saltOkunur = useTanimlarSaltOkunur()
+  const formRef = useRef<HTMLFormElement>(null)
   const [modalAcik, setModalAcik]    = useState(false)
   const [secili, setSecili]          = useState<Unvan | null>(null)
   const [sunuciHata, setSunuciHata]  = useState<string | null>(null)
@@ -84,6 +104,8 @@ export default function UnvanClient({ data, onAdd, onUpdate, onToggle, onTopluKa
   const [arama, setArama]            = useState('')
   const [sekme, setSekme]            = useState<'liste' | 'toplu'>('liste')
   const [toplu, setToplu]            = useState<Record<number, TopluDraft>>({})
+
+  useListeOtomatikYenile(router, { duraklat: modalAcik })
 
   const filtreli = useMemo(() => {
     const q = trNormalize(arama)
@@ -167,61 +189,42 @@ export default function UnvanClient({ data, onAdd, onUpdate, onToggle, onTopluKa
 
   return (
     <div>
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-        <h1 className="text-2xl font-bold text-slate-800">Unvan Tanımları</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          {!saltOkunur && sekme === 'toplu' && (
-            <button
-              type="button"
-              onClick={topluKaydet}
-              disabled={isPending}
-              className="px-4 py-2 text-sm font-medium text-white bg-emerald-700 rounded-lg hover:bg-emerald-600 disabled:opacity-50"
-            >
-              {isPending ? 'Kaydediliyor…' : 'Toplu Kaydet'}
-            </button>
-          )}
-          {!saltOkunur && (
-          <button
-            onClick={yeniEkle}
-            className="flex items-center gap-2 bg-slate-800 text-white text-sm px-4 py-2
-                       rounded-lg hover:bg-slate-700 transition-colors font-medium"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            Yeni Ekle
-          </button>
-          )}
-        </div>
-      </div>
-
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
-        <div className="inline-flex bg-slate-100 rounded-lg p-1">
+      <SayfaBasligi baslik="Unvan Tanımları">
+        {!saltOkunur && sekme === 'toplu' ? (
           <button
             type="button"
-            onClick={() => setSekme('liste')}
-            className={`px-4 py-1.5 text-sm rounded-md ${sekme === 'liste' ? 'bg-white shadow text-slate-800 font-medium' : 'text-slate-500 hover:text-slate-700'}`}
+            onClick={topluKaydet}
+            disabled={isPending}
+            className="inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 text-white hover:bg-emerald-600 disabled:opacity-50"
           >
-            Liste
+            {isPending ? 'Kaydediliyor…' : 'Toplu Kaydet'}
           </button>
-          {!saltOkunur && (
-            <button
-              type="button"
-              onClick={() => { setSekme('toplu'); setSunuciHata(null); setTopluMesaj(null) }}
-              className={`px-4 py-1.5 text-sm rounded-md ${sekme === 'toplu' ? 'bg-white shadow text-slate-800 font-medium' : 'text-slate-500 hover:text-slate-700'}`}
-            >
-              Toplu Güncelle
-            </button>
-          )}
-        </div>
-        <input
-          type="search"
-          value={arama}
-          onChange={e => setArama(e.target.value)}
-          placeholder="Unvan, kod veya sınıf ara…"
-          className="flex-1 min-w-[12rem] px-3 py-2 border border-slate-300 rounded-lg text-sm
-                     focus:outline-none focus:ring-2 focus:ring-slate-500"
+        ) : null}
+        {!saltOkunur ? <YeniKayitDugmesi onClick={yeniEkle} /> : null}
+      </SayfaBasligi>
+
+      {saltOkunur ? <SaltOkunurBandi /> : null}
+
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
+        <SekmeCubugu
+          sekmeler={
+            saltOkunur
+              ? [{ id: 'liste', etiket: 'Liste' }]
+              : [
+                  { id: 'liste', etiket: 'Liste' },
+                  { id: 'toplu', etiket: 'Toplu Güncelle' },
+                ]
+          }
+          aktif={sekme}
+          onChange={id => {
+            setSekme(id as 'liste' | 'toplu')
+            setSunuciHata(null)
+            setTopluMesaj(null)
+          }}
         />
+        <div className="flex-1 min-w-[12rem]">
+          <AramaKutusu value={arama} onChange={setArama} placeholder="Unvan, kod veya sınıf ara…" />
+        </div>
       </div>
 
       {sekme === 'toplu' && (
@@ -230,78 +233,71 @@ export default function UnvanClient({ data, onAdd, onUpdate, onToggle, onTopluKa
         </p>
       )}
 
-      {sunuciHata && (
-        <div className="mb-4 bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">
+      {sunuciHata ? (
+        <DurumBandi tur="hata" onKapat={() => setSunuciHata(null)}>
           {sunuciHata}
-        </div>
-      )}
-      {topluMesaj && (
-        <div className="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg p-3 text-sm">
-          {topluMesaj}
-        </div>
-      )}
+        </DurumBandi>
+      ) : null}
+      {topluMesaj ? <DurumBandi tur="basari">{topluMesaj}</DurumBandi> : null}
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <ListeKarti>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200">
-                <th className="text-left px-4 py-3 font-semibold text-slate-600 w-12">#</th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600 w-20">Kod</th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600">Unvan Adı</th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600 w-20">
-                  <SutunAciklama
-                    baslik="Sınıf"
-                    aciklama="Memuriyet sınıfı (GİH, TH, SHS…). Kazanç ve terfi kurallarında kullanılır."
-                  />
-                </th>
-                <th className="text-left px-4 py-3 font-semibold text-slate-600 w-28">
-                  <SutunAciklama
-                    baslik="Kadro Durumu"
-                    aciklama="Diğer, İdari veya Zorunlu. İdari: yönetmelik eki (IV) sayılı liste — idari personel kadro unvanları (GİH idari kadrolar). Sınıf (GİH/TH/…) ayrı sütundadır."
-                  />
-                </th>
-                <th className="text-center px-4 py-3 font-semibold text-slate-600 w-20">
-                  <SutunAciklama
-                    baslik="Arazi"
-                    aciklama="Arazi tazminatı var mı? Unvana bağlı arazi hakkı işareti."
-                  />
-                </th>
-                <th className="text-center px-4 py-3 font-semibold text-slate-600 w-24">
-                  <SutunAciklama
-                    baslik="Müdür mü?"
-                    aciklama="Birim amiri / harcama yetkilisi adayı müdür unvanı. Artık «adında müdürü geçen» demek yerine bu işaret kullanılır."
-                  />
-                </th>
-                <th className="text-center px-4 py-3 font-semibold text-slate-600 w-28">
-                  <SutunAciklama
-                    baslik="Destek/Yrd."
-                    aciklama="Destek veya yardımcı birim unvanı. Evet ise TH kariyerli müdüre +1300 yan ödeme eklenmez (kazanç kuralı)."
-                  />
-                </th>
-                <th className="text-right px-4 py-3 font-semibold text-slate-600 w-24">
-                  <SutunAciklama
-                    baslik="Katsayı"
-                    aciklama="Unvana bağlı katsayı alanı (varsa hesaplamalarda kullanılır)."
-                  />
-                </th>
-                <th className="text-center px-4 py-3 font-semibold text-slate-600 w-24">
-                  <SutunAciklama
-                    baslik="Durum"
-                    aciklama="Aktif unvanlar seçim listelerinde görünür; pasif olanlar kullanılmaz."
-                  />
-                </th>
-                <th className="text-right px-4 py-3 font-semibold text-slate-600 w-28">İşlem</th>
-              </tr>
-            </thead>
+            <ListeBaslikSatiri>
+              <SiraNoTh />
+              <Th className="w-20">Kod</Th>
+              <Th>Unvan Adı</Th>
+              <Th className="w-20">
+                <SutunAciklama
+                  baslik="Sınıf"
+                  aciklama="Memuriyet sınıfı (GİH, TH, SHS…). Kazanç ve terfi kurallarında kullanılır."
+                />
+              </Th>
+              <Th className="w-28">
+                <SutunAciklama
+                  baslik="Kadro Durumu"
+                  aciklama="Diğer, İdari veya Zorunlu. İdari: yönetmelik eki (IV) sayılı liste — idari personel kadro unvanları (GİH idari kadrolar). Sınıf (GİH/TH/…) ayrı sütundadır."
+                />
+              </Th>
+              <Th hiza="center" className="w-20">
+                <SutunAciklama
+                  baslik="Arazi"
+                  aciklama="Arazi tazminatı var mı? Unvana bağlı arazi hakkı işareti."
+                />
+              </Th>
+              <Th hiza="center" className="w-24">
+                <SutunAciklama
+                  baslik="Müdür mü?"
+                  aciklama="Birim amiri / harcama yetkilisi adayı müdür unvanı. Artık «adında müdürü geçen» demek yerine bu işaret kullanılır."
+                />
+              </Th>
+              <Th hiza="center" className="w-28">
+                <SutunAciklama
+                  baslik="Destek/Yrd."
+                  aciklama="Destek veya yardımcı birim unvanı. Evet ise TH kariyerli müdüre +1300 yan ödeme eklenmez (kazanç kuralı)."
+                />
+              </Th>
+              <Th hiza="right" className="w-24">
+                <SutunAciklama
+                  baslik="Katsayı"
+                  aciklama="Unvana bağlı katsayı alanı (varsa hesaplamalarda kullanılır)."
+                />
+              </Th>
+              <Th hiza="center" className="w-24">
+                <SutunAciklama
+                  baslik="Durum"
+                  aciklama="Aktif unvanlar seçim listelerinde görünür; pasif olanlar kullanılmaz."
+                />
+              </Th>
+              <IslemlerTh />
+            </ListeBaslikSatiri>
             <tbody className="divide-y divide-slate-100">
-              {filtreli.length === 0 && (
-                <tr>
-                  <td colSpan={11} className="text-center py-12 text-slate-400">
-                    {data.length === 0 ? 'Henüz unvan kaydı yok.' : 'Aramaya uyan unvan yok.'}
-                  </td>
-                </tr>
-              )}
+              {filtreli.length === 0 ? (
+                <BosSatir
+                  colSpan={11}
+                  metin={data.length === 0 ? 'Henüz unvan kaydı yok.' : 'Aramaya uyan unvan yok.'}
+                />
+              ) : null}
               {filtreli.map((u, i) => {
                 const d = topluDeger(u)
                 const degisti = sekme === 'toplu' && draftDegisti(u, d)
@@ -438,17 +434,13 @@ export default function UnvanClient({ data, onAdd, onUpdate, onToggle, onTopluKa
                       {u.aktif ? 'Aktif' : 'Pasif'}
                     </button>
                   </td>
-                  <td className="px-4 py-3 text-right">
-                    {!saltOkunur && sekme === 'liste' ? (
-                    <button
-                      onClick={() => duzenle(u)}
-                      className="text-sm text-slate-600 hover:text-slate-900 font-medium
-                                 px-3 py-1.5 rounded-lg hover:bg-slate-100 transition-colors"
-                    >
-                      Düzenle
-                    </button>
-                    ) : <span className="text-xs text-slate-400">—</span>}
-                  </td>
+                  {sekme === 'liste' ? (
+                    <IslemlerHucresi
+                      duzenle={saltOkunur ? undefined : { onClick: () => duzenle(u), title: 'Düzenle' }}
+                    />
+                  ) : (
+                    <td className="px-4 py-3 text-center text-xs text-slate-400">—</td>
+                  )}
                 </tr>
                 )
               })}
@@ -461,7 +453,7 @@ export default function UnvanClient({ data, onAdd, onUpdate, onToggle, onTopluKa
             {arama.trim() ? `${filtreli.length} / ${data.length} kayıt` : `Toplam ${data.length} kayıt`}
           </div>
         )}
-      </div>
+      </ListeKarti>
 
       <Modal
         open={modalAcik}
@@ -469,7 +461,7 @@ export default function UnvanClient({ data, onAdd, onUpdate, onToggle, onTopluKa
         title={secili ? 'Unvan Düzenle' : 'Yeni Unvan Ekle'}
         size="md"
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Sıra No</label>
@@ -596,22 +588,12 @@ export default function UnvanClient({ data, onAdd, onUpdate, onToggle, onTopluKa
             <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{sunuciHata}</p>
           )}
 
-          <div className="flex justify-end gap-3 pt-2">
-            <button
-              type="button" onClick={kapat}
-              className="px-4 py-2 text-sm font-medium text-slate-600 border border-slate-300
-                         rounded-lg hover:bg-slate-50 transition-colors"
-            >
-              İptal
-            </button>
-            <button
-              type="submit" disabled={isPending}
-              className="px-4 py-2 text-sm font-medium text-white bg-slate-800
-                         rounded-lg hover:bg-slate-700 transition-colors disabled:opacity-50"
-            >
-              {isPending ? 'Kaydediliyor…' : secili ? 'Güncelle' : 'Ekle'}
-            </button>
-          </div>
+          <FormAltCubugu
+            vazgec={{ onClick: kapat }}
+            kaydet={() => formRef.current?.requestSubmit()}
+            kaydetEtiket={isPending ? 'Kaydediliyor…' : secili ? 'Güncelle' : 'Kaydet'}
+            kaydediliyor={isPending}
+          />
         </form>
       </Modal>
     </div>

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, useTransition } from 'react'
 import { broadcastIntradaRefresh, useIntradaTabRefresh } from '@/lib/intrada-tab-sync'
 import Modal from '@/components/ui/Modal'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
+import { IslemlerHucresi, IslemlerTh } from '@/components/ui/ListeSayfasi'
 import { SaatGecmisDugmesi } from '@/components/ui/TabloIslemIkonlari'
 import TanimEkleListeGeriLink from '@/components/tanimlar/TanimEkleListeGeriLink'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
@@ -439,7 +440,7 @@ export default function KazancBilgiDetayClient({
                     {yanOdemeEtiket}
                   </th>
                   <th className="text-right px-2 py-3 font-semibold text-slate-600">SDS</th>
-                  <th className="text-right px-3 py-3 font-semibold text-slate-600 w-28">İşlem</th>
+                  <IslemlerTh />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -469,36 +470,30 @@ export default function KazancBilgiDetayClient({
                       )}
                       <td className="px-2 py-2.5 text-right tabular-nums text-xs">{r0.yan_odeme ?? '—'}</td>
                       <td className="px-2 py-2.5 text-right tabular-nums text-xs">{r0.sds_orani ?? '—'}</td>
-                      <td className="px-3 py-2.5 text-right">
-                        <div className="flex justify-end items-center gap-1">
-                          <SaatGecmisDugmesi
-                            sayi={tanimKazancGrupAuditLoglari(grup, auditLoglarByRefId).length}
-                            onClick={() => setGecmisGrup(grup)}
-                          />
-                          {!saltOkunur && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => {
+                      <IslemlerHucresi
+                        gecmis={{
+                          sayi: tanimKazancGrupAuditLoglari(grup, auditLoglarByRefId).length,
+                          onClick: () => setGecmisGrup(grup),
+                        }}
+                        duzenle={
+                          saltOkunur
+                            ? undefined
+                            : {
+                                onClick: () => {
                                   setHata(null)
                                   setDuzenleGrup(grup)
-                                }}
-                                className="text-sky-600 hover:text-sky-800 text-xs font-medium px-1"
-                              >
-                                Düzenle
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isPending}
-                                onClick={() => grupSil(grup)}
-                                className="text-red-600 hover:text-red-800 text-xs font-medium px-1"
-                              >
-                                Sil
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </td>
+                                },
+                              }
+                        }
+                        sil={
+                          saltOkunur
+                            ? undefined
+                            : {
+                                onClick: () => grupSil(grup),
+                                disabled: isPending,
+                              }
+                        }
+                      />
                     </tr>
                   )
                 })}

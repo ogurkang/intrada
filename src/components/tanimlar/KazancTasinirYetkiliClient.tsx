@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
-import { KalemDuzenleDugmesi, SaatGecmisDugmesi, CopKutusuSilDugmesi } from '@/components/ui/TabloIslemIkonlari'
+import { IslemlerHucresi, IslemlerTh } from '@/components/ui/ListeSayfasi'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
 import {
   tanimKazancTasinirAuditDegerGoster,
@@ -77,7 +77,7 @@ export default function KazancTasinirYetkiliClient({ data, auditLoglarByRefId = 
               <th className="text-left px-5 py-3 font-semibold text-slate-600 w-20">Sıra No</th>
               <th className="text-left px-5 py-3 font-semibold text-slate-600">Taşınır Görevi</th>
               <th className="text-left px-5 py-3 font-semibold text-slate-600 w-40">Puan</th>
-              <th className="text-right px-5 py-3 font-semibold text-slate-600 w-32">İşlem</th>
+              <IslemlerTh />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -93,26 +93,30 @@ export default function KazancTasinirYetkiliClient({ data, auditLoglarByRefId = 
                 <td className="px-5 py-3 text-slate-500 tabular-nums">{i + 1}</td>
                 <td className="px-5 py-3 font-medium text-slate-800">{row.gorev_adi}</td>
                 <td className="px-5 py-3 tabular-nums text-slate-700">{row.tutar?.trim() || '—'}</td>
-                <td className="px-5 py-3">
-                  <div className="flex justify-end items-center gap-1">
-                    <SaatGecmisDugmesi
-                      sayi={(auditLoglarByRefId[String(row.id)] ?? []).length}
-                      onClick={() => setGecmisRefId(String(row.id))}
-                    />
-                    {!saltOkunur && (
-                      <>
-                        <KalemDuzenleDugmesi
-                          onClick={() => {
+                <IslemlerHucresi
+                  gecmis={{
+                    sayi: (auditLoglarByRefId[String(row.id)] ?? []).length,
+                    onClick: () => setGecmisRefId(String(row.id)),
+                  }}
+                  duzenle={
+                    saltOkunur
+                      ? undefined
+                      : {
+                          onClick: () => {
                             setSunuciHata(null)
                             setDuzenleSatir(row)
-                          }}
-                          disabled={isPending}
-                        />
-                        <CopKutusuSilDugmesi onClick={() => sil(row)} disabled={isPending} />
-                      </>
-                    )}
-                  </div>
-                </td>
+                          },
+                        }
+                  }
+                  sil={
+                    saltOkunur
+                      ? undefined
+                      : {
+                          onClick: () => sil(row),
+                          disabled: isPending,
+                        }
+                  }
+                />
               </tr>
             ))}
           </tbody>

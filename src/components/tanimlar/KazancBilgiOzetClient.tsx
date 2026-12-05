@@ -6,6 +6,18 @@ import { useRouter } from 'next/navigation'
 import { unvanSinifiThMi, unvanYanOdemeBilgisayarMi, YAN_ODEME_ARTI5_ETIKET, YAN_ODEME_EKSI5_ETIKET, YAN_ODEME_BILGISAYARLI_ETIKET, YAN_ODEME_BILGISAYARSIZ_ETIKET } from '@/lib/kazanc-yan-odeme'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
 import KazancTasinirYetkiliClient from '@/components/tanimlar/KazancTasinirYetkiliClient'
+import {
+  AramaKutusu,
+  BosSatir,
+  ListeBaslikSatiri,
+  ListeKarti,
+  SaltOkunurBandi,
+  SayfaBasligi,
+  SiraNoTh,
+  Th,
+  YeniKayitDugmesi,
+} from '@/components/ui/ListeSayfasi'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import { trNormalize } from '@/lib/turkce-search'
 import type { Tables } from '@/types/database'
 
@@ -40,6 +52,8 @@ export default function KazancBilgiOzetClient({
   const saltOkunur = useTanimlarSaltOkunur()
   const [arama, setArama] = useState('')
 
+  useListeOtomatikYenile(router)
+
   const filtreli = useMemo(() => {
     const q = trNormalize(arama)
     if (!q) return satirlar
@@ -50,17 +64,16 @@ export default function KazancBilgiOzetClient({
 
   return (
     <div>
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Kazanç Bilgileri</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            {aktifSekme === 'tasinir'
-              ? 'Taşınır görevi kazanç puanlarını tanımlayın.'
-              : 'Kadroda personeli olan ünvanlar listelenir. Satıra tıklayarak puan tanımlarını düzenleyin.'}
-          </p>
-        </div>
+      <SayfaBasligi
+        baslik="Kazanç Bilgileri"
+        aciklama={
+          aktifSekme === 'tasinir'
+            ? 'Taşınır görevi kazanç puanlarını tanımlayın.'
+            : 'Kadroda personeli olan ünvanlar listelenir. Satıra tıklayarak puan tanımlarını düzenleyin.'
+        }
+      >
         {aktifSekme === 'kadro' ? (
-          <div className="flex flex-wrap gap-2 shrink-0">
+          <div className="flex flex-wrap gap-2">
             <Link
               href="/tanimlar/kazanc-bilgi/personel-kural"
               className="text-sm font-medium border border-indigo-300 bg-indigo-50 text-indigo-900 px-4 py-2 rounded-lg hover:bg-indigo-100 shadow-sm"
@@ -80,24 +93,14 @@ export default function KazancBilgiOzetClient({
               Tanımdan sapan personel
             </Link>
           </div>
-        ) : (
-          !saltOkunur && (
-            <Link
-              href="/tanimlar/kazanc-bilgi/tasinir/ekle"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 bg-slate-800 text-white text-sm px-4 py-2 rounded-lg hover:bg-slate-700 transition-colors font-medium shrink-0"
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-              </svg>
-              Tanım Ekle
-            </Link>
-          )
-        )}
-      </div>
+        ) : !saltOkunur ? (
+          <YeniKayitDugmesi etiket="Tanım Ekle" href="/tanimlar/kazanc-bilgi/tasinir/ekle" yeniSekme />
+        ) : null}
+      </SayfaBasligi>
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      {saltOkunur ? <SaltOkunurBandi /> : null}
+
+      <ListeKarti>
         <div className="border-b border-slate-200 overflow-x-auto bg-slate-50/80">
           <div className="flex min-w-max p-1.5 gap-1.5">
             <Link
@@ -134,34 +137,19 @@ export default function KazancBilgiOzetClient({
             </p>
           ) : (
             <>
-            <div className="px-4 py-3 border-b border-slate-100">
-              <input
-                type="search"
-                value={arama}
-                onChange={e => setArama(e.target.value)}
-                placeholder="Unvan, sınıf veya eğitim ara…"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm
-                           focus:outline-none focus:ring-2 focus:ring-slate-500"
-              />
+            <div className="px-4 pt-3">
+              <AramaKutusu value={arama} onChange={setArama} placeholder="Unvan, sınıf veya eğitim ara…" />
             </div>
             <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200">
-                  <th className="text-left px-4 py-3 font-semibold text-slate-600 w-14">Sıra No</th>
-                  <th className="text-left px-4 py-3 font-semibold text-slate-600">Sınıf</th>
-                  <th className="text-left px-4 py-3 font-semibold text-slate-600">Unvan</th>
-                  <th className="text-left px-4 py-3 font-semibold text-slate-600 min-w-[14rem]">Eğitim Bilgileri</th>
-                  <th className="text-left px-4 py-3 font-semibold text-slate-600 min-w-[18rem]">Puanlar</th>
-                </tr>
-              </thead>
+              <ListeBaslikSatiri>
+                <SiraNoTh />
+                <Th>Sınıf</Th>
+                <Th>Unvan</Th>
+                <Th className="min-w-[14rem]">Eğitim Bilgileri</Th>
+                <Th className="min-w-[18rem]">Puanlar</Th>
+              </ListeBaslikSatiri>
               <tbody className="divide-y divide-slate-100">
-                {filtreli.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="text-center py-10 text-slate-400">
-                      Aramaya uyan unvan yok.
-                    </td>
-                  </tr>
-                )}
+                {filtreli.length === 0 ? <BosSatir colSpan={5} metin="Aramaya uyan unvan yok." /> : null}
                 {filtreli.map((s, i) => (
                   <tr
                     key={s.unvan_id}
@@ -204,7 +192,7 @@ export default function KazancBilgiOzetClient({
             </>
           )}
         </div>
-      </div>
+      </ListeKarti>
     </div>
   )
 }
