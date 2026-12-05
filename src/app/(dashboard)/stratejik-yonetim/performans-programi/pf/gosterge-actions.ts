@@ -5,13 +5,14 @@ import { createClient } from '@/lib/supabase/server'
 import { ppOturum } from '@/lib/pp-erisim'
 import { ppSatirLogYaz } from '@/lib/pp-satir-log'
 import { PP_BIRIMLER } from '@/lib/pp-iliski'
+import { schemaGapClient, type SchemaGapClient } from '@/lib/supabase/schema-gap-client'
 import type { PpOdenekKalem } from './odenek-actions'
 
 function dolu(k: PpOdenekKalem) {
   return [k.t1Butce, k.t1Haziran, k.t1YilSonu, k.tButce, k.t1Tahmin, k.t2Tahmin].some(n => n != null)
 }
 
-async function sonrakiGostergeSira(sb: { from: (t: string) => any }, faaliyetId: number): Promise<number> {
+async function sonrakiGostergeSira(sb: SchemaGapClient, faaliyetId: number): Promise<number> {
   const { data } = await sb
     .from('performans_programi_pf_gosterge')
     .select('sira_no')
@@ -50,14 +51,14 @@ export async function ppPfGostergeFormKaydet(
 
   const supabase = await createClient()
   if (!(await ppOturum(supabase))) return { hata: 'Oturum gerekli.' }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const sb = supabase as any
+  const sb = schemaGapClient(supabase)
 
-  const { data: faaliyet } = await sb
+  const { data: faaliyetRaw } = await sb
     .from('performans_programi_pf_faaliyet')
     .select('id, bag_id')
     .eq('id', girdi.faaliyetId)
     .maybeSingle()
+  const faaliyet = faaliyetRaw as { id: number; bag_id: number } | null
   if (!faaliyet) return { hata: 'Faaliyet bulunamadı.' }
   const bagId = Number(faaliyet.bag_id)
 
@@ -111,8 +112,7 @@ export async function ppPfGostergeOdenekKaydet(
   if (!Number.isFinite(pfGostergeId)) return { hata: 'Gösterge bulunamadı.' }
   const supabase = await createClient()
   if (!(await ppOturum(supabase))) return { hata: 'Oturum gerekli.' }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const sb = supabase as any
+  const sb = schemaGapClient(supabase)
   const { data: gostergeVar } = await sb
     .from('performans_programi_pf_gosterge')
     .select('id')
@@ -173,8 +173,7 @@ export async function ppPfGostergeSil(
 ): Promise<{ hata?: string }> {
   const supabase = await createClient()
   if (!(await ppOturum(supabase))) return { hata: 'Oturum gerekli.' }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const sb = supabase as any
+  const sb = schemaGapClient(supabase)
   const { count, error: sayHata } = await sb
     .from('performans_programi_pf_odenek')
     .select('id', { count: 'exact', head: true })

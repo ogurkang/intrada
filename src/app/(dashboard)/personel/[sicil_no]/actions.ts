@@ -253,11 +253,13 @@ export async function calisanGuncelle(
   const alanlarYurutsuz = Object.keys(CALISAN_ALAN_ETIKETLERI)
     .filter(k => k !== 'yuruttugu_unvan_id')
     .join(', ')
-  let { data: oncekiCalisan, error: oncekiErr } = await supabase
+  const oncekiIlk = await supabase
     .from('calisan')
     .select(tumAlanlar)
     .eq('sicil_no', sicil_no)
     .maybeSingle()
+  let oncekiCalisan = oncekiIlk.data
+  const oncekiErr = oncekiIlk.error
   if (yuruttuguUnvanKolonuYokMu(oncekiErr?.message)) {
     const tekrar = await supabase
       .from('calisan')

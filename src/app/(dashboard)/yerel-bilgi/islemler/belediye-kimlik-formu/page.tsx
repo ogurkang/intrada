@@ -2,34 +2,51 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import BelediyeKimlikFormuListeClient from '@/components/yerel-bilgi/BelediyeKimlikFormuListeClient'
+import { schemaGapClient } from '@/lib/supabase/schema-gap-client'
 
 export const dynamic = 'force-dynamic'
+
+type KimlikListeSatir = {
+  id: number
+  sira_no: number | null
+  form_adi: string | null
+  kayit_tarihi: string | null
+  islem_yapan: string | null
+  aktif: boolean | null
+}
+
+type AppProfilSatir = {
+  id: string
+  kullanici_adi: string | null
+}
 
 export default async function BelediyeKimlikFormuPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const sb = supabase as any
-  const { data, error } = await sb
+  const sb = schemaGapClient(supabase)
+  const { data: dataRaw, error } = await sb
     .from('yerel_bilgi_belediye_kimlik_formu')
     .select('id, sira_no, form_adi, kayit_tarihi, islem_yapan, aktif')
     .order('sira_no', { ascending: true })
-  const aktifVar = (data ?? []).some((r: any) => Boolean(r.aktif))
+  const data = (dataRaw ?? []) as KimlikListeSatir[]
+  const aktifVar = data.some(r => Boolean(r.aktif))
 
   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
   const islemYapanIds = Array.from(
-    new Set((data ?? []).map((r: any) => String(r.islem_yapan ?? '').trim()).filter((v: string) => uuidRegex.test(v))),
+    new Set(data.map(r => String(r.islem_yapan ?? '').trim()).filter((v: string) => uuidRegex.test(v))),
   )
   const profilMap = new Map<string, string>()
   if (islemYapanIds.length > 0) {
-    const { data: profiller } = await sb
+    const { data: profillerRaw } = await supabase
       .from('app_profiles')
       .select('id, kullanici_adi')
       .in('id', islemYapanIds)
-    for (const p of profiller ?? []) {
-      const id = String((p as any).id ?? '').trim()
-      const ad = String((p as any).kullanici_adi ?? '').trim()
+    const profiller = (profillerRaw ?? []) as AppProfilSatir[]
+    for (const p of profiller) {
+      const id = String(p.id ?? '').trim()
+      const ad = String(p.kullanici_adi ?? '').trim()
       if (id && ad) profilMap.set(id, ad)
     }
   }
@@ -69,7 +86,7 @@ export default async function BelediyeKimlikFormuPage() {
       )}
 
       <BelediyeKimlikFormuListeClient
-        rows={(data ?? []).map((r: any) => ({
+        rows={data.map(r => ({
           id: Number(r.id),
           sira_no: r.sira_no ?? null,
           form_adi: r.form_adi ?? null,

@@ -53,7 +53,7 @@ export default async function GorevTuruneGoreCalisanPage() {
         : [...rows].sort((a, b) => kadroBaslangic(b).localeCompare(kadroBaslangic(a)))[0]
     if (hedef) {
       mudurlukBySicil.set(sicil, String(hedef.kadro_mudurlugu ?? hedef.gorev_mudurlugu ?? '').trim())
-      statuBySicil.set(sicil, String((hedef as any).statu ?? '').trim())
+      statuBySicil.set(sicil, String(hedef.statu ?? '').trim())
     }
   }
 

@@ -6,6 +6,7 @@ import { getAppAccess } from '@/lib/app-access'
 import { stratejikYoneticiMi } from '@/lib/pp-erisim'
 import { getKullaniciGorevMudurlukleri } from '@/lib/kullanici-mudurluk'
 import { ppSatirLogYaz } from '@/lib/pp-satir-log'
+import type { SchemaGapClient } from '@/lib/supabase/schema-gap-client'
 
 async function sonrakiSira(sb: { from: (t: string) => { select: (c: string) => { eq: (k: string, v: number) => Promise<{ data: { sira_no: number | null }[] | null }> } } }, tablo: string, kolon: string, deger: number) {
   const { data } = await sb.from(tablo).select('sira_no').eq(kolon, deger)
@@ -13,7 +14,7 @@ async function sonrakiSira(sb: { from: (t: string) => { select: (c: string) => {
   return (nolar.length ? Math.max(...nolar) : 0) + 1
 }
 
-async function siraSikistir(sb: { from: (t: string) => any }, tablo: string, kolon: string, deger: number) {
+async function siraSikistir(sb: SchemaGapClient, tablo: string, kolon: string, deger: number) {
   const { data } = await sb.from(tablo).select('id').eq(kolon, deger).order('sira_no').order('id')
   const satirlar = (data ?? []) as { id: number }[]
   for (let i = 0; i < satirlar.length; i += 1) {

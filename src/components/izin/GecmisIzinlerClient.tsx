@@ -261,7 +261,7 @@ export default function GecmisIzinlerClient() {
           </div>
         ) : null}
         <p className="text-xs text-slate-500 mt-1">
-          * Gün: Excel'de sütun yoksa ayrılış – başlama farkından takvim günü olarak hesaplanır.
+          * Gün: Excel&apos;de sütun yoksa ayrılış – başlama farkından takvim günü olarak hesaplanır.
         </p>
         {hata ? <p className="text-xs text-red-600 mt-1">{hata}</p> : null}
       </div>

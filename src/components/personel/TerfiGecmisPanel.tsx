@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import type { Tables } from '@/types/database'
 import { terfiAuditDegerGoster, terfiAuditDiffSatirlari } from '@/lib/terfi-audit'
 
@@ -22,16 +22,14 @@ function islemBadgeClass(islem: string): string {
   return 'bg-slate-100 text-slate-700'
 }
 
-export default function TerfiGecmisPanel({ acik, onKapat, auditLoglar, baslik }: Props) {
+export default function TerfiGecmisPanel(props: Props) {
+  if (!props.acik) return null
+  return <TerfiGecmisPanelAcik {...props} />
+}
+
+function TerfiGecmisPanelAcik({ onKapat, auditLoglar, baslik }: Props) {
   const [acikSatirId, setAcikSatirId] = useState<number | null>(null)
   const [search, setSearch] = useState('')
-
-  useEffect(() => {
-    if (!acik) {
-      setAcikSatirId(null)
-      setSearch('')
-    }
-  }, [acik])
 
   const filtreli = useMemo(() => {
     const q = search.trim().toLocaleLowerCase('tr-TR')
@@ -43,8 +41,6 @@ export default function TerfiGecmisPanel({ acik, onKapat, auditLoglar, baslik }:
       return actor.includes(q) || ozet.includes(q) || islem.includes(q)
     })
   }, [auditLoglar, search])
-
-  if (!acik) return null
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

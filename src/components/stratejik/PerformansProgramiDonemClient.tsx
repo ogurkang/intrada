@@ -1,10 +1,25 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
 import PpEkranBilgi from '@/components/stratejik/PpEkranBilgi'
+import {
+  AramaKutusu,
+  ExcelDugmesi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  Sayfalama,
+  SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
+  Th,
+} from '@/components/ui/ListeSayfasi'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 
 export interface PpDonem {
   id: number
@@ -32,7 +47,56 @@ function tarihAralik(baslangic: string, bitis: string) {
 }
 
 export default function PerformansProgramiDonemClient({ donemler, hizli }: Props) {
+  const router = useRouter()
   const [acikYil, setAcikYil] = useState<number | null>(null)
+  const [arama, setArama] = useState('')
+  const [siralama, setSiralama] = useState<'donem_adi' | 'aralik'>('donem_adi')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
+
+  useListeOtomatikYenile(router, { duraklat: acikYil != null })
+
+  const filtreli = useMemo(() => {
+    const q = arama.trim().toLocaleLowerCase('tr-TR')
+    let list = [...donemler]
+    if (q) {
+      list = list.filter(
+        d =>
+          d.donem_adi.toLocaleLowerCase('tr-TR').includes(q) ||
+          String(d.yil).includes(q),
+      )
+    }
+    return list.sort((a, b) => {
+      const cmp =
+        siralama === 'aralik'
+          ? String(a.baslangic_tarihi).localeCompare(String(b.baslangic_tarihi))
+          : a.donem_adi.localeCompare(b.donem_adi, 'tr')
+      return yon === 'asc' ? cmp : -cmp
+    })
+  }, [donemler, arama, siralama, yon])
+
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
+
+  function excelIndir() {
+    listeCsvIndir(
+      'pp-donemler',
+      ['Dönem', 'Aralık', 'Yıl'],
+      filtreli.map(d => [d.donem_adi, tarihAralik(d.baslangic_tarihi, d.bitis_tarihi), String(d.yil)]),
+    )
+  }
+
+  function siralamaDegistir(k: 'donem_adi' | 'aralik') {
+    if (siralama === k) setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSiralama(k)
+      setYon('asc')
+    }
+    setSayfa(1)
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
@@ -46,32 +110,42 @@ export default function PerformansProgramiDonemClient({ donemler, hizli }: Props
           </div>
           <p className="text-sm text-slate-500 mt-1">Stratejik plan dönemlerine göre performans programı kaydı oluşturabilirsiniz.</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <ExcelDugmesi onClick={excelIndir} />
+          <PdfDugmesi onClick={listeYazdir} />
+        </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <AramaKutusu value={arama} onChange={v => { setArama(v); setSayfa(1) }} placeholder="Dönem adı veya yıl ara…" />
+
+      <ListeKarti>
         <div className="overflow-x-auto">
           <table className="w-full text-sm min-w-[760px]">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200">
-                <th className="px-4 py-3 text-center w-20">Sıra No</th>
-                <th className="px-4 py-3 text-left">Dönem Adı</th>
-                <th className="px-4 py-3 text-left">Dönem Aralığı</th>
-                <th className="px-4 py-3 text-center w-56">İşlemler</th>
-              </tr>
-            </thead>
+            <ListeBaslikSatiri>
+              <SiraNoTh />
+              <SiralanabilirTh aktif={siralama === 'donem_adi'} yon={yon} onClick={() => siralamaDegistir('donem_adi')}>
+                Dönem Adı
+              </SiralanabilirTh>
+              <SiralanabilirTh aktif={siralama === 'aralik'} yon={yon} onClick={() => siralamaDegistir('aralik')}>
+                Dönem Aralığı
+              </SiralanabilirTh>
+              <Th className="text-center w-24">Yıl</Th>
+              <IslemlerTh />
+            </ListeBaslikSatiri>
             <tbody className="divide-y divide-slate-100">
-              {donemler.length === 0 ? (
+              {sayfaSatirlari.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-12 text-center text-slate-500">
+                  <td colSpan={5} className="px-4 py-12 text-center text-slate-500">
                     Kayıtlı dönem bulunamadı.
                   </td>
                 </tr>
               ) : (
-                donemler.map((d, i) => (
+                sayfaSatirlari.map((d, i) => (
                   <tr key={d.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 text-center text-slate-600">{i + 1}</td>
+                    <td className="px-4 py-3 text-center text-slate-600">{(guvenliSayfa - 1) * sayfaBoyutu + i + 1}</td>
                     <td className="px-4 py-3 font-medium text-slate-800">{d.donem_adi}</td>
                     <td className="px-4 py-3 text-slate-600">{tarihAralik(d.baslangic_tarihi, d.bitis_tarihi)}</td>
+                    <td className="px-4 py-3 text-center text-slate-600">{d.yil}</td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-center gap-2">
                         <Link
@@ -102,7 +176,17 @@ export default function PerformansProgramiDonemClient({ donemler, hizli }: Props
             </tbody>
           </table>
         </div>
-      </div>
+      </ListeKarti>
+
+      <Sayfalama
+        sayfa={guvenliSayfa}
+        toplamSayfa={toplamSayfa}
+        sayfaBoyutu={sayfaBoyutu}
+        toplamKayit={filtreli.length}
+        onSayfa={setSayfa}
+        onBoyut={v => { setSayfaBoyutu(v); setSayfa(1) }}
+      />
+
       <HizliErisim
         key={acikYil ?? 0}
         yil={acikYil}

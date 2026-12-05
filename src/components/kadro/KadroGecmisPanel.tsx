@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import type { Tables } from '@/types/database'
 import { kadroAuditDegerGoster, kadroAuditDiffSatirlari } from '@/lib/kadro-audit'
 
@@ -21,16 +21,14 @@ function islemBadgeClass(islem: string): string {
   return 'bg-slate-100 text-slate-700'
 }
 
-export default function KadroGecmisPanel({ acik, onKapat, auditLoglar, adMap }: Props) {
+export default function KadroGecmisPanel(props: Props) {
+  if (!props.acik) return null
+  return <KadroGecmisPanelAcik {...props} />
+}
+
+function KadroGecmisPanelAcik({ onKapat, auditLoglar, adMap }: Props) {
   const [acikSatirId, setAcikSatirId] = useState<number | null>(null)
   const [search, setSearch] = useState('')
-
-  useEffect(() => {
-    if (!acik) {
-      setAcikSatirId(null)
-      setSearch('')
-    }
-  }, [acik])
 
   const filtreli = useMemo(() => {
     const q = search.trim().toLocaleLowerCase('tr-TR')
@@ -42,8 +40,6 @@ export default function KadroGecmisPanel({ acik, onKapat, auditLoglar, adMap }: 
       return actor.includes(q) || ozet.includes(q) || islem.includes(q)
     })
   }, [auditLoglar, search])
-
-  if (!acik) return null
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

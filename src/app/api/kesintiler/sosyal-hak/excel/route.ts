@@ -25,6 +25,7 @@ import {
 } from '@/lib/sosyal-hak-izy-hesap'
 import { RMY_IZIN_TURLERI } from '@/lib/kesintiler-kadro'
 import { applyGridBorders, mergeSatir } from '@/lib/kesintiler-excel'
+import { schemaGapClient, type SchemaGapClient } from '@/lib/supabase/schema-gap-client'
 function tarih(t: string | null | undefined) {
   if (!t) return '—'
   return new Date(t).toLocaleDateString('tr-TR')
@@ -84,9 +85,8 @@ function sortle(arr: LeafRow[]) {
  * Dönem zinciri kırılan (önceki modül döneminde tam işlenmiş, SD=0) izinler için fallback:
  * globalCurId döneminin perspektifinden OD/K/SD hesaplanır.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function hesaplaModul(
-  supabase: any,
+  supabase: SchemaGapClient,
   modul: Modul,
   siraNoList: string[],
   izinlerByTip: LeafRow[],
@@ -103,8 +103,7 @@ async function hesaplaModul(
   const { donem: donemTablo, secim: secimTablo } = MODUL_TABLOLAR[modul]
 
   /* ── Modül dönemleri ────────────────────────────────────────────── */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const db = supabase as any
+  const db = supabase
   const { data: tumDonemlerRaw } = await db
     .from(donemTablo)
     .select('id, baslangic_tarihi, bitis_tarihi')
@@ -163,8 +162,7 @@ async function hesaplaModul(
   /* ── İzin verileri (modülün tur filtresine göre) ─────────────────── */
   const turFiltre = MODUL_TUR_FILTRE[modul]
   type IzinDbRow = { sira_no: string | null; sicil_no: string | null; tur: string | null; ayrilis: string | null; baslama: string | null; gun: number | null }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let izinQuery: any = db
+  let izinQuery = db
     .from('izin_hareketleri')
     .select('sira_no, sicil_no, tur, ayrilis, baslama, gun')
     .in('sira_no', siraNoList)
@@ -179,9 +177,13 @@ async function hesaplaModul(
   const unvanMap: Record<string, string> = {}
   if (siciller.length > 0) {
     const { data: cal } = await db.from('calisan').select('sicil_no, ad_soyad').in('sicil_no', siciller)
-    ;(cal ?? []).forEach((c: { sicil_no: string | null; ad_soyad: string | null }) => { if (c.sicil_no) adMap[c.sicil_no] = c.ad_soyad ?? c.sicil_no })
+    ;((cal ?? []) as { sicil_no: string | null; ad_soyad: string | null }[]).forEach(c => {
+      if (c.sicil_no) adMap[c.sicil_no] = c.ad_soyad ?? c.sicil_no
+    })
     const { data: kad } = await db.from('personel_kadro_ozet').select('sicil_no, kadro_unvani').in('sicil_no', siciller)
-    ;(kad ?? []).forEach((k: { sicil_no: string | null; kadro_unvani: string | null }) => { if (k.sicil_no) unvanMap[k.sicil_no] = k.kadro_unvani ?? '' })
+    ;((kad ?? []) as { sicil_no: string | null; kadro_unvani: string | null }[]).forEach(k => {
+      if (k.sicil_no) unvanMap[k.sicil_no] = k.kadro_unvani ?? ''
+    })
   }
   for (const r of izinlerByTip) {
     if (!adMap[r.sicil_no]    && r.ad_soyad) adMap[r.sicil_no]    = r.ad_soyad
@@ -236,11 +238,11 @@ async function hesaplaModul(
           const missing = extraSiciller.filter(s => !adMap[s])
           if (missing.length > 0) {
             const { data: calExtra } = await db.from('calisan').select('sicil_no, ad_soyad').in('sicil_no', missing)
-            ;(calExtra ?? []).forEach((c: { sicil_no: string | null; ad_soyad: string | null }) => {
+            ;((calExtra ?? []) as { sicil_no: string | null; ad_soyad: string | null }[]).forEach(c => {
               if (c.sicil_no) adMap[c.sicil_no] = c.ad_soyad ?? c.sicil_no
             })
             const { data: kadExtra } = await db.from('personel_kadro_ozet').select('sicil_no, kadro_unvani').in('sicil_no', missing)
-            ;(kadExtra ?? []).forEach((k: { sicil_no: string | null; kadro_unvani: string | null }) => {
+            ;((kadExtra ?? []) as { sicil_no: string | null; kadro_unvani: string | null }[]).forEach(k => {
               if (k.sicil_no) unvanMap[k.sicil_no] = k.kadro_unvani ?? ''
             })
           }
@@ -306,7 +308,12 @@ async function hesaplaModul(
     const bakiyeBefore = isRH ? (annualMap.get(sn) ?? 0) : 0
     const annualRB     = isRH ? bakiyeBefore + toplam : 0
 
-    let od = 0, r = 0, rr = 0, hr = 0, kes = 0, sd = 0
+    const od = 0
+    const kes = 0
+    const sd = 0
+    let r = 0
+    let rr = 0
+    let hr = 0
     if (isRH) {
       if (iv.tur === 'Heyet Raporu') hr = toplam
       else r = toplam
@@ -498,9 +505,9 @@ export async function GET(request: NextRequest) {
     const izyLeaf = leafRows.filter(r => r.tip === 'izy')
 
     ;[rmySatirMap, ivySatirMap, izySatirMap] = await Promise.all([
-      hesaplaModul(supabase, 'rmy', rmySiraNoList, rmyLeaf, tatiller, donem.baslangic_tarihi, donem.bitis_tarihi, donemId),
-      hesaplaModul(supabase, 'ivy', ivySiraNoList, ivyLeaf, tatiller, donem.baslangic_tarihi, donem.bitis_tarihi, donemId),
-      hesaplaModul(supabase, 'izy', izySiraNoList, izyLeaf, tatiller, donem.baslangic_tarihi, donem.bitis_tarihi, donemId),
+      hesaplaModul(schemaGapClient(supabase), 'rmy', rmySiraNoList, rmyLeaf, tatiller, donem.baslangic_tarihi, donem.bitis_tarihi, donemId),
+      hesaplaModul(schemaGapClient(supabase), 'ivy', ivySiraNoList, ivyLeaf, tatiller, donem.baslangic_tarihi, donem.bitis_tarihi, donemId),
+      hesaplaModul(schemaGapClient(supabase), 'izy', izySiraNoList, izyLeaf, tatiller, donem.baslangic_tarihi, donem.bitis_tarihi, donemId),
     ])
   }
 

@@ -1,12 +1,26 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { ppPfGostergeSil } from '@/app/(dashboard)/stratejik-yonetim/performans-programi/pf/gosterge-actions'
-import { CopKutusuSilDugmesi } from '@/components/ui/TabloIslemIkonlari'
 import PpSatirSaat from '@/components/stratejik/PpSatirSaat'
 import Modal from '@/components/ui/Modal'
 import { ppParaYaz } from '@/lib/pp-iliski'
+import {
+  AramaKutusu,
+  BosListeCta,
+  ExcelDugmesi,
+  GeriDugmesi,
+  IslemlerHucresi,
+  ListeKarti,
+  PdfDugmesi,
+  SayfaBasligi,
+  Sayfalama,
+  SilOnayIcerik,
+  YeniKayitDugmesi,
+} from '@/components/ui/ListeSayfasi'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 
 export type PpMaliyetToplam = {
   t1Butce: number
@@ -69,36 +83,73 @@ export default function PpPfGostergeListeClient({
   const router = useRouter()
   const [bekliyor, start] = useTransition()
   const [gorunen, setGorunen] = useState<PpPfGostergeListeSatir | null>(null)
+  const [silAday, setSilAday] = useState<PpPfGostergeListeSatir | null>(null)
+  const [arama, setArama] = useState('')
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
 
-  function sil(s: PpPfGostergeListeSatir) {
+  useListeOtomatikYenile(router, { duraklat: gorunen != null || silAday != null })
+
+  const yeniHref = `/stratejik-yonetim/performans-programi/pf/${faaliyetId}/gosterge/yeni`
+  const geriHref = `/stratejik-yonetim/performans-programi/pf/${faaliyetId}`
+
+  function silOnay(s: PpPfGostergeListeSatir) {
     const tutarVar = Object.values(s.maliyet).some(n => n > 0)
     if (tutarVar) {
-      alert('Silmek istediğiniz başlığa bağlı ödenek teklifi bulunmaktadır.')
+      window.alert('Silmek istediğiniz başlığa bağlı ödenek teklifi bulunmaktadır.')
       return
     }
-    if (!confirm('Bu kaydı silmek istiyor musunuz?')) return
+    setSilAday(s)
+  }
+
+  function silTamam() {
+    if (!silAday) return
     start(async () => {
-      const sonuc = await ppPfGostergeSil(s.id, faaliyetId)
-      if (sonuc.hata) alert(sonuc.hata)
-      else router.refresh()
+      const sonuc = await ppPfGostergeSil(silAday.id, faaliyetId)
+      if (sonuc.hata) window.alert(sonuc.hata)
+      else {
+        setSilAday(null)
+        router.refresh()
+      }
     })
   }
 
+  const filtreli = useMemo(() => {
+    const q = arama.trim().toLocaleLowerCase('tr-TR')
+    if (!q) return [...satirlar]
+    return satirlar.filter(
+      s =>
+        s.kod.toLocaleLowerCase('tr-TR').includes(q) ||
+        s.ad.toLocaleLowerCase('tr-TR').includes(q),
+    )
+  }, [satirlar, arama])
+
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
+
+  function excelIndir() {
+    const maliyetBaslik = MALIYET.map(([, , kayma, ad]) => `${yil + kayma} ${ad}`)
+    listeCsvIndir(
+      `pp-pf-gosterge-${faaliyetId}`,
+      ['Kodu', 'Gösterge', ...maliyetBaslik],
+      filtreli.map(s => [s.kod, s.ad, ...MALIYET.map(([k]) => ppParaYaz(s.maliyet[k]) || '')]),
+    )
+  }
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-slate-800">{baslik}</h1>
-        <button
-          type="button"
-          onClick={() =>
-            window.open(`/stratejik-yonetim/performans-programi/pf/${faaliyetId}/gosterge/yeni`, '_blank')
-          }
-          className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
-        >
-          Gösterge Ekle
-        </button>
-      </div>
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+    <div className="space-y-4">
+      <SayfaBasligi baslik={baslik} aciklama="Performans göstergeleri ve ödenek teklifi özeti.">
+        <GeriDugmesi hedef="Performans faaliyeti" href={geriHref} />
+        <ExcelDugmesi onClick={excelIndir} />
+        <PdfDugmesi onClick={listeYazdir} />
+        <YeniKayitDugmesi href={yeniHref} yeniSekme etiket="Gösterge Ekle" />
+      </SayfaBasligi>
+
+      <AramaKutusu value={arama} onChange={v => { setArama(v); setSayfa(1) }} placeholder="Kod veya gösterge adı ara…" />
+
+      <ListeKarti>
+        <div className="overflow-x-auto">
         <table className="w-full min-w-[1100px] text-sm">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50">
@@ -127,14 +178,14 @@ export default function PpPfGostergeListeClient({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {satirlar.length === 0 ? (
-              <tr>
-                <td colSpan={10} className="px-4 py-12 text-center text-slate-500">
-                  Henüz gösterge yok.
-                </td>
-              </tr>
+            {sayfaSatirlari.length === 0 ? (
+              <BosListeCta
+                colSpan={10}
+                metin="Henüz gösterge yok."
+                dugme={<YeniKayitDugmesi href={yeniHref} yeniSekme etiket="Gösterge Ekle" />}
+              />
             ) : (
-              satirlar.map(s => (
+              sayfaSatirlari.map(s => (
                 <tr key={s.id}>
                   <td className="px-3 py-3 text-center text-slate-600">{s.sira}</td>
                   <td className="px-3 py-3 font-mono text-xs text-slate-700">{s.kod}</td>
@@ -144,56 +195,32 @@ export default function PpPfGostergeListeClient({
                       {ppParaYaz(s.maliyet[anahtar]) || '—'}
                     </td>
                   ))}
-                  <td className="px-3 py-3">
-                    <div className="flex items-center justify-center gap-1">
-                      <PpSatirSaat tablo="performans_gosterge" kayitId={s.id} />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          window.open(
-                            `/stratejik-yonetim/performans-programi/pf/${faaliyetId}/gosterge/${s.id}`,
-                            '_blank',
-                          )
-                        }
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
-                        title="Düzenle / ödenek"
-                      >
-                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                          />
-                        </svg>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setGorunen(s)}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-indigo-600 hover:bg-indigo-50"
-                        title="Ödenekleri görüntüle"
-                      >
-                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                          />
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                          />
-                        </svg>
-                      </button>
-                      <CopKutusuSilDugmesi onClick={() => sil(s)} disabled={bekliyor} />
-                    </div>
-                  </td>
+                  <IslemlerHucresi
+                    ek={<PpSatirSaat tablo="performans_gosterge" kayitId={s.id} />}
+                    duzenle={{
+                      href: `/stratejik-yonetim/performans-programi/pf/${faaliyetId}/gosterge/${s.id}`,
+                      title: 'Düzenle / ödenek',
+                      yeniSekme: true,
+                    }}
+                    detay={{ onClick: () => setGorunen(s), title: 'Ödenekleri görüntüle' }}
+                    sil={{ onClick: () => silOnay(s), disabled: bekliyor }}
+                  />
                 </tr>
               ))
             )}
           </tbody>
         </table>
-      </div>
+        </div>
+      </ListeKarti>
+
+      <Sayfalama
+        sayfa={guvenliSayfa}
+        toplamSayfa={toplamSayfa}
+        sayfaBoyutu={sayfaBoyutu}
+        toplamKayit={filtreli.length}
+        onSayfa={setSayfa}
+        onBoyut={v => { setSayfaBoyutu(v); setSayfa(1) }}
+      />
 
       <Modal
         open={gorunen != null}
@@ -234,6 +261,15 @@ export default function PpPfGostergeListeClient({
             </table>
           )
         ) : null}
+      </Modal>
+
+      <Modal open={silAday != null} onClose={() => !bekliyor && setSilAday(null)} title="Kaydı sil" size="sm">
+        <SilOnayIcerik
+          kayitAdi={silAday?.ad ?? ''}
+          onIptal={() => setSilAday(null)}
+          onOnay={silTamam}
+          yukleniyor={bekliyor}
+        />
       </Modal>
     </div>
   )

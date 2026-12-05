@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useTransition } from 'react'
+import { useState, useEffect, useTransition, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { izinGunHesapla } from '@/app/(dashboard)/izin/actions'
 import { IZIN_HAKKI_YETERSIZ_MESAJ } from '@/lib/izin-mesaj'
@@ -39,9 +39,6 @@ export default function IzinDuzenleClient({
   const [tur, setTur]                 = useState(izin.tur ?? '')
   const [ayrilis, setAyrilis]         = useState(izin.ayrilis ?? '')
   const [baslama, setBaslama]         = useState(izin.baslama ?? '')
-  const [gun, setGun]                 = useState(izin.gun)
-  const [bilgi, setBilgi]             = useState(izin.bilgi ?? '')
-
   const isYillikIzin = tur === 'Yıllık İzin' || (tur && tur.includes('Yıllık'))
 
   function gosterHata(mesaj: string) {
@@ -53,22 +50,32 @@ export default function IzinDuzenleClient({
     setHata(mesaj)
   }
 
+  const basitGun = useMemo(() => {
+    if (!ayrilis || !baslama) return 0
+    if (isYillikIzin) return null
+    return hesaplaGunBasit(ayrilis, baslama)
+  }, [ayrilis, baslama, isYillikIzin])
+
+  const [yillikSonuc, setYillikSonuc] = useState<{ gun: number; bilgi: string } | null>(() =>
+    isYillikIzin && izin.gun != null
+      ? { gun: izin.gun, bilgi: izin.bilgi ?? '' }
+      : null,
+  )
+
   useEffect(() => {
-    if (!ayrilis || !baslama) { setGun(0); setBilgi(''); return }
-    if (!isYillikIzin) {
-      setGun(hesaplaGunBasit(ayrilis, baslama))
-      setBilgi('')
-      return
-    }
+    if (basitGun !== null) return
+    if (!ayrilis || !baslama || !isYillikIzin) return
     let cancelled = false
     izinGunHesapla(izin.sicil_no, tur, ayrilis, baslama, izin.id).then(res => {
       if (!cancelled) {
-        setGun(res.gun)
-        setBilgi(res.bilgiler?.join('\n') ?? '')
+        setYillikSonuc({ gun: res.gun, bilgi: res.bilgiler?.join('\n') ?? '' })
       }
     })
     return () => { cancelled = true }
-  }, [ayrilis, baslama, tur, izin.sicil_no, isYillikIzin])
+  }, [ayrilis, baslama, tur, izin.sicil_no, izin.id, isYillikIzin, basitGun])
+
+  const gun = basitGun ?? yillikSonuc?.gun ?? izin.gun ?? 0
+  const bilgi = basitGun !== null ? '' : (yillikSonuc?.bilgi ?? izin.bilgi ?? '')
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()

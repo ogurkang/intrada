@@ -124,6 +124,37 @@ function SortIkon({ aktif, yon }: { aktif: boolean; yon: SortYon }) {
   return yon === 'asc' ? <span className="ml-1 text-blue-500">↑</span> : <span className="ml-1 text-blue-500">↓</span>
 }
 
+function ThSutun({
+  sutun,
+  label,
+  sag,
+  sortable,
+  sortSutun,
+  sortYon,
+  onSutunTikla,
+}: {
+  sutun: SortSutun
+  label: string
+  sag?: boolean
+  sortable?: boolean
+  sortSutun: SortSutun
+  sortYon: SortYon
+  onSutunTikla: (sutun: SortSutun) => void
+}) {
+  const aktif = !!sortable && sortSutun === sutun
+  return (
+    <th
+      className={`px-4 py-2.5 font-semibold text-slate-600 ${sag ? 'text-right' : 'text-left'} ${
+        sortable ? 'cursor-pointer select-none hover:bg-slate-100 transition-colors' : ''
+      } ${aktif ? 'text-blue-600 bg-blue-50' : ''}`}
+      onClick={() => onSutunTikla(sutun)}
+    >
+      {label}
+      {sortable && <SortIkon aktif={aktif} yon={sortYon} />}
+    </th>
+  )
+}
+
 function IzinTablo({
   izinler,
   onSagaAl,
@@ -155,20 +186,7 @@ function IzinTablo({
     [izinler, sortable, sortSutun, sortYon]
   )
 
-  function ThSutun({ sutun, label, sag }: { sutun: SortSutun; label: string; sag?: boolean }) {
-    const aktif = !!sortable && sortSutun === sutun
-    return (
-      <th
-        className={`px-4 py-2.5 font-semibold text-slate-600 ${sag ? 'text-right' : 'text-left'} ${
-          sortable ? 'cursor-pointer select-none hover:bg-slate-100 transition-colors' : ''
-        } ${aktif ? 'text-blue-600 bg-blue-50' : ''}`}
-        onClick={() => handleSutunTikla(sutun)}
-      >
-        {label}
-        {sortable && <SortIkon aktif={aktif} yon={sortYon} />}
-      </th>
-    )
-  }
+  const thSutunProps = { sortable, sortSutun, sortYon, onSutunTikla: handleSutunTikla }
 
   return (
     <div className="border border-slate-200 rounded-lg overflow-hidden">
@@ -177,14 +195,14 @@ function IzinTablo({
           <tr className="bg-slate-50 border-b border-slate-200">
             <th className="w-12 px-3 py-2.5" />
             <th className="text-center px-3 py-2.5 font-semibold text-slate-600 w-10">No</th>
-            <ThSutun sutun="sira_no"  label="Kayıt No"   />
-            <ThSutun sutun="sicil_no" label="Sicil No"   />
-            <ThSutun sutun="ad_soyad" label="Adı Soyadı" />
-            <ThSutun sutun="tip"      label="Tip"        />
-            <ThSutun sutun="tur"      label="Tür"        />
-            <ThSutun sutun="ayrilis"  label="Ayrılış"    />
-            <ThSutun sutun="baslama"  label="Başlama"    />
-            <ThSutun sutun="gun"      label="Süre (Gün)" sag />
+            <ThSutun {...thSutunProps} sutun="sira_no"  label="Kayıt No"   />
+            <ThSutun {...thSutunProps} sutun="sicil_no" label="Sicil No"   />
+            <ThSutun {...thSutunProps} sutun="ad_soyad" label="Adı Soyadı" />
+            <ThSutun {...thSutunProps} sutun="tip"      label="Tip"        />
+            <ThSutun {...thSutunProps} sutun="tur"      label="Tür"        />
+            <ThSutun {...thSutunProps} sutun="ayrilis"  label="Ayrılış"    />
+            <ThSutun {...thSutunProps} sutun="baslama"  label="Başlama"    />
+            <ThSutun {...thSutunProps} sutun="gun"      label="Süre (Gün)" sag />
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">

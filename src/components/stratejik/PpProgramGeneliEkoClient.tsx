@@ -1,7 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
+import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   PP_PROGRAM_GENELI_EKO_SUTUNLAR,
@@ -13,6 +12,9 @@ import {
 import { PP_RAPORLAR_BASE } from '@/lib/pp-rapor-listesi'
 import PpEkranBilgi from '@/components/stratejik/PpEkranBilgi'
 import { IntradaLoader } from '@/components/ui/IntradaLoader'
+import { ExcelDugmesi, GeriDugmesi, ListeKarti, PdfDugmesi } from '@/components/ui/ListeSayfasi'
+import { listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 
 const LISTE_YOL = `${PP_RAPORLAR_BASE}/program-geneli-ekonomik-siniflandirma`
 const EXCEL = '/api/performans-programi/raporlar/program-geneli-ekonomik-siniflandirma/excel'
@@ -36,9 +38,14 @@ export default function PpProgramGeneliEkoClient({
   const [yukleniyor, setYukleniyor] = useState(false)
   const sutunlar = rapor.sutunlar.length ? rapor.sutunlar : PP_PROGRAM_GENELI_EKO_SUTUNLAR
 
-  useEffect(() => {
-    setYukleniyor(false)
-  }, [rapor.yil, rapor.satirlar.length])
+  useListeOtomatikYenile(router)
+
+  const raporImza = `${rapor.yil}|${rapor.satirlar.length}`
+  const [yukleniyorImza, setYukleniyorImza] = useState(raporImza)
+  if (raporImza !== yukleniyorImza) {
+    setYukleniyorImza(raporImza)
+    if (yukleniyor) setYukleniyor(false)
+  }
 
   const genelToplam = useMemo(() => {
     const programlar = rapor.satirlar.filter(s => s.tur === 'program')
@@ -89,18 +96,9 @@ export default function PpProgramGeneliEkoClient({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Link
-            href={PP_RAPORLAR_BASE}
-            className="inline-flex items-center rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
-          >
-            ← Raporlar
-          </Link>
-          <a
-            href={excel}
-            className="inline-flex items-center rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-600"
-          >
-            Excel İndir
-          </a>
+          <GeriDugmesi hedef="Raporlar" href={PP_RAPORLAR_BASE} />
+          <ExcelDugmesi href={excel} />
+          <PdfDugmesi onClick={listeYazdir} />
         </div>
       </div>
 
@@ -117,7 +115,8 @@ export default function PpProgramGeneliEkoClient({
         </label>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <ListeKarti>
+        <div className="overflow-x-auto">
         <table className="w-full min-w-[72rem] border-collapse">
           <thead>
             <tr>
@@ -186,7 +185,8 @@ export default function PpProgramGeneliEkoClient({
             )}
           </tbody>
         </table>
-      </div>
+        </div>
+      </ListeKarti>
     </div>
   )
 }

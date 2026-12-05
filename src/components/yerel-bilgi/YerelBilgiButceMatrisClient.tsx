@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { type RefObject, useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import { type RefObject, useMemo, useRef, useState, useTransition } from 'react'
 import {
   butceMatrisKaydet,
   type ButceIslemTur,
@@ -88,14 +88,26 @@ export default function YerelBilgiButceMatrisClient({
   const [sunucuHata, setSunucuHata] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
-  useEffect(() => {
+  const sunucuImza = useMemo(
+    () =>
+      JSON.stringify({
+        giderKalemleri: giderKalemleri.map(k => k.id),
+        gelirKalemleri: gelirKalemleri.map(k => k.id),
+        baslangicGider,
+        baslangicGelir,
+      }),
+    [giderKalemleri, gelirKalemleri, baslangicGider, baslangicGelir],
+  )
+  const [sonSunucuImza, setSonSunucuImza] = useState(sunucuImza)
+  if (sunucuImza !== sonSunucuImza) {
+    setSonSunucuImza(sunucuImza)
     const g: Record<string, string> = {}
     for (const k of giderKalemleri) g[String(k.id)] = baslangicGider[k.id] ?? ''
     const l: Record<string, string> = {}
     for (const k of gelirKalemleri) l[String(k.id)] = baslangicGelir[k.id] ?? ''
     setGider(g)
     setGelir(l)
-  }, [giderKalemleri, gelirKalemleri, baslangicGider, baslangicGelir])
+  }
 
   const toplamGider = useMemo(
     () => giderKalemleri.reduce((s, k) => s + parseTutarSayi(gider[String(k.id)] ?? ''), 0),
@@ -143,7 +155,7 @@ export default function YerelBilgiButceMatrisClient({
     return String(n).padStart(2, '0')
   }
 
-  function kolonBaslik(ana: string, onTutarBaslikTikla: () => void) {
+  function kolonBaslik(ana: string, ilkInputRef: RefObject<HTMLInputElement | null>) {
     return (
       <div className="rounded-t-lg overflow-hidden border border-slate-300 border-b-0">
         <div className="bg-slate-600 text-white text-center text-sm font-semibold py-2.5 px-2">{ana}</div>
@@ -154,7 +166,7 @@ export default function YerelBilgiButceMatrisClient({
             type="button"
             onClick={() => {
               duzenlemeyiAc()
-              requestAnimationFrame(() => onTutarBaslikTikla())
+              requestAnimationFrame(() => ilkInputRef.current?.focus())
             }}
             className="py-2 text-center pr-1 w-full hover:bg-slate-400/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 rounded-sm transition-colors cursor-pointer"
             title="Değiştir modunu aç ve bu sütuna git"
@@ -166,17 +178,23 @@ export default function YerelBilgiButceMatrisClient({
     )
   }
 
-  function satir(
-    k: ButceKalemSatir,
-    i: number,
-    deger: string,
-    set: (id: string, v: string) => void,
-    zebra: boolean,
-    ilkInputRef: RefObject<HTMLInputElement | null> | null,
-  ) {
+  function ButceMatrisSatir({
+    k,
+    i,
+    deger,
+    set,
+    zebra,
+    inputRef,
+  }: {
+    k: ButceKalemSatir
+    i: number
+    deger: string
+    set: (id: string, v: string) => void
+    zebra: boolean
+    inputRef?: RefObject<HTMLInputElement | null>
+  }) {
     return (
       <div
-        key={k.id}
         className={`grid grid-cols-[2.5rem_1fr_7.5rem] gap-0 text-sm border-x border-b border-slate-200 ${
           zebra ? 'bg-teal-50/50' : 'bg-white'
         }`}
@@ -187,7 +205,7 @@ export default function YerelBilgiButceMatrisClient({
         <div className="py-2 px-2 text-slate-800 border-r border-slate-200/80 leading-snug">{k.tanim_adi}</div>
         <div className="py-1.5 pr-1 pl-1 flex items-center justify-end">
           <input
-            ref={ilkInputRef ?? undefined}
+            ref={inputRef}
             type="text"
             inputMode="decimal"
             disabled={inputKilitli}
@@ -276,21 +294,22 @@ export default function YerelBilgiButceMatrisClient({
         <div className="p-4 pb-0 flex-1 min-h-0">
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-8 items-start">
             <div className="min-w-0">
-              {kolonBaslik('Bütçe Gider Türü', () => ilkGiderInputRef.current?.focus())}
+              {kolonBaslik('Bütçe Gider Türü', ilkGiderInputRef)}
               <div className="rounded-b-lg overflow-hidden border border-t-0 border-slate-300">
                 {giderKalemleri.length === 0 ? (
                   <div className="py-8 text-center text-slate-400 text-sm border-x border-b border-slate-200">Tanım yok.</div>
                 ) : (
-                  giderKalemleri.map((k, i) =>
-                    satir(
-                      k,
-                      i,
-                      gider[String(k.id)] ?? '',
-                      (id, v) => setGider(p => ({ ...p, [id]: v })),
-                      i % 2 === 1,
-                      i === 0 ? ilkGiderInputRef : null,
-                    ),
-                  )
+                  giderKalemleri.map((k, i) => (
+                    <ButceMatrisSatir
+                      key={k.id}
+                      k={k}
+                      i={i}
+                      deger={gider[String(k.id)] ?? ''}
+                      set={(id, v) => setGider(p => ({ ...p, [id]: v }))}
+                      zebra={i % 2 === 1}
+                      inputRef={i === 0 ? ilkGiderInputRef : undefined}
+                    />
+                  ))
                 )}
                 {giderKalemleri.length > 0 && (
                   <div className="grid grid-cols-[2.5rem_1fr_7.5rem] gap-0 text-sm font-semibold bg-slate-100 border-x border-b border-slate-300">
@@ -302,21 +321,22 @@ export default function YerelBilgiButceMatrisClient({
             </div>
 
             <div className="min-w-0">
-              {kolonBaslik('Bütçe Gelir Türü', () => ilkGelirInputRef.current?.focus())}
+              {kolonBaslik('Bütçe Gelir Türü', ilkGelirInputRef)}
               <div className="rounded-b-lg overflow-hidden border border-t-0 border-slate-300">
                 {gelirKalemleri.length === 0 ? (
                   <div className="py-8 text-center text-slate-400 text-sm border-x border-b border-slate-200">Tanım yok.</div>
                 ) : (
-                  gelirKalemleri.map((k, i) =>
-                    satir(
-                      k,
-                      i,
-                      gelir[String(k.id)] ?? '',
-                      (id, v) => setGelir(p => ({ ...p, [id]: v })),
-                      i % 2 === 1,
-                      i === 0 ? ilkGelirInputRef : null,
-                    ),
-                  )
+                  gelirKalemleri.map((k, i) => (
+                    <ButceMatrisSatir
+                      key={k.id}
+                      k={k}
+                      i={i}
+                      deger={gelir[String(k.id)] ?? ''}
+                      set={(id, v) => setGelir(p => ({ ...p, [id]: v }))}
+                      zebra={i % 2 === 1}
+                      inputRef={i === 0 ? ilkGelirInputRef : undefined}
+                    />
+                  ))
                 )}
                 {gelirKalemleri.length > 0 && (
                   <div className="grid grid-cols-[2.5rem_1fr_7.5rem] gap-0 text-sm font-semibold bg-slate-100 border-x border-b border-slate-300">

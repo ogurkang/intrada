@@ -415,7 +415,8 @@ function runIzyRhKsdWindow(
   }
 
   const processSicil = (sicil: string) => {
-    let { days: rhDaysInPeriod, years } = izyRhDaysInRange(sicil, annualRhIzinler, rangeStartMs, rangeEndMs)
+    const { days: rhDaysBas, years } = izyRhDaysInRange(sicil, annualRhIzinler, rangeStartMs, rangeEndMs)
+    let rhDaysInPeriod = rhDaysBas
     const donemGun = donemRhDaysBySicil?.get(sicil) ?? 0
     if (donemGun > rhDaysInPeriod) rhDaysInPeriod = donemGun
     const carryIn = carryBySicil.get(sicil) ?? 0

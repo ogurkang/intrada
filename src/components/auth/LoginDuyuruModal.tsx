@@ -6,20 +6,18 @@ import { useCallback, useEffect, useState } from 'react'
 const STORAGE_KEY = 'intrada.login.duyuru.dismissed'
 const IMAGE_SRC = '/branding/lansman-duyuru.png'
 
-export function LoginDuyuruModal() {
-  const [open, setOpen] = useState(false)
-  const [dontShowAgain, setDontShowAgain] = useState(false)
+function baslangicAcikMi(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return localStorage.getItem(STORAGE_KEY) !== '1'
+  } catch {
+    return true
+  }
+}
 
-  useEffect(() => {
-    try {
-      if (typeof window !== 'undefined' && localStorage.getItem(STORAGE_KEY) === '1') {
-        return
-      }
-      setOpen(true)
-    } catch {
-      setOpen(true)
-    }
-  }, [])
+export function LoginDuyuruModal() {
+  const [open, setOpen] = useState(baslangicAcikMi)
+  const [dontShowAgain, setDontShowAgain] = useState(false)
 
   const close = useCallback(() => {
     if (dontShowAgain && typeof window !== 'undefined') {

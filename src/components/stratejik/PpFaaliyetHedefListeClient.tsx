@@ -1,15 +1,35 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
-import Link from 'next/link'
 import { ppAltProgramHedefiEkle, ppAltProgramHedefiGuncelle, ppAltProgramHedefiSil } from '@/app/(dashboard)/stratejik-yonetim/performans-programi/islemler/[donem_id]/[program_id]/iliski-actions'
-import { CopKutusuSilDugmesi } from '@/components/ui/TabloIslemIkonlari'
 import PpSatirSaat from '@/components/stratejik/PpSatirSaat'
 import { PP_TUM_MUDURLUKLER } from '@/lib/pp-erisim'
 import PpZenginMetin from '@/components/stratejik/PpZenginMetin'
 import type { PpPhSecenek } from '@/lib/pp-iliski'
+import {
+  AramaKutusu,
+  BosListeCta,
+  ExcelDugmesi,
+  GeriDugmesi,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SayfaBasligi,
+  Sayfalama,
+  SilOnayIcerik,
+  SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
+  YeniKayitDugmesi,
+} from '@/components/ui/ListeSayfasi'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
+
+type SiralamaAnahtar = 'kod' | 'ad' | 'mudurluk'
 
 export type PpFaaliyetHedefSatir = {
   id: number
@@ -50,18 +70,36 @@ export default function PpFaaliyetHedefListeClient({
   const [gerekce, setGerekce] = useState('')
   const [hedefAciklama, setHedefAciklama] = useState('')
   const [hata, setHata] = useState<string | null>(null)
+  const [silAday, setSilAday] = useState<PpFaaliyetHedefSatir | null>(null)
+  const [arama, setArama] = useState('')
+  const [siralama, setSiralama] = useState<SiralamaAnahtar>('ad')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [bekliyor, start] = useTransition()
 
-  function silHedef(h: PpFaaliyetHedefSatir) {
+  const modalAcik = acik || silAday != null
+  useListeOtomatikYenile(router, { duraklat: modalAcik })
+
+  const geriHref = `/stratejik-yonetim/performans-programi/islemler/${yil}/${programId}/${altProgramId}/faaliyetler`
+
+  function silOnay(h: PpFaaliyetHedefSatir) {
     if (h.faaliyetSayisi > 0) {
-      alert('Silmek istediğiniz başlığa bağlı veriler bulunmaktadır.')
+      window.alert('Silmek istediğiniz başlığa bağlı veriler bulunmaktadır.')
       return
     }
-    if (!confirm('Bu kaydı silmek istiyor musunuz?')) return
+    setSilAday(h)
+  }
+
+  function silTamam() {
+    if (!silAday) return
     start(async () => {
-      const s = await ppAltProgramHedefiSil(h.id, faaliyetId, yil, programId, altProgramId)
-      if (s.hata) alert(s.hata)
-      else router.refresh()
+      const s = await ppAltProgramHedefiSil(silAday.id, faaliyetId, yil, programId, altProgramId)
+      if (s.hata) window.alert(s.hata)
+      else {
+        setSilAday(null)
+        router.refresh()
+      }
     })
   }
 
@@ -113,58 +151,106 @@ export default function PpFaaliyetHedefListeClient({
     setAcik(true)
   }
 
+  function siralamaDegistir(k: SiralamaAnahtar) {
+    if (siralama === k) setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSiralama(k)
+      setYon('asc')
+    }
+    setSayfa(1)
+  }
+
+  const filtreli = useMemo(() => {
+    const q = arama.trim().toLocaleLowerCase('tr-TR')
+    let list = [...hedefler]
+    if (q) {
+      list = list.filter(
+        h =>
+          h.kod.toLocaleLowerCase('tr-TR').includes(q) ||
+          h.ad.toLocaleLowerCase('tr-TR').includes(q) ||
+          h.mudurluk.toLocaleLowerCase('tr-TR').includes(q),
+      )
+    }
+    return list.sort((a, b) => {
+      const cmp =
+        siralama === 'kod'
+          ? a.kod.localeCompare(b.kod, 'tr')
+          : siralama === 'mudurluk'
+            ? a.mudurluk.localeCompare(b.mudurluk, 'tr')
+            : a.ad.localeCompare(b.ad, 'tr')
+      return yon === 'asc' ? cmp : -cmp
+    })
+  }, [hedefler, arama, siralama, yon])
+
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
+
+  function excelIndir() {
+    listeCsvIndir(
+      `pp-alt-program-hedef-${faaliyetId}`,
+      ['Kodu', 'Performans hedefi', 'Müdürlük'],
+      filtreli.map(h => [h.kod, h.ad, h.mudurluk]),
+    )
+  }
+
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">{faaliyetAdi}</h1>
-          <p className="mt-1 text-sm text-slate-500">Bu faaliyetin alt program hedefleri.</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => formuAc(null)}
-          className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
-        >
-          Alt Program Hedefi Ekle
-        </button>
-      </div>
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <div className="space-y-4">
+      <SayfaBasligi baslik={faaliyetAdi} aciklama="Bu faaliyetin alt program hedefleri.">
+        <GeriDugmesi hedef="Faaliyetler" href={geriHref} />
+        <ExcelDugmesi onClick={excelIndir} />
+        <PdfDugmesi onClick={listeYazdir} />
+        <YeniKayitDugmesi onClick={() => formuAc(null)} etiket="Alt Program Hedefi Ekle" />
+      </SayfaBasligi>
+
+      <AramaKutusu value={arama} onChange={v => { setArama(v); setSayfa(1) }} placeholder="Kod, hedef veya müdürlük ara…" />
+
+      <ListeKarti>
         <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50">
-              <th className="w-20 px-4 py-3 text-center">Sıra No</th>
-              <th className="w-32 px-4 py-3 text-left">Kodu</th>
-              <th className="px-4 py-3 text-left">Performans Hedefi</th>
-              <th className="px-4 py-3 text-left">Müdürlük</th>
-              <th className="w-36 px-4 py-3 text-center">İşlemler</th>
-            </tr>
-          </thead>
+          <ListeBaslikSatiri>
+            <SiraNoTh />
+            <SiralanabilirTh aktif={siralama === 'kod'} yon={yon} onClick={() => siralamaDegistir('kod')}>Kodu</SiralanabilirTh>
+            <SiralanabilirTh aktif={siralama === 'ad'} yon={yon} onClick={() => siralamaDegistir('ad')}>Performans Hedefi</SiralanabilirTh>
+            <SiralanabilirTh aktif={siralama === 'mudurluk'} yon={yon} onClick={() => siralamaDegistir('mudurluk')}>Müdürlük</SiralanabilirTh>
+            <IslemlerTh />
+          </ListeBaslikSatiri>
           <tbody className="divide-y divide-slate-100">
-            {hedefler.length === 0 ? (
-              <tr><td colSpan={5} className="px-4 py-12 text-center text-slate-500">Henüz alt program hedefi yok.</td></tr>
-            ) : hedefler.map((h, i) => (
+            {sayfaSatirlari.length === 0 ? (
+              <BosListeCta
+                colSpan={5}
+                metin="Henüz alt program hedefi yok."
+                dugme={<YeniKayitDugmesi etiket="Alt Program Hedefi Ekle" onClick={() => formuAc(null)} />}
+              />
+            ) : sayfaSatirlari.map((h, i) => (
               <tr key={h.id}>
-                <td className="px-4 py-3 text-center text-slate-600">{i + 1}</td>
+                <td className="px-4 py-3 text-center text-slate-600">{(guvenliSayfa - 1) * sayfaBoyutu + i + 1}</td>
                 <td className="px-4 py-3 font-mono text-xs text-slate-700">{h.kod}</td>
                 <td className="px-4 py-3 text-slate-800">{h.ad}</td>
                 <td className="px-4 py-3 text-slate-700">{h.mudurluk}</td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center justify-center gap-1">
-                    <Link href={`/stratejik-yonetim/performans-programi/islemler/${yil}/${programId}/${altProgramId}/faaliyetler/${faaliyetId}/hedef/${h.id}`} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-indigo-600 hover:bg-indigo-50" title="Performans faaliyetleri">
-                      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-                    </Link>
-                    <button type="button" onClick={() => formuAc(h)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100" title="Düzenle">
-                      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-                    </button>
-                    <PpSatirSaat tablo="hedef" kayitId={h.id} />
-                    <CopKutusuSilDugmesi onClick={() => silHedef(h)} disabled={bekliyor} />
-                  </div>
-                </td>
+                <IslemlerHucresi
+                  detay={{
+                    href: `/stratejik-yonetim/performans-programi/islemler/${yil}/${programId}/${altProgramId}/faaliyetler/${faaliyetId}/hedef/${h.id}`,
+                    title: 'Performans faaliyetleri',
+                    yeniSekme: false,
+                  }}
+                  duzenle={{ onClick: () => formuAc(h), title: 'Düzenle' }}
+                  ek={<PpSatirSaat tablo="hedef" kayitId={h.id} />}
+                  sil={{ onClick: () => silOnay(h), disabled: bekliyor }}
+                />
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </ListeKarti>
+
+      <Sayfalama
+        sayfa={guvenliSayfa}
+        toplamSayfa={toplamSayfa}
+        sayfaBoyutu={sayfaBoyutu}
+        toplamKayit={filtreli.length}
+        onSayfa={setSayfa}
+        onBoyut={v => { setSayfaBoyutu(v); setSayfa(1) }}
+      />
       <Modal open={gorunen != null} onClose={() => setGorunen(null)} title="Alt Program Hedefi" size="sm">
         {gorunen ? (
           <div className="space-y-2 text-sm text-slate-700">
@@ -198,6 +284,15 @@ export default function PpFaaliyetHedefListeClient({
           {hata ? <p className="text-sm text-red-700">{hata}</p> : null}
           <button type="button" onClick={kaydet} disabled={bekliyor} className="rounded-lg bg-slate-800 px-4 py-2 text-sm text-white disabled:opacity-50">Kaydet</button>
         </div>
+      </Modal>
+
+      <Modal open={silAday != null} onClose={() => !bekliyor && setSilAday(null)} title="Kaydı sil" size="sm">
+        <SilOnayIcerik
+          kayitAdi={silAday?.ad ?? ''}
+          onIptal={() => setSilAday(null)}
+          onOnay={silTamam}
+          yukleniyor={bekliyor}
+        />
       </Modal>
     </div>
   )

@@ -1,9 +1,18 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
+import { useCallback, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
+import {
+  AramaKutusu,
+  DurumBandi,
+  ExcelDugmesi,
+  PdfDugmesi,
+  Sayfalama,
+} from '@/components/ui/ListeSayfasi'
 import { SaatGecmisDugmesi } from '@/components/ui/TabloIslemIkonlari'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import {
   appProfilGuncelle,
   appProfilOlustur,
@@ -103,8 +112,6 @@ function draftImza(d: Draft): string {
   return `${d.rol}|${d.hesapAktif ? 1 : 0}|${acik.join(',')}`
 }
 
-const SAYFA_BOYUTU = 10
-
 export default function YetkilendirmeClient({
   satirlar,
   auditLoglarByRefId = {},
@@ -119,6 +126,10 @@ export default function YetkilendirmeClient({
   const [arama, setArama] = useState('')
   const [sayfa, setSayfa] = useState(1)
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
+
+  const modalAcik = gecmisRefId != null
+  useListeOtomatikYenile(router, { duraklat: modalAcik })
 
   const veriImza = useMemo(
     () =>
@@ -134,23 +145,35 @@ export default function YetkilendirmeClient({
     [satirlar],
   )
 
-  const [draft, setDraft] = useState<Record<string, Draft>>({})
+  const sunucuDraft = useMemo(() => {
+    const o: Record<string, Draft> = {}
+    for (const s of satirlar) o[s.sicil_no] = baslangicDraft(s.profil)
+    return o
+  }, [veriImza, satirlar])
 
-  useEffect(() => {
-    setDraft(prev => {
-      const o: Record<string, Draft> = {}
+  const [draftOverrides, setDraftOverrides] = useState<Record<string, Draft>>({})
+  const [sonVeriImza, setSonVeriImza] = useState(veriImza)
+  if (veriImza !== sonVeriImza) {
+    setSonVeriImza(veriImza)
+    setDraftOverrides(prev => {
+      const next: Record<string, Draft> = {}
       for (const s of satirlar) {
-        const yeni = baslangicDraft(s.profil)
         const eski = prev[s.sicil_no]
         if (!s.profil && eski?.authUuid?.trim()) {
-          o[s.sicil_no] = { ...yeni, authUuid: eski.authUuid }
-        } else {
-          o[s.sicil_no] = yeni
+          next[s.sicil_no] = { ...baslangicDraft(null), authUuid: eski.authUuid }
         }
       }
-      return o
+      return next
     })
-  }, [veriImza, satirlar])
+  }
+
+  const draft = useMemo(() => {
+    const o = { ...sunucuDraft }
+    for (const [sicil, d] of Object.entries(draftOverrides)) {
+      o[sicil] = d
+    }
+    return o
+  }, [sunucuDraft, draftOverrides])
 
   const filtreliSatirlar = useMemo(() => {
     const q = arama.trim().toLocaleLowerCase('tr-TR')
@@ -164,26 +187,49 @@ export default function YetkilendirmeClient({
     )
   }, [satirlar, arama])
 
-  const toplamSayfa = Math.max(1, Math.ceil(filtreliSatirlar.length / SAYFA_BOYUTU))
+  const toplamSayfa = Math.max(1, Math.ceil(filtreliSatirlar.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
   const sayfaSatirlari = useMemo(() => {
-    const s = Math.min(Math.max(1, sayfa), toplamSayfa)
-    const start = (s - 1) * SAYFA_BOYUTU
-    return filtreliSatirlar.slice(start, start + SAYFA_BOYUTU)
-  }, [filtreliSatirlar, sayfa, toplamSayfa])
+    const start = (guvenliSayfa - 1) * sayfaBoyutu
+    return filtreliSatirlar.slice(start, start + sayfaBoyutu)
+  }, [filtreliSatirlar, guvenliSayfa, sayfaBoyutu])
 
-  useEffect(() => {
+  function excelIndir() {
+    listeCsvIndir(
+      'calisan-yetkilendirme',
+      ['Sicil', 'Ad Soyad', 'Ünvan', 'Müdürlük', 'Rol', 'Erişim'],
+      filtreliSatirlar.map(s => {
+        const d = draft[s.sicil_no] ?? baslangicDraft(s.profil)
+        const rol =
+          d.rol === 'admin' ? 'Yönetici' : d.rol === 'adabel_yonetici' ? 'ADABEL' : 'Kullanıcı'
+        return [
+          s.sicil_no,
+          s.ad_soyad,
+          s.gorev_unvani ?? '',
+          s.gorev_mudurlugu ?? '',
+          rol,
+          d.hesapAktif ? 'Açık' : 'Kapalı',
+        ]
+      }),
+    )
+  }
+
+  const filtreImza = `${arama}\0${veriImza}`
+  const [sonFiltreImza, setSonFiltreImza] = useState(filtreImza)
+  if (filtreImza !== sonFiltreImza) {
+    setSonFiltreImza(filtreImza)
     setSayfa(1)
-  }, [arama, veriImza])
+  }
 
   const [seciliProfilId, setSeciliProfilId] = useState<Set<string>>(new Set())
 
   const guncelleDraft = useCallback((sicil: string, patch: Partial<Draft> | ((d: Draft) => Draft)) => {
-    setDraft(prev => {
-      const cur = prev[sicil] ?? baslangicDraft(null)
+    setDraftOverrides(prev => {
+      const cur = prev[sicil] ?? sunucuDraft[sicil] ?? baslangicDraft(null)
       const next = typeof patch === 'function' ? patch(cur) : { ...cur, ...patch }
       return { ...prev, [sicil]: next }
     })
-  }, [])
+  }, [sunucuDraft])
 
   const rolDegistir = useCallback(
     (sicil: string, rol: YetkiRol) => {
@@ -218,10 +264,10 @@ export default function YetkilendirmeClient({
   /** Sütun başlığındaki kutu: filtredeki tüm kullanıcı satırlarına aynı modülü uygular. */
   const sutunToggle = useCallback(
     (key: MenuModulKey, checked: boolean) => {
-      setDraft(prev => {
+      setDraftOverrides(prev => {
         const next = { ...prev }
         for (const s of filtreliSatirlar) {
-          const cur = next[s.sicil_no] ?? baslangicDraft(s.profil)
+          const cur = next[s.sicil_no] ?? sunucuDraft[s.sicil_no] ?? baslangicDraft(s.profil)
           if (cur.rol === 'admin' || cur.rol === 'adabel_yonetici') continue
           const menu = { ...cur.menu }
           if (checked) menu[key] = true
@@ -231,7 +277,7 @@ export default function YetkilendirmeClient({
         return next
       })
     },
-    [filtreliSatirlar],
+    [filtreliSatirlar, sunucuDraft],
   )
 
   const sutunTumuAcik = useMemo(() => {
@@ -258,7 +304,7 @@ export default function YetkilendirmeClient({
       else profilsiz.push(s.sicil_no)
     }
     return { kaydedilebilir, profilsiz }
-  }, [satirlar, draft])
+  }, [satirlar, draft, sonVeriImza])
 
   const degisenSiciller = useMemo(
     () => new Set(degisenler.kaydedilebilir.map(x => x.sicil).concat(degisenler.profilsiz)),
@@ -459,6 +505,8 @@ export default function YetkilendirmeClient({
           <strong>Kullanıcı</strong>, menüler kapalı. Yönetici = tüm modüller (salt okunur işaretler).
         </p>
         <div className="shrink-0 flex flex-wrap items-center gap-2">
+          <ExcelDugmesi onClick={excelIndir} />
+          <PdfDugmesi onClick={listeYazdir} />
           <button
             type="button"
             disabled={isPending || degisenler.kaydedilebilir.length === 0}
@@ -488,21 +536,10 @@ export default function YetkilendirmeClient({
         </div>
       </div>
 
-      {hata && <p className="mb-3 text-sm text-red-700 bg-red-50 px-3 py-2 rounded-lg">{hata}</p>}
-      {basari && <p className="mb-3 text-sm text-green-800 bg-green-50 px-3 py-2 rounded-lg">{basari}</p>}
+      {hata ? <DurumBandi tur="hata">{hata}</DurumBandi> : null}
+      {basari ? <DurumBandi tur="basari">{basari}</DurumBandi> : null}
 
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-3">
-        <input
-          type="search"
-          value={arama}
-          onChange={e => setArama(e.target.value)}
-          placeholder="Sicil, ad soyad veya ünvan ara…"
-          className="w-full max-w-md px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500"
-        />
-        <p className="text-xs text-slate-500 sm:ml-auto">
-          {filtreliSatirlar.length} kayıt · Sayfa {Math.min(sayfa, toplamSayfa)} / {toplamSayfa}
-        </p>
-      </div>
+      <AramaKutusu value={arama} onChange={setArama} placeholder="Sicil, ad soyad veya ünvan ara…" />
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto max-w-full shadow-sm">
         <table className="text-xs min-w-[1000px] w-full">
@@ -565,7 +602,7 @@ export default function YetkilendirmeClient({
           </thead>
           <tbody className="divide-y divide-slate-100">
             {sayfaSatirlari.map((s, ri) => {
-              const i = (Math.min(Math.max(1, sayfa), toplamSayfa) - 1) * SAYFA_BOYUTU + ri
+              const i = (guvenliSayfa - 1) * sayfaBoyutu + ri
               const d = draft[s.sicil_no] ?? baslangicDraft(s.profil)
               const adminMi = d.rol === 'admin'
               const adabelMi = d.rol === 'adabel_yonetici'
@@ -689,29 +726,14 @@ export default function YetkilendirmeClient({
         </table>
       </div>
 
-      {toplamSayfa > 1 && (
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-          <button
-            type="button"
-            disabled={sayfa <= 1}
-            onClick={() => setSayfa(p => Math.max(1, p - 1))}
-            className="px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-40"
-          >
-            Önceki
-          </button>
-          <span className="text-sm text-slate-600">
-            {Math.min(sayfa, toplamSayfa)} / {toplamSayfa}
-          </span>
-          <button
-            type="button"
-            disabled={sayfa >= toplamSayfa}
-            onClick={() => setSayfa(p => Math.min(toplamSayfa, p + 1))}
-            className="px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-40"
-          >
-            Sonraki
-          </button>
-        </div>
-      )}
+      <Sayfalama
+        sayfa={guvenliSayfa}
+        toplamSayfa={toplamSayfa}
+        sayfaBoyutu={sayfaBoyutu}
+        toplamKayit={filtreliSatirlar.length}
+        onSayfa={setSayfa}
+        onBoyut={v => { setSayfaBoyutu(v); setSayfa(1) }}
+      />
 
       <p className="mt-3 text-xs text-slate-500">
         Profilli satır: {profilliSayisi} / {satirlar.length}. Profil yoksa: Auth’ta hesap + personel veya ADABEL Personeli

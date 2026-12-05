@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useEffect, useMemo } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import DashboardAnaSayfaLink from '@/components/ui/DashboardAnaSayfaLink'
 import type {
@@ -33,7 +33,11 @@ export default function YevmiyePuantajClient({ data, donemId, showAnaSayfaLink =
     return [...s].sort((a, b) => a.localeCompare(b, 'tr'))
   }, [statuSekmeleri, mudurlukler])
 
-  const [seciliMudurluk, setSeciliMudurluk] = useState<string>('')
+  const [seciliMudurlukSecim, setSeciliMudurlukSecim] = useState<string | null>(null)
+  const seciliMudurluk =
+    seciliMudurlukSecim && mudurlukListesiBirlesik.includes(seciliMudurlukSecim)
+      ? seciliMudurlukSecim
+      : mudurlukListesiBirlesik[0] ?? ''
   const [seciliStatu, setSeciliStatu] = useState<string>('Sözleşmeli')
   const [gunleriIsaretleModu, setGunleriIsaretleModu] = useState(false)
   const [fazlaMesaiLocal, setFazlaMesaiLocal] = useState<Record<string, Record<string, number>>>({})
@@ -48,12 +52,6 @@ export default function YevmiyePuantajClient({ data, donemId, showAnaSayfaLink =
     ? mudurlukListesiBirlesik
     : [seciliMudurluk, ...mudurlukListesiBirlesik]
 
-  useEffect(() => {
-    setSeciliMudurluk(prev => {
-      if (prev && mudurlukListesiBirlesik.includes(prev)) return prev
-      return mudurlukListesiBirlesik[0] ?? ''
-    })
-  }, [mudurlukListesiBirlesik])
   // Seçili müdürlük için bu statüdeki veriyi al; müdürlük değişmez (personel yok mesajı gösterilir)
   const mudData = statuSekme?.mudurlukler.find(m => m.mudurlukAdi === seciliMudurluk)
   const personeller = mudData?.personeller ?? []
@@ -103,17 +101,20 @@ export default function YevmiyePuantajClient({ data, donemId, showAnaSayfaLink =
     setKaydetYukleniyor(false)
     if (res.hata) setHata(res.hata)
     else setFazlaMesaiLocal({})
-  }, [donemId, readonly, seciliMudurluk, seciliStatu, personeller, gunler, grid, fmGetir])
+  }, [donemId, readonly, seciliMudurluk, seciliStatu, personeller, gunler, grid, fmGetir, mudData?.mudurlukAdi])
 
   const tarihFormat = (t: string) => new Date(t).toLocaleDateString('tr-TR')
 
   const imzaPersonel = (mudurlukPersonelMap ?? {})[seciliMudurluk] ?? []
 
-  useEffect(() => {
+  const imzaAlanKey = `${seciliMudurluk}:${seciliStatu}`
+  const [sonImzaAlanKey, setSonImzaAlanKey] = useState(imzaAlanKey)
+  if (imzaAlanKey !== sonImzaAlanKey) {
+    setSonImzaAlanKey(imzaAlanKey)
     setPuantor('')
     setBirimAmiri('')
     setMudur('')
-  }, [seciliMudurluk, seciliStatu])
+  }
 
   async function excelIndir() {
     try {
@@ -230,7 +231,7 @@ export default function YevmiyePuantajClient({ data, donemId, showAnaSayfaLink =
         <label className="block text-sm font-medium text-slate-600 mb-1">Müdürlük</label>
         <select
           value={seciliMudurluk}
-          onChange={e => setSeciliMudurluk(e.target.value)}
+          onChange={e => setSeciliMudurlukSecim(e.target.value)}
           disabled={mudurlukSaltOkunur}
           title={mudurlukSaltOkunur ? 'Kadronuzda tek görev müdürlüğü tanımlı; değiştirilemez.' : undefined}
           className={`w-full max-w-md px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${

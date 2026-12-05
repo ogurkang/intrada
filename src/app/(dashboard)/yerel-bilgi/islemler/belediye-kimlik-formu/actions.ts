@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { requireYerelBilgiIslem } from '@/lib/yerel-bilgi-islem-guard'
+import { schemaGapClient } from '@/lib/supabase/schema-gap-client'
 
 const SAYFA = '/yerel-bilgi/islemler/belediye-kimlik-formu'
 const BELEDIYE_BASKANI_KADRO_ID = 693
@@ -26,7 +27,7 @@ export type BelediyeKimlikFormInput = {
 
 export async function belediyeBaskanSaltOku() {
   const supabase = await createClient()
-  const sb = supabase as any
+  const sb = schemaGapClient(supabase)
   const { data: kadro } = await sb
     .from('kadro_hareketleri')
     .select('id, asil, vekil')
@@ -89,7 +90,7 @@ export async function belediyeKimlikFormEkle(input: BelediyeKimlikFormInput): Pr
   if (!auth.ok) return { hata: auth.hata }
 
   const supabase = await createClient()
-  const sb = supabase as any
+  const sb = schemaGapClient(supabase)
   const { data: aktifKayit } = await sb
     .from('yerel_bilgi_belediye_kimlik_formu')
     .select('id')
@@ -144,7 +145,7 @@ export async function belediyeKimlikFormGuncelle(
   if (!Number.isFinite(id) || id <= 0) return { hata: 'Geçersiz kayıt.' }
 
   const supabase = await createClient()
-  const sb = supabase as any
+  const sb = schemaGapClient(supabase)
   const ro = await belediyeBaskanSaltOku()
   const islemEtiketi = await getIslemYapanEtiketi(auth.userId)
   const ms = input.mahalle_sayisi.trim()
@@ -191,7 +192,7 @@ export async function belediyeKimlikFormDurumDegistir(
   if (!Number.isFinite(id) || id <= 0) return { hata: 'Geçersiz kayıt.' }
 
   const supabase = await createClient()
-  const { error } = await (supabase as any)
+  const { error } = await schemaGapClient(supabase)
     .from('yerel_bilgi_belediye_kimlik_formu')
     .update({ aktif: yeniAktif, updated_at: new Date().toISOString() })
     .eq('id', id)

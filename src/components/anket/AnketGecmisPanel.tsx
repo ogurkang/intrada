@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { anketLogEtiket, anketZaman } from '@/lib/anket'
 import type { AnketLogSatir } from '@/app/(dashboard)/anket-yonetimi/actions'
 
@@ -11,8 +11,19 @@ function rozet(islem: string): string {
   return 'bg-slate-100 text-slate-700'
 }
 
-export default function AnketGecmisPanel({
-  acik,
+export default function AnketGecmisPanel(props: {
+  acik: boolean
+  onKapat: () => void
+  loglar: AnketLogSatir[]
+  baslik: string
+  yukleniyor?: boolean
+  hata?: string | null
+}) {
+  if (!props.acik) return null
+  return <AnketGecmisPanelAcik {...props} />
+}
+
+function AnketGecmisPanelAcik({
   onKapat,
   loglar,
   baslik,
@@ -28,10 +39,6 @@ export default function AnketGecmisPanel({
 }) {
   const [arama, setArama] = useState('')
 
-  useEffect(() => {
-    if (!acik) setArama('')
-  }, [acik])
-
   const filtreli = useMemo(() => {
     const q = arama.trim().toLocaleLowerCase('tr-TR')
     if (!q) return loglar
@@ -40,8 +47,6 @@ export default function AnketGecmisPanel({
       return metin.includes(q)
     })
   }, [arama, loglar])
-
-  if (!acik) return null
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

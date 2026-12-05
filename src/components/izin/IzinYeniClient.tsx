@@ -36,8 +36,6 @@ export default function IzinYeniClient({
   const [tur, setTur]                 = useState('')
   const [ayrilis, setAyrilis]         = useState('')
   const [baslama, setBaslama]         = useState('')
-  const [gun, setGun]                 = useState(0)
-  const [bilgi, setBilgi]             = useState('')
   const [hata, setHata]               = useState<string | null>(null)
   const [uyariPopup, setUyariPopup]   = useState<string | null>(null)
   const [isPending, startTransition]  = useTransition()
@@ -53,22 +51,28 @@ export default function IzinYeniClient({
     setHata(mesaj)
   }
 
+  const basitGun = useMemo(() => {
+    if (!ayrilis || !baslama) return 0
+    if (isYillikIzin && secilenSicil) return null
+    return hesaplaGunBasit(ayrilis, baslama)
+  }, [ayrilis, baslama, isYillikIzin, secilenSicil])
+
+  const [yillikSonuc, setYillikSonuc] = useState<{ gun: number; bilgi: string } | null>(null)
+
   useEffect(() => {
-    if (!ayrilis || !baslama) { setGun(0); setBilgi(''); return }
-    if (!isYillikIzin || !secilenSicil) {
-      setGun(hesaplaGunBasit(ayrilis, baslama))
-      setBilgi('')
-      return
-    }
+    if (basitGun !== null) return
+    if (!ayrilis || !baslama || !secilenSicil || !isYillikIzin) return
     let cancelled = false
     izinGunHesapla(secilenSicil, tur, ayrilis, baslama).then(res => {
       if (!cancelled) {
-        setGun(res.gun)
-        setBilgi(res.bilgiler?.join('\n') ?? '')
+        setYillikSonuc({ gun: res.gun, bilgi: res.bilgiler?.join('\n') ?? '' })
       }
     })
     return () => { cancelled = true }
-  }, [ayrilis, baslama, tur, secilenSicil, isYillikIzin])
+  }, [ayrilis, baslama, tur, secilenSicil, isYillikIzin, basitGun])
+
+  const gun = basitGun ?? yillikSonuc?.gun ?? 0
+  const bilgi = basitGun !== null ? '' : (yillikSonuc?.bilgi ?? '')
 
   const filtreliPersonel = useMemo(() => {
     const q = sicilArama.toLocaleLowerCase('tr-TR')

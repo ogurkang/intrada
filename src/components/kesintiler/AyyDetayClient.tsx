@@ -127,14 +127,38 @@ export default function AyyDetayClient({ donemId }: Props) {
     }
   }
 
-  useEffect(() => { yukle() }, [donemId])
+  const [yuklenenDonemId, setYuklenenDonemId] = useState(donemId)
+  if (donemId !== yuklenenDonemId) {
+    setYuklenenDonemId(donemId)
+    setYukleniyor(true)
+    setData(null)
+    setOzetData(null)
+  }
 
   useEffect(() => {
-    if (!data || izinDuzenleAcik) return
-    if (data.islenecek.length === 0) {
-      setOzetData(null)
-      return
-    }
+    let iptal = false
+    ;(async () => {
+      setHata(null)
+      const res = await ayyDetayYukle(donemId)
+      if (iptal) return
+      setYukleniyor(false)
+      if ('hata' in res) {
+        setHata(res.hata)
+        setData(null)
+      } else {
+        setData(res)
+      }
+    })()
+    return () => { iptal = true }
+  }, [donemId])
+
+  const ozetHesapAnahtar =
+    data && !izinDuzenleAcik && data.islenecek.length > 0
+      ? `${donemId}:${data.islenecek.length}:${data.aday.length}`
+      : null
+
+  useEffect(() => {
+    if (!ozetHesapAnahtar) return
     let iptal = false
     ;(async () => {
       const res = await ayyOzetHesapla(donemId)
@@ -152,7 +176,7 @@ export default function AyyDetayClient({ donemId }: Props) {
       })
     })()
     return () => { iptal = true }
-  }, [data?.islenecek.length, data?.aday.length, donemId, izinDuzenleAcik])
+  }, [ozetHesapAnahtar, donemId])
 
   function sagaAl(sira_no: string) {
     if (data?.donem.durum === 'Kapalı') return
@@ -316,7 +340,7 @@ export default function AyyDetayClient({ donemId }: Props) {
             </div>
           </div>
 
-          {ozetData ? (
+          {ozetHesapAnahtar && ozetData ? (
             <AyyOzetDisplay
               donem={ozetData.donem}
               sonuc={ozetData.sonuc}

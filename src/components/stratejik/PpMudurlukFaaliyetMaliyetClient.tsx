@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -35,9 +35,12 @@ export default function PpMudurlukFaaliyetMaliyetClient({
   const [sirala, setSirala] = useState<PpMudurlukFaaliyetMaliyetSirala>('ad')
   const [yon, setYon] = useState<PpMudurlukFaaliyetMaliyetYon>('asc')
 
-  useEffect(() => {
-    setYukleniyor(false)
-  }, [rapor.yil, rapor.satirlar.length])
+  const raporImza = `${rapor.yil}|${rapor.satirlar.length}`
+  const [yukleniyorImza, setYukleniyorImza] = useState(raporImza)
+  if (raporImza !== yukleniyorImza) {
+    setYukleniyorImza(raporImza)
+    if (yukleniyor) setYukleniyor(false)
+  }
 
   const satirlar = useMemo(
     () => ppMudurlukFaaliyetMaliyetSirala(rapor.satirlar, sirala, yon),

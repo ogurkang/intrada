@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState, useTransition } from 'react'
+import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { personelSendikaAtamaKaydet } from '@/app/(dashboard)/bildirim/sendika/actions'
 import { broadcastIntradaRefresh } from '@/lib/intrada-tab-sync'
@@ -56,12 +56,8 @@ export default function PersonelSendikaAtamaClient({ personeller, sendikalar }: 
     return sendikalar.filter(s => s.statu === grup)
   }, [sendikalar, seciliStatuGruplari])
 
-  useEffect(() => {
-    if (topluSendika === '') return
-    if (!topluSendikaSecenekleri.some(s => s.id === topluSendika)) {
-      setTopluSendika('')
-    }
-  }, [topluSendika, topluSendikaSecenekleri])
+  const gecerliTopluSendika =
+    topluSendika !== '' && topluSendikaSecenekleri.some(s => s.id === topluSendika) ? topluSendika : ''
 
   function sendikalarForStatu(statu: string | null) {
     const g = kadroStatuSendikaGrubu(statu)
@@ -107,7 +103,7 @@ export default function PersonelSendikaAtamaClient({ personeller, sendikalar }: 
   function topluUygula() {
     setHata(null)
     setBasari(null)
-    if (topluSendika === '') {
+    if (gecerliTopluSendika === '') {
       setHata('Toplu uygulamak için sendika seçin.')
       return
     }
@@ -116,7 +112,7 @@ export default function PersonelSendikaAtamaClient({ personeller, sendikalar }: 
       return
     }
 
-    const sendika = sendikalar.find(s => s.id === topluSendika)
+    const sendika = sendikalar.find(s => s.id === gecerliTopluSendika)
     if (!sendika) return
 
     const yeni: Record<string, number | ''> = { ...secimler }
@@ -126,7 +122,7 @@ export default function PersonelSendikaAtamaClient({ personeller, sendikalar }: 
       if (!p) continue
       const g = kadroStatuSendikaGrubu(p.statu)
       if (g !== sendika.statu) continue
-      yeni[sicil] = topluSendika
+      yeni[sicil] = gecerliTopluSendika
       uygulanan++
     }
 
@@ -159,7 +155,7 @@ export default function PersonelSendikaAtamaClient({ personeller, sendikalar }: 
           className="w-full max-w-xs px-3 py-2 border border-slate-300 rounded-lg text-sm"
         />
         <select
-          value={topluSendika}
+          value={gecerliTopluSendika}
           onChange={e => setTopluSendika(e.target.value ? Number(e.target.value) : '')}
           className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white min-w-[180px]"
         >
@@ -178,7 +174,7 @@ export default function PersonelSendikaAtamaClient({ personeller, sendikalar }: 
         </select>
         <button
           type="button"
-          disabled={!seciliSiciller.size || topluSendika === ''}
+          disabled={!seciliSiciller.size || gecerliTopluSendika === ''}
           onClick={topluUygula}
           className="text-sm border border-slate-300 rounded-lg px-3 py-2 hover:bg-slate-50 disabled:opacity-50"
         >

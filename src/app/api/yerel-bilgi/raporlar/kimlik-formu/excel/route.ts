@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import * as XLSX from 'xlsx-js-style'
 import { createClient } from '@/lib/supabase/server'
+import { schemaGapClient } from '@/lib/supabase/schema-gap-client'
 
 function str(v: unknown) {
   const s = String(v ?? '').trim()
@@ -15,8 +16,7 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Yetkisiz' }, { status: 401 })
 
   const idQ = Number(req.nextUrl.searchParams.get('id') ?? '')
-  const sb = supabase as any
-  const q = sb.from('yerel_bilgi_belediye_kimlik_formu').select('*')
+  const q = schemaGapClient(supabase).from('yerel_bilgi_belediye_kimlik_formu').select('*')
   const { data: row } = Number.isFinite(idQ) && idQ > 0
     ? await q.eq('id', idQ).maybeSingle()
     : await q.eq('aktif', true).order('updated_at', { ascending: false }).limit(1).maybeSingle()

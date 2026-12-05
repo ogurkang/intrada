@@ -1,8 +1,20 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import {
+  ExcelDugmesi,
+  GeriDugmesi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SiraNoTh,
+  Th,
+} from '@/components/ui/ListeSayfasi'
+import { listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { PpPerformansBlok, PpPerformansRaporYil } from '@/lib/pp-mudurluk-rapor'
 import { ppIdareBloklariTekil } from '@/lib/pp-mudurluk-rapor'
 import { ppNorm } from '@/lib/pp-erisim'
@@ -30,6 +42,7 @@ export default function PpIdarePerformansListeClient({
 }) {
   const router = useRouter()
   const [yukleniyor, setYukleniyor] = useState(false)
+  useListeOtomatikYenile(router)
   const mudurlukler = rapor.sekmeler.map(s => s.mudurluk)
   const tumBloklar = useMemo(() => ppIdareBloklariTekil(rapor), [rapor])
 
@@ -45,11 +58,11 @@ export default function PpIdarePerformansListeClient({
     && tumBloklar.some(b => (b.tabloKey ?? '') === secilenHedefKey)
   const aktifHedefKey = hedefAktif ? secilenHedefKey : ''
 
-  const mudurlukHedefleri: PpPerformansBlok[] = useMemo(() => {
+  const mudurlukHedefleri: PpPerformansBlok[] = (() => {
     if (!aktifMudurluk) return []
     const sekme = rapor.sekmeler.find(s => ppNorm(s.mudurluk) === ppNorm(aktifMudurluk))
     return sekme?.bloklar ?? []
-  }, [aktifMudurluk, rapor.sekmeler])
+  })()
 
   /** Performans Hedefi türünde: tüm hedefler birer kez; Seçim doluysa yalnızca o hedef. */
   const hedefListesi: PpPerformansBlok[] = useMemo(() => {
@@ -58,9 +71,12 @@ export default function PpIdarePerformansListeClient({
     return tumBloklar
   }, [listeTur, aktifHedefKey, tumBloklar])
 
-  useEffect(() => {
-    setYukleniyor(false)
-  }, [rapor.yil, listeTur, aktifMudurluk, aktifHedefKey, tumBloklar.length, mudurlukHedefleri.length])
+  const raporImza = `${rapor.yil}|${listeTur}|${aktifMudurluk}|${aktifHedefKey}|${tumBloklar.length}|${mudurlukHedefleri.length}`
+  const [yukleniyorImza, setYukleniyorImza] = useState(raporImza)
+  if (raporImza !== yukleniyorImza) {
+    setYukleniyorImza(raporImza)
+    if (yukleniyor) setYukleniyor(false)
+  }
 
   function turYoksaUyar(): boolean {
     if (listeTur) return false
@@ -131,7 +147,7 @@ export default function PpIdarePerformansListeClient({
           <IntradaLoader label="Rapor yükleniyor" />
         </div>
       ) : null}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-2">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold text-slate-800">İdare Performans Bilgisi Tablosu</h1>
@@ -142,16 +158,13 @@ export default function PpIdarePerformansListeClient({
               { baslik: 'Hedef listesi', metin: 'Her performans hedefi bir kez listelenir; birden fazla müdürlük virgülle yazılır. Göz/Excel birleşik tabloyu açar.' },
             ]} />
           </div>
-          <p className="mt-1 text-sm text-slate-600">
-            Önce Listeleme Türü’nü seçin; ardından Seçim ile ilerleyin.
-          </p>
+          <p className="text-sm text-slate-500 mt-0.5">Önce Listeleme Türü’nü seçin; ardından Seçim ile ilerleyin.</p>
         </div>
-        <Link
-          href={PP_RAPORLAR_BASE}
-          className="inline-flex shrink-0 items-center rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 self-start"
-        >
-          ← Raporlar
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          <GeriDugmesi hedef="Raporlar" href={PP_RAPORLAR_BASE} />
+          <ExcelDugmesi href={`${EXCEL}?yil=${rapor.yil}`} />
+          <PdfDugmesi onClick={listeYazdir} />
+        </div>
       </div>
 
       <div className="flex flex-wrap items-end gap-4 rounded-xl border border-slate-200 bg-white p-4">
@@ -224,23 +237,21 @@ export default function PpIdarePerformansListeClient({
       ) : null}
 
       {listeTur === 'hedef' ? (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <ListeKarti>
           <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-700">
             Performans Hedefleri
             {aktifHedefKey ? ' (filtrelendi)' : ''}
           </div>
           <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/80">
-                <th className="w-16 px-4 py-3 text-center">Sıra</th>
-                <th className="w-28 px-4 py-3 text-left">Kodu</th>
-                <th className="px-4 py-3 text-left">Performans Hedefi</th>
-                <th className="px-4 py-3 text-left">Program</th>
-                <th className="px-4 py-3 text-left">Alt Program</th>
-                <th className="px-4 py-3 text-left">Sorumlu Birim</th>
-                <th className="w-28 px-4 py-3 text-center">İşlemler</th>
-              </tr>
-            </thead>
+            <ListeBaslikSatiri>
+              <SiraNoTh />
+              <Th className="w-28">Kodu</Th>
+              <Th>Performans Hedefi</Th>
+              <Th>Program</Th>
+              <Th>Alt Program</Th>
+              <Th>Sorumlu Birim</Th>
+              <IslemlerTh />
+            </ListeBaslikSatiri>
             <tbody className="divide-y divide-slate-100">
               {hedefListesi.length === 0 ? (
                 <tr>
@@ -282,7 +293,7 @@ export default function PpIdarePerformansListeClient({
               })}
             </tbody>
           </table>
-        </div>
+        </ListeKarti>
       ) : null}
 
       {listeTur === 'mudurluk' ? (
@@ -291,21 +302,19 @@ export default function PpIdarePerformansListeClient({
             Seçim’den bir müdürlük seçin.
           </div>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <ListeKarti>
             <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-700">
               Seçim — {aktifMudurluk}
             </div>
             <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80">
-                  <th className="w-16 px-4 py-3 text-center">Sıra</th>
-                  <th className="w-28 px-4 py-3 text-left">Kodu</th>
-                  <th className="px-4 py-3 text-left">Performans Hedefi</th>
-                  <th className="px-4 py-3 text-left">Program</th>
-                  <th className="px-4 py-3 text-left">Alt Program</th>
-                  <th className="w-28 px-4 py-3 text-center">İşlemler</th>
-                </tr>
-              </thead>
+              <ListeBaslikSatiri>
+                <SiraNoTh />
+                <Th className="w-28">Kodu</Th>
+                <Th>Performans Hedefi</Th>
+                <Th>Program</Th>
+                <Th>Alt Program</Th>
+                <IslemlerTh />
+              </ListeBaslikSatiri>
               <tbody className="divide-y divide-slate-100">
                 {mudurlukHedefleri.length === 0 ? (
                   <tr>
@@ -346,7 +355,7 @@ export default function PpIdarePerformansListeClient({
                 })}
               </tbody>
             </table>
-          </div>
+          </ListeKarti>
         )
       ) : null}
     </div>

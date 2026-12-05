@@ -35,7 +35,7 @@ export default function KisiBorcuPlan({ satirlar }: { satirlar: PlanSatir[] }) {
         </tbody>
       </table>
     </div>
-    <p className="max-w-4xl text-sm leading-relaxed text-slate-600">{KISI_BORCU_SONRAKI_YIL}</p>
+    <p className="text-sm leading-relaxed text-slate-600 text-justify">{KISI_BORCU_SONRAKI_YIL}</p>
     </div>
   )
 }

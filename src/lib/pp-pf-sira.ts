@@ -4,9 +4,9 @@
  * ortak sırayı paylaşır. Müdürlük başına yeniden 1’den başlanmaz.
  */
 
-type Sb = {
-  from: (t: string) => any
-}
+import type { SchemaGapClient } from '@/lib/supabase/schema-gap-client'
+
+type Sb = SchemaGapClient
 
 export async function sonrakiPhFaaliyetSira(sb: Sb, bagId: number): Promise<number> {
   const { data: bag } = await sb

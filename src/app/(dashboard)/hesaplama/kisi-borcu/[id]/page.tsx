@@ -25,31 +25,33 @@ export default async function KisiBorcuDetayPage({ params }: { params: Promise<{
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <Link href="/hesaplama/kisi-borcu" className="text-sm text-slate-500 hover:text-slate-700">
-            ← Kişi Borcu
-          </Link>
-          <h1 className="mt-2 text-2xl font-bold text-slate-800">{belge.ad_soyad}</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            {belge.sicil_no}{belge.tckn ? ` · ${belge.tckn}` : ''}{belge.unvan ? ` · ${belge.unvan}` : ''}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <Link
-            href={`/hesaplama/kisi-borcu/${kayitId}/duzenle`}
-            className="inline-flex rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
-          >
-            Düzenle
-          </Link>
-          <a
-            href={`/api/hesaplama/kisi-borcu/pdf?id=${kayitId}`}
-            className="inline-flex rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-600"
-          >
-            PDF İndir
-          </a>
+        <h1 className="text-2xl font-bold text-slate-800">Kişi Borcu Hesap Detay Ekranı</h1>
+        <div className="flex flex-wrap items-center gap-3">
+        <Link
+          href={`/hesaplama/kisi-borcu/${kayitId}/duzenle`}
+          className="inline-flex rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
+        >
+          Düzenle
+        </Link>
+        <a
+          href={`/api/hesaplama/kisi-borcu/pdf?id=${kayitId}`}
+          className="inline-flex rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-600"
+        >
+          PDF İndir
+        </a>
+        <Link
+          href="/hesaplama/kisi-borcu"
+          className="inline-flex rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
+        >
+          Kişi Borcu
+        </Link>
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Bilgi etiket="Adı soyadı" deger={belge.ad_soyad} />
+        <Bilgi etiket="Sicil no" deger={belge.sicil_no} />
+        <Bilgi etiket="T.C. kimlik no" deger={belge.tckn || '—'} />
+        <Bilgi etiket="Ünvan" deger={belge.unvan || '—'} />
         <Bilgi etiket="Faiz" deger={faizTuruEtiket(belge.faiz_turu)} />
         <Bilgi etiket="Ana tutar" deger={paraTr(belge.ana_tutar)} />
         <Bilgi etiket="Taksit sayısı" deger={String(belge.taksit_sayisi)} />
@@ -59,7 +61,7 @@ export default async function KisiBorcuDetayPage({ params }: { params: Promise<{
         <Bilgi etiket="Toplam faiz" deger={paraTr(belge.toplam_faiz)} />
         <Bilgi etiket="Toplam ödeme" deger={paraTr(belge.toplam_odeme)} />
       </div>
-      <p className="max-w-4xl text-sm leading-relaxed text-slate-600">{belge.dayanak}</p>
+      <p className="text-sm leading-relaxed text-slate-600 text-justify">{belge.dayanak}</p>
       <KisiBorcuPlan satirlar={belge.satirlar} />
     </div>
   )

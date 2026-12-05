@@ -1,12 +1,23 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
-import Link from 'next/link'
+import { useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { PP_RAPORLAR_BASE } from '@/lib/pp-rapor-listesi'
 import PpEkranBilgi from '@/components/stratejik/PpEkranBilgi'
 import PpRaporGoz from '@/components/stratejik/PpRaporGoz'
 import { IntradaLoader } from '@/components/ui/IntradaLoader'
+import {
+  ExcelDugmesi,
+  GeriDugmesi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SiraNoTh,
+  Th,
+} from '@/components/ui/ListeSayfasi'
+import { listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 
 export default function PpRaporYilListeKabuk({
   baslik,
@@ -34,9 +45,14 @@ export default function PpRaporYilListeKabuk({
   const router = useRouter()
   const [yukleniyor, setYukleniyor] = useState(false)
 
-  useEffect(() => {
-    setYukleniyor(false)
-  }, [yil, ozetDeger])
+  useListeOtomatikYenile(router)
+
+  const raporImza = `${yil}|${ozetDeger}`
+  const [yukleniyorImza, setYukleniyorImza] = useState(raporImza)
+  if (raporImza !== yukleniyorImza) {
+    setYukleniyorImza(raporImza)
+    if (yukleniyor) setYukleniyor(false)
+  }
 
   function yilDegistir(y: string) {
     setYukleniyor(true)
@@ -58,20 +74,20 @@ export default function PpRaporYilListeKabuk({
           <IntradaLoader label="Rapor yükleniyor" />
         </div>
       ) : null}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold text-slate-800">{baslik}</h1>
             <PpEkranBilgi maddeler={maddeler} />
           </div>
-          <p className="mt-1 text-sm text-slate-600">{aciklama}</p>
+          <p className="text-sm text-slate-500 mt-0.5">{aciklama}</p>
         </div>
-        <Link
-          href={PP_RAPORLAR_BASE}
-          className="inline-flex shrink-0 items-center rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 self-start"
-        >
-          ← Raporlar
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          <GeriDugmesi hedef="Raporlar" href={PP_RAPORLAR_BASE} />
+          <ExcelDugmesi href={excel} />
+          <PdfDugmesi onClick={listeYazdir} />
+        </div>
       </div>
 
       <div className="flex flex-wrap items-end gap-4 rounded-xl border border-slate-200 bg-white p-4">
@@ -82,22 +98,24 @@ export default function PpRaporYilListeKabuk({
             onChange={e => yilDegistir(e.target.value)}
             className="min-w-[7rem] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
           >
-            {yillar.map(y => <option key={y} value={y}>{y}</option>)}
+            {yillar.map(y => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
           </select>
         </label>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <ListeKarti>
         <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50">
-              <th className="w-16 px-4 py-3 text-center">Sıra</th>
-              <th className="px-4 py-3 text-left">Tablo</th>
-              <th className="w-28 px-4 py-3 text-center">Yıl</th>
-              <th className="w-36 px-4 py-3 text-center">{ozetEtiket}</th>
-              <th className="w-28 px-4 py-3 text-center">İşlemler</th>
-            </tr>
-          </thead>
+          <ListeBaslikSatiri>
+            <SiraNoTh />
+            <Th>Tablo</Th>
+            <Th className="text-center w-28">Yıl</Th>
+            <Th className="text-center w-36">{ozetEtiket}</Th>
+            <IslemlerTh />
+          </ListeBaslikSatiri>
           <tbody className="divide-y divide-slate-100">
             <tr className="hover:bg-slate-50/80">
               <td className="px-4 py-3 text-center text-slate-600">1</td>
@@ -121,7 +139,7 @@ export default function PpRaporYilListeKabuk({
             </tr>
           </tbody>
         </table>
-      </div>
+      </ListeKarti>
     </div>
   )
 }
@@ -143,31 +161,26 @@ export function PpRaporGorKabuk({
   yil: number
   children: ReactNode
 }) {
+  const router = useRouter()
+  useListeOtomatikYenile(router)
+
   const listeQ = new URLSearchParams({ y: String(yil) })
   const excel = `${excelYol}?yil=${yil}`
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold text-slate-800">{baslik}</h1>
             <PpEkranBilgi maddeler={maddeler} />
           </div>
-          <p className="mt-1 text-sm text-slate-600">{altBaslik}</p>
+          <p className="text-sm text-slate-500 mt-0.5">{altBaslik}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Link
-            href={`${listeYol}?${listeQ}`}
-            className="inline-flex items-center rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
-          >
-            ← Liste
-          </Link>
-          <a
-            href={excel}
-            className="inline-flex items-center rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-600"
-          >
-            Excel İndir
-          </a>
+        <div className="flex flex-wrap items-center gap-2 shrink-0 sm:justify-end">
+          <GeriDugmesi hedef="Liste" href={`${listeYol}?${listeQ}`} />
+          <ExcelDugmesi href={excel} />
+          <PdfDugmesi onClick={listeYazdir} />
         </div>
       </div>
       {children}

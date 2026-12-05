@@ -2,9 +2,27 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState, useTransition } from 'react'
+import { useMemo, useState, useTransition } from 'react'
 import Modal from '@/components/ui/Modal'
-import { CopKutusuSilDugmesi } from '@/components/ui/TabloIslemIkonlari'
+import {
+  AramaKutusu,
+  ExcelDugmesi,
+  GeriDugmesi,
+  IslemlerHucresi,
+  IslemlerTh,
+  ListeBaslikSatiri,
+  ListeKarti,
+  PdfDugmesi,
+  SayfaBasligi,
+  Sayfalama,
+  SiraNoTh,
+  SiralanabilirTh,
+  SiralamaYon,
+  Th,
+  YeniKayitDugmesi,
+} from '@/components/ui/ListeSayfasi'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 
 export interface SpAmac {
   id: number
@@ -29,7 +47,14 @@ export default function StratejikPlanAmacClient({ donemId, donemAdi, amaclar, on
   const [formAcik, setFormAcik] = useState(false)
   const [secili, setSecili] = useState<SpAmac | null>(null)
   const [hata, setHata] = useState<string | null>(null)
+  const [arama, setArama] = useState('')
+  const [siralama, setSiralama] = useState<'kodu' | 'amac_adi'>('amac_adi')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [isPending, startTransition] = useTransition()
+
+  useListeOtomatikYenile(router, { duraklat: formAcik })
 
   function yeniAc() {
     setSecili(null)
@@ -65,42 +90,76 @@ export default function StratejikPlanAmacClient({ donemId, donemAdi, amaclar, on
     })
   }
 
-  return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">{donemAdi}</h1>
-          <p className="text-sm text-slate-500 mt-1">Amaçları seçerek detay ekranında hedefleri yönetebilirsiniz.</p>
-        </div>
-        <button onClick={yeniAc} className="inline-flex items-center gap-2 bg-slate-800 text-white text-sm px-4 py-2 rounded-lg hover:bg-slate-700">
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-          Amaç Ekle
-        </button>
-      </div>
+  const filtreli = useMemo(() => {
+    const q = arama.trim().toLocaleLowerCase('tr-TR')
+    let list = [...amaclar]
+    if (q) {
+      list = list.filter(
+        a =>
+          a.kodu.toLocaleLowerCase('tr-TR').includes(q) ||
+          a.amac_adi.toLocaleLowerCase('tr-TR').includes(q),
+      )
+    }
+    return list.sort((a, b) => {
+      const cmp =
+        siralama === 'kodu'
+          ? a.kodu.localeCompare(b.kodu, 'tr')
+          : a.amac_adi.localeCompare(b.amac_adi, 'tr')
+      return yon === 'asc' ? cmp : -cmp
+    })
+  }, [amaclar, arama, siralama, yon])
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
+
+  function excelIndir() {
+    listeCsvIndir(
+      `sp-amac-${donemId}`,
+      ['Kodu', 'Amaç', 'Hedef sayısı'],
+      filtreli.map(a => [a.kodu, a.amac_adi, String(a.hedef_sayisi)]),
+    )
+  }
+
+  function siralamaDegistir(k: 'kodu' | 'amac_adi') {
+    if (siralama === k) setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSiralama(k)
+      setYon('asc')
+    }
+    setSayfa(1)
+  }
+
+  return (
+    <div className="space-y-4">
+      <SayfaBasligi baslik={donemAdi} aciklama="Amaçları seçerek detay ekranında hedefleri yönetebilirsiniz.">
+        <GeriDugmesi hedef="Dönemler" href="/stratejik-yonetim/stratejik-plan/islemler" />
+        <ExcelDugmesi onClick={excelIndir} />
+        <PdfDugmesi onClick={listeYazdir} />
+        <YeniKayitDugmesi onClick={yeniAc} etiket="Amaç Ekle" />
+      </SayfaBasligi>
+
+      <AramaKutusu value={arama} onChange={v => { setArama(v); setSayfa(1) }} placeholder="Kod veya amaç adı ara…" />
+
+      <ListeKarti>
         <div className="overflow-x-auto">
           <table className="w-full text-sm min-w-[980px]">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200">
-                <th className="px-4 py-3 text-center w-20">Sıra No</th>
-                <th className="px-4 py-3 text-left w-32">Kodu</th>
-                <th className="px-4 py-3 text-left">Amaç Adı</th>
-                <th className="px-4 py-3 text-left w-[340px]">Bilgi</th>
-                <th className="px-4 py-3 text-center w-28">İşlemler</th>
-              </tr>
-            </thead>
+            <ListeBaslikSatiri>
+              <SiraNoTh />
+              <SiralanabilirTh aktif={siralama === 'kodu'} yon={yon} onClick={() => siralamaDegistir('kodu')}>Kodu</SiralanabilirTh>
+              <SiralanabilirTh aktif={siralama === 'amac_adi'} yon={yon} onClick={() => siralamaDegistir('amac_adi')}>Amaç Adı</SiralanabilirTh>
+              <Th className="text-left w-[340px]">Bilgi</Th>
+              <IslemlerTh />
+            </ListeBaslikSatiri>
             <tbody className="divide-y divide-slate-100">
-              {amaclar.length === 0 ? (
+              {sayfaSatirlari.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-12 text-center text-slate-500">Bu dönem için amaç kaydı bulunamadı.</td>
                 </tr>
               ) : (
-                amaclar.map((a, i) => (
+                sayfaSatirlari.map((a, i) => (
                   <tr key={a.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 text-center text-slate-600">{a.sira_no ?? i + 1}</td>
+                    <td className="px-4 py-3 text-center text-slate-600">{(guvenliSayfa - 1) * sayfaBoyutu + i + 1}</td>
                     <td className="px-4 py-3 font-mono text-xs text-slate-700">{a.kodu}</td>
                     <td className="px-4 py-3 font-medium text-slate-800">
                       <Link href={`/stratejik-yonetim/stratejik-plan/islemler/${donemId}/${a.id}`} className="hover:underline">
@@ -108,29 +167,27 @@ export default function StratejikPlanAmacClient({ donemId, donemAdi, amaclar, on
                       </Link>
                     </td>
                     <td className="px-4 py-3 text-slate-600">Bu amaca bağlı {a.hedef_sayisi} hedef bulunmaktadır.</td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-center gap-2">
-                        <Link href={`/stratejik-yonetim/stratejik-plan/islemler/${donemId}/${a.id}`} className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-indigo-600 hover:bg-indigo-50 transition-colors" title="Detay">
-                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                          </svg>
-                        </Link>
-                        <button onClick={() => duzenleAc(a)} className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors" title="Düzenle">
-                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                          </svg>
-                        </button>
-                        <CopKutusuSilDugmesi onClick={() => sil(a.id)} disabled={isPending} />
-                      </div>
-                    </td>
+                    <IslemlerHucresi
+                      detay={{ href: `/stratejik-yonetim/stratejik-plan/islemler/${donemId}/${a.id}`, title: 'Hedefler', yeniSekme: false }}
+                      duzenle={{ onClick: () => duzenleAc(a), title: 'Düzenle' }}
+                      sil={{ onClick: () => sil(a.id), disabled: isPending }}
+                    />
                   </tr>
                 ))
               )}
             </tbody>
           </table>
         </div>
-      </div>
+      </ListeKarti>
+
+      <Sayfalama
+        sayfa={guvenliSayfa}
+        toplamSayfa={toplamSayfa}
+        sayfaBoyutu={sayfaBoyutu}
+        toplamKayit={filtreli.length}
+        onSayfa={setSayfa}
+        onBoyut={v => { setSayfaBoyutu(v); setSayfa(1) }}
+      />
 
       <Modal open={formAcik} onClose={() => setFormAcik(false)} title={secili ? 'Amaç Düzenle' : 'Amaç Ekle'} size="sm">
         <form onSubmit={async e => { e.preventDefault(); await kaydet(new FormData(e.currentTarget)) }} className="space-y-4">

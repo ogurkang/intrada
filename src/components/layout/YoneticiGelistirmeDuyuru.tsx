@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Modal from '@/components/ui/Modal'
 import { yoneticiDuyurulari, type YoneticiDuyuru } from '@/data/yonetici-duyurulari'
 
@@ -18,6 +18,13 @@ function gorulenOku(kullaniciId: string): Set<string> {
   }
 }
 
+function baslangicDuyuru(adminMi: boolean, kullaniciId: string): { acik: boolean; kayitlar: YoneticiDuyuru[] } {
+  if (!adminMi || !kullaniciId) return { acik: false, kayitlar: [] }
+  const gorulen = gorulenOku(kullaniciId)
+  const yeni = yoneticiDuyurulari.filter(d => !gorulen.has(d.id))
+  return { acik: yeni.length > 0, kayitlar: yeni }
+}
+
 export default function YoneticiGelistirmeDuyuru({
   adminMi,
   kullaniciId,
@@ -25,17 +32,8 @@ export default function YoneticiGelistirmeDuyuru({
   adminMi: boolean
   kullaniciId: string
 }) {
-  const [acik, setAcik] = useState(false)
-  const [kayitlar, setKayitlar] = useState<YoneticiDuyuru[]>([])
-
-  useEffect(() => {
-    if (!adminMi || !kullaniciId) return
-    const gorulen = gorulenOku(kullaniciId)
-    const yeni = yoneticiDuyurulari.filter(d => !gorulen.has(d.id))
-    if (!yeni.length) return
-    setKayitlar(yeni)
-    setAcik(true)
-  }, [adminMi, kullaniciId])
+  const [acik, setAcik] = useState(() => baslangicDuyuru(adminMi, kullaniciId).acik)
+  const [kayitlar] = useState<YoneticiDuyuru[]>(() => baslangicDuyuru(adminMi, kullaniciId).kayitlar)
 
   function kapat() {
     const gorulen = gorulenOku(kullaniciId)

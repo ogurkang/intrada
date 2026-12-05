@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { AppAccess } from '@/lib/app-access'
 import { hayaletProfilYetkisiVar, type HayaletProfilDurum } from '@/lib/hayalet-profil'
 import { SidebarAmblem } from '@/components/branding/IntradaLogos'
@@ -109,6 +109,13 @@ function toKysMenuItem(menu: KysSidebarMenu): MenuItem {
   }
 }
 
+function pathnameZorunluGrupAcik(pathname: string, grup: string): boolean {
+  if (grup === 'Denetim Yönetimi' && (pathname === '/denetim' || pathname.startsWith('/denetim/'))) return true
+  if (grup === 'KYS Yönetimi' && (pathname === '/kys' || pathname.startsWith('/kys/'))) return true
+  if (grup === 'İç Kontrol Yönetimi' && (pathname === '/ic-kontrol' || pathname.startsWith('/ic-kontrol/'))) return true
+  return false
+}
+
 function renderMenuTree(
   items: MenuItem[],
   opts: {
@@ -117,13 +124,14 @@ function renderMenuTree(
     toggleAlt: (href: string) => void
     onNavigate?: () => void
     depth: number
+    aramaAktif: boolean
   },
 ) {
-  const { pathname, altAciklar, toggleAlt, onNavigate, depth } = opts
+  const { pathname, altAciklar, toggleAlt, onNavigate, depth, aramaAktif } = opts
   return items.map(item => {
     const aktif = itemPathActive(pathname, item)
     if (item.children?.length) {
-      const altAcik = !!altAciklar[item.href]
+      const altAcik = aramaAktif || itemOrSubtreeActive(pathname, item) || !!altAciklar[item.href]
       const altAktif = itemOrSubtreeActive(pathname, item)
       return (
         <div key={item.href}>
@@ -164,7 +172,7 @@ function renderMenuTree(
               </svg>
             </button>
           </div>
-          {altAcik ? renderMenuTree(item.children, { ...opts, depth: depth + 1 }) : null}
+          {altAcik ? renderMenuTree(item.children, { ...opts, depth: depth + 1, aramaAktif }) : null}
         </div>
       )
     }
@@ -771,70 +779,6 @@ export default function Sidebar({
     setAltAciklar(prev => ({ ...prev, [href]: !prev[href] }))
   }
 
-  useEffect(() => {
-    if (pathname === '/denetim' || pathname.startsWith('/denetim/')) {
-      setAciklar(prev => (prev['Denetim Yönetimi'] ? prev : { ...prev, 'Denetim Yönetimi': true }))
-    }
-    if (pathname === '/kys' || pathname.startsWith('/kys/')) {
-      setAciklar(prev => (prev['KYS Yönetimi'] ? prev : { ...prev, 'KYS Yönetimi': true }))
-    }
-    if (pathname === '/ic-kontrol' || pathname.startsWith('/ic-kontrol/')) {
-      setAciklar(prev => (prev['İç Kontrol Yönetimi'] ? prev : { ...prev, 'İç Kontrol Yönetimi': true }))
-    }
-  }, [pathname])
-
-  useEffect(() => {
-    setAltAciklar(prev => {
-      let degisti = false
-      const next = { ...prev }
-      function walk(items: MenuItem[]) {
-        for (const i of items) {
-          if (i.children?.length) {
-            if (itemOrSubtreeActive(pathname, i) && !next[i.href]) {
-              next[i.href] = true
-              degisti = true
-            }
-            walk(i.children)
-          }
-        }
-      }
-      for (const g of menuGroups) walk(g.items)
-      return degisti ? next : prev
-    })
-  }, [pathname, menuGroups])
-
-  useEffect(() => {
-    if (!aramaAktif) return
-    setAciklar(prev => {
-      let degisti = false
-      const next = { ...prev }
-      for (const g of aramaliGrupList) {
-        if (g.accordion && !next[g.grup]) {
-          next[g.grup] = true
-          degisti = true
-        }
-      }
-      return degisti ? next : prev
-    })
-    setAltAciklar(prev => {
-      let degisti = false
-      const next = { ...prev }
-      function walk(items: MenuItem[]) {
-        for (const i of items) {
-          if (i.children?.length && !next[i.href]) {
-            next[i.href] = true
-            degisti = true
-            walk(i.children)
-          } else if (i.children?.length) {
-            walk(i.children)
-          }
-        }
-      }
-      for (const g of aramaliGrupList) walk(g.items)
-      return degisti ? next : prev
-    })
-  }, [aramaAktif, menuArama, aramaliGrupList])
-
   return (
     <aside className="w-64 min-h-screen bg-slate-900 text-slate-100 flex flex-col">
       {/* Logo */}
@@ -899,7 +843,7 @@ export default function Sidebar({
           const grupAktif = grup.items.some((item) => itemOrSubtreeActive(pathname, item))
 
           if (grup.accordion) {
-            const acik = aramaAktif || !!aciklar[grup.grup]
+            const acik = aramaAktif || pathnameZorunluGrupAcik(pathname, grup.grup) || !!aciklar[grup.grup]
 
             return (
               <div key={grup.grup} className="mb-2">
@@ -931,6 +875,7 @@ export default function Sidebar({
                       toggleAlt,
                       onNavigate,
                       depth: 0,
+                      aramaAktif,
                     })}
                   </div>
                 )}

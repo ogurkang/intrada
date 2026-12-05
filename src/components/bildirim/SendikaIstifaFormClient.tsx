@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState, useTransition, useEffect } from 'react'
+import { useMemo, useState, useTransition } from 'react'
 import PersonelAramaSecim from '@/components/bildirim/PersonelAramaSecim'
 import Modal from '@/components/ui/Modal'
 import { broadcastIntradaRefresh } from '@/lib/intrada-tab-sync'
@@ -38,7 +38,7 @@ export default function SendikaIstifaFormClient({
   const [onayAcik, setOnayAcik] = useState(false)
   const [bitisUyari, setBitisUyari] = useState<string | null>(null)
   const [seciliSicil, setSeciliSicil] = useState(sabitSicil ?? '')
-  const [sendikaAdi, setSendikaAdi] = useState('')
+  const sendikaAdi = seciliSicil ? (aktifSendikaUzunAd[seciliSicil] ?? '') : ''
 
   const aramaOgeleri = useMemo(
     () => personeller.map(p => ({ sicil_no: p.sicil_no, ad_soyad: p.ad_soyad, alt: p.tckn ?? '' })),
@@ -49,14 +49,6 @@ export default function SendikaIstifaFormClient({
     () => personeller.find(p => p.sicil_no === seciliSicil) ?? null,
     [personeller, seciliSicil],
   )
-
-  useEffect(() => {
-    if (!seciliSicil) {
-      setSendikaAdi('')
-      return
-    }
-    setSendikaAdi(aktifSendikaUzunAd[seciliSicil] ?? '')
-  }, [seciliSicil, aktifSendikaUzunAd])
 
   const tcknUygun = bildirimTcknGecerliMi(secili?.tckn)
   const aktifUyelikVar = Boolean(seciliSicil && aktifSendikaUzunAd[seciliSicil])

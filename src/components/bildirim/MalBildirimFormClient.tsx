@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import { useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import PersonelAramaSecim, { type PersonelAramaOge } from '@/components/bildirim/PersonelAramaSecim'
@@ -641,29 +641,82 @@ function malFormInitialDoldur(
   setters.setHaklarSatirlari(haklarJsonToSatirlar(init.haklar_json, kRows.length))
 }
 
+type MalFormAlanSnapshot = {
+  maasRaw: string
+  aciklama: string
+  beyanTuru: string
+  onayTarihi: string
+  kimlikSatirlari: KimlikFormSatir[]
+  tasinmazSatirlari: TasinmazFormSatir[]
+  kooperatifSatirlari: KooperatifFormSatir[]
+  tasitSatirlari: TasitFormSatir[]
+  digerTasinirSatirlari: DigerTasinirFormSatir[]
+  bankaMenkulSatirlari: BankaMenkulFormSatir[]
+  altinMucevherSatirlari: AltinMucevherFormSatir[]
+  borcAlacakSatirlari: BorcAlacakFormSatir[]
+  haklarSatirlari: HaklarFormSatir[]
+}
+
+function malFormAlanlariFromInit(init: MalDuzenleInitial | MalKopyalaInitial): MalFormAlanSnapshot {
+  const snap = {} as MalFormAlanSnapshot
+  malFormInitialDoldur(init, {
+    setMaasRaw: v => { snap.maasRaw = v },
+    setAciklama: v => { snap.aciklama = v },
+    setBeyanTuru: v => { snap.beyanTuru = v },
+    setOnayTarihi: v => { snap.onayTarihi = v },
+    setKimlikSatirlari: v => { snap.kimlikSatirlari = v },
+    setTasinmazSatirlari: v => { snap.tasinmazSatirlari = v },
+    setKooperatifSatirlari: v => { snap.kooperatifSatirlari = v },
+    setTasitSatirlari: v => { snap.tasitSatirlari = v },
+    setDigerTasinirSatirlari: v => { snap.digerTasinirSatirlari = v },
+    setBankaMenkulSatirlari: v => { snap.bankaMenkulSatirlari = v },
+    setAltinMucevherSatirlari: v => { snap.altinMucevherSatirlari = v },
+    setBorcAlacakSatirlari: v => { snap.borcAlacakSatirlari = v },
+    setHaklarSatirlari: v => { snap.haklarSatirlari = v },
+  })
+  return snap
+}
+
+function malFormBaslangic(props: MalBildirimFormClientProps): MalFormAlanSnapshot | null {
+  if (props.mode === 'edit') return malFormAlanlariFromInit(props.initial)
+  if (props.mode === 'create' && props.kopyalaInitial) return malFormAlanlariFromInit(props.kopyalaInitial)
+  return null
+}
+
 export default function MalBildirimFormClient(props: MalBildirimFormClientProps) {
+  const remountKey =
+    props.mode === 'edit'
+      ? `edit-${props.initial.id}`
+      : props.mode === 'create' && props.kopyalaInitial
+        ? `kopyala-${props.kopyalaInitial.sicil_no}`
+        : `create-${props.mode === 'create' ? (props.kullaniciKendiSicil?.trim() ?? 'yeni') : 'yeni'}`
+  return <MalBildirimFormClientInner key={remountKey} {...props} />
+}
+
+function MalBildirimFormClientInner(props: MalBildirimFormClientProps) {
   const router = useRouter()
   const isCreate = props.mode === 'create'
   const memurlar = isCreate ? props.memurlar : []
+  const baslangic = malFormBaslangic(props)
 
   const [sicil, setSicil] = useState(() => {
-    if (!isCreate) return props.initial.sicil_no
-    const ks = props.kullaniciKendiSicil?.trim()
+    if (baslangic) return props.mode === 'edit' ? props.initial.sicil_no : (props.kopyalaInitial?.sicil_no ?? '')
+    const ks = isCreate ? props.kullaniciKendiSicil?.trim() : ''
     return ks || ''
   })
-  const [maasRaw, setMaasRaw] = useState('')
-  const [kimlikSatirlari, setKimlikSatirlari] = useState<KimlikFormSatir[]>([])
-  const [tasinmazSatirlari, setTasinmazSatirlari] = useState<TasinmazFormSatir[]>([])
-  const [kooperatifSatirlari, setKooperatifSatirlari] = useState<KooperatifFormSatir[]>([])
-  const [tasitSatirlari, setTasitSatirlari] = useState<TasitFormSatir[]>([])
-  const [digerTasinirSatirlari, setDigerTasinirSatirlari] = useState<DigerTasinirFormSatir[]>([])
-  const [bankaMenkulSatirlari, setBankaMenkulSatirlari] = useState<BankaMenkulFormSatir[]>([])
-  const [altinMucevherSatirlari, setAltinMucevherSatirlari] = useState<AltinMucevherFormSatir[]>([])
-  const [borcAlacakSatirlari, setBorcAlacakSatirlari] = useState<BorcAlacakFormSatir[]>([])
-  const [haklarSatirlari, setHaklarSatirlari] = useState<HaklarFormSatir[]>([])
-  const [aciklama, setAciklama] = useState('')
-  const [beyanTuru, setBeyanTuru] = useState('')
-  const [onayTarihi, setOnayTarihi] = useState('')
+  const [maasRaw, setMaasRaw] = useState(() => baslangic?.maasRaw ?? '')
+  const [kimlikSatirlari, setKimlikSatirlari] = useState<KimlikFormSatir[]>(() => baslangic?.kimlikSatirlari ?? [])
+  const [tasinmazSatirlari, setTasinmazSatirlari] = useState<TasinmazFormSatir[]>(() => baslangic?.tasinmazSatirlari ?? [])
+  const [kooperatifSatirlari, setKooperatifSatirlari] = useState<KooperatifFormSatir[]>(() => baslangic?.kooperatifSatirlari ?? [])
+  const [tasitSatirlari, setTasitSatirlari] = useState<TasitFormSatir[]>(() => baslangic?.tasitSatirlari ?? [])
+  const [digerTasinirSatirlari, setDigerTasinirSatirlari] = useState<DigerTasinirFormSatir[]>(() => baslangic?.digerTasinirSatirlari ?? [])
+  const [bankaMenkulSatirlari, setBankaMenkulSatirlari] = useState<BankaMenkulFormSatir[]>(() => baslangic?.bankaMenkulSatirlari ?? [])
+  const [altinMucevherSatirlari, setAltinMucevherSatirlari] = useState<AltinMucevherFormSatir[]>(() => baslangic?.altinMucevherSatirlari ?? [])
+  const [borcAlacakSatirlari, setBorcAlacakSatirlari] = useState<BorcAlacakFormSatir[]>(() => baslangic?.borcAlacakSatirlari ?? [])
+  const [haklarSatirlari, setHaklarSatirlari] = useState<HaklarFormSatir[]>(() => baslangic?.haklarSatirlari ?? [])
+  const [aciklama, setAciklama] = useState(() => baslangic?.aciklama ?? '')
+  const [beyanTuru, setBeyanTuru] = useState(() => baslangic?.beyanTuru ?? '')
+  const [onayTarihi, setOnayTarihi] = useState(() => baslangic?.onayTarihi ?? '')
   const [acikKimlik, setAcikKimlik] = useState(true)
   const [acikTasinmaz, setAcikTasinmaz] = useState(false)
   const [acikKoop, setAcikKoop] = useState(false)
@@ -676,54 +729,30 @@ export default function MalBildirimFormClient(props: MalBildirimFormClientProps)
   const [acikOnay, setAcikOnay] = useState(false)
   const [hata, setHata] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
-  const skipSicilKimlikReset = useRef(false)
   const kopyalaInitial = isCreate && 'kopyalaInitial' in props ? props.kopyalaInitial : undefined
   const kopyalaKaynakAd = kopyalaInitial?.ad_soyad ?? null
 
-  const duzenleKayitId = !isCreate ? props.initial.id : 0
-
-  /* Kopyalama: kaynak beyanı yeni forma aktar */
-  useEffect(() => {
-    if (!isCreate || !kopyalaInitial) return
-    const init = kopyalaInitial
-    skipSicilKimlikReset.current = true
-    setSicil(init.sicil_no)
-    malFormInitialDoldur(init, {
-      setMaasRaw,
-      setAciklama,
-      setBeyanTuru,
-      setOnayTarihi,
-      setKimlikSatirlari,
-      setTasinmazSatirlari,
-      setKooperatifSatirlari,
-      setTasitSatirlari,
-      setDigerTasinirSatirlari,
-      setBankaMenkulSatirlari,
-      setAltinMucevherSatirlari,
-      setBorcAlacakSatirlari,
-      setHaklarSatirlari,
-    })
-  }, [isCreate, kopyalaInitial])
-
-  /* Düzenleme: sunucu verisinden formu doldur (id değişince yeniden) */
-  useEffect(() => {
-    if (isCreate) return
-    malFormInitialDoldur(props.initial, {
-      setMaasRaw,
-      setAciklama,
-      setBeyanTuru,
-      setOnayTarihi,
-      setKimlikSatirlari,
-      setTasinmazSatirlari,
-      setKooperatifSatirlari,
-      setTasitSatirlari,
-      setDigerTasinirSatirlari,
-      setBankaMenkulSatirlari,
-      setAltinMucevherSatirlari,
-      setBorcAlacakSatirlari,
-      setHaklarSatirlari,
-    })
-  }, [isCreate, duzenleKayitId])
+  function sicilDegistir(yeni: string) {
+    setSicil(yeni)
+    if (!isCreate) return
+    if (!yeni) {
+      setKimlikSatirlari([])
+      return
+    }
+    const s = memurlar.find(m => m.sicil_no === yeni)
+    if (!s) {
+      setKimlikSatirlari([])
+      return
+    }
+    const d = tarihInputDegeri(s.dogum_tarihi)
+    setKimlikSatirlari([{
+      ad_soyad: s.ad_soyad,
+      dogum_tarihi: d,
+      dogum_yeri: s.dogum_yeri ?? '',
+      yakinlik: 'Kendisi',
+      tckn: s.tckn ?? '',
+    }])
+  }
 
   const ogeler: PersonelAramaOge[] = useMemo(
     () =>
@@ -748,99 +777,34 @@ export default function MalBildirimFormClient(props: MalBildirimFormClientProps)
 
   const seciliOzet = isCreate ? seciliCreate : seciliEdit
 
-  useEffect(() => {
-    if (!isCreate) return
-    if (skipSicilKimlikReset.current) {
-      skipSicilKimlikReset.current = false
-      return
-    }
-    if (!sicil) {
-      setKimlikSatirlari([])
-      return
-    }
-    const s = memurlar.find(m => m.sicil_no === sicil)
-    if (!s) {
-      setKimlikSatirlari([])
-      return
-    }
-    const d = tarihInputDegeri(s.dogum_tarihi)
-    setKimlikSatirlari([{
-      ad_soyad: s.ad_soyad,
-      dogum_tarihi: d,
-      dogum_yeri: s.dogum_yeri ?? '',
-      yakinlik: 'Kendisi',
-      tckn: s.tckn ?? '',
-    }])
-  }, [isCreate, sicil, memurlar])
-
-  /* Taşınmaz / kooperatif: kimlik indekslerini satır sayısına göre sınırla; «Seçiniz» (-1) korunur */
-  useEffect(() => {
-    const n = kimlikSatirlari.length
-    if (n === 0) return
+  const kimlikSayisi = kimlikSatirlari.length
+  const [sonKimlikSayisi, setSonKimlikSayisi] = useState(kimlikSayisi)
+  if (kimlikSayisi > 0 && kimlikSayisi !== sonKimlikSayisi) {
+    setSonKimlikSayisi(kimlikSayisi)
+    const sinirla = (idx: number) =>
+      idx < 0 ? KIMLIK_SECILMEDI : Math.max(0, Math.min(idx, kimlikSayisi - 1))
     setTasinmazSatirlari(prev =>
-      prev.map(row => ({
-        ...row,
-        malik_kimlik_indeksi:
-          row.malik_kimlik_indeksi < 0
-            ? KIMLIK_SECILMEDI
-            : Math.max(0, Math.min(row.malik_kimlik_indeksi, n - 1)),
-      })),
+      prev.map(row => ({ ...row, malik_kimlik_indeksi: sinirla(row.malik_kimlik_indeksi) })),
     )
     setKooperatifSatirlari(prev =>
-      prev.map(row => ({
-        ...row,
-        hissedar_kimlik_indeksi:
-          row.hissedar_kimlik_indeksi < 0
-            ? KIMLIK_SECILMEDI
-            : Math.max(0, Math.min(row.hissedar_kimlik_indeksi, n - 1)),
-      })),
+      prev.map(row => ({ ...row, hissedar_kimlik_indeksi: sinirla(row.hissedar_kimlik_indeksi) })),
     )
     setTasitSatirlari(prev =>
-      prev.map(row => ({
-        ...row,
-        sahip_kimlik_indeksi:
-          row.sahip_kimlik_indeksi < 0
-            ? KIMLIK_SECILMEDI
-            : Math.max(0, Math.min(row.sahip_kimlik_indeksi, n - 1)),
-      })),
+      prev.map(row => ({ ...row, sahip_kimlik_indeksi: sinirla(row.sahip_kimlik_indeksi) })),
     )
     setDigerTasinirSatirlari(prev =>
-      prev.map(row => ({
-        ...row,
-        sahip_kimlik_indeksi:
-          row.sahip_kimlik_indeksi < 0
-            ? KIMLIK_SECILMEDI
-            : Math.max(0, Math.min(row.sahip_kimlik_indeksi, n - 1)),
-      })),
+      prev.map(row => ({ ...row, sahip_kimlik_indeksi: sinirla(row.sahip_kimlik_indeksi) })),
     )
     setBankaMenkulSatirlari(prev =>
-      prev.map(row => ({
-        ...row,
-        sahip_kimlik_indeksi:
-          row.sahip_kimlik_indeksi < 0
-            ? KIMLIK_SECILMEDI
-            : Math.max(0, Math.min(row.sahip_kimlik_indeksi, n - 1)),
-      })),
+      prev.map(row => ({ ...row, sahip_kimlik_indeksi: sinirla(row.sahip_kimlik_indeksi) })),
     )
     setAltinMucevherSatirlari(prev =>
-      prev.map(row => ({
-        ...row,
-        sahip_kimlik_indeksi:
-          row.sahip_kimlik_indeksi < 0
-            ? KIMLIK_SECILMEDI
-            : Math.max(0, Math.min(row.sahip_kimlik_indeksi, n - 1)),
-      })),
+      prev.map(row => ({ ...row, sahip_kimlik_indeksi: sinirla(row.sahip_kimlik_indeksi) })),
     )
     setHaklarSatirlari(prev =>
-      prev.map(row => ({
-        ...row,
-        sahip_kimlik_indeksi:
-          row.sahip_kimlik_indeksi < 0
-            ? KIMLIK_SECILMEDI
-            : Math.max(0, Math.min(row.sahip_kimlik_indeksi, n - 1)),
-      })),
+      prev.map(row => ({ ...row, sahip_kimlik_indeksi: sinirla(row.sahip_kimlik_indeksi) })),
     )
-  }, [kimlikSatirlari.length])
+  }
 
   const maasSayi = useMemo(() => parseTrMoneyDisplay(maasRaw), [maasRaw])
   const maasX5Goster = maasSayi > 0 ? formatTrMoneyDisplay(maasSayi * 5) : '—'
@@ -1512,7 +1476,7 @@ export default function MalBildirimFormClient(props: MalBildirimFormClientProps)
                 <PersonelAramaSecim
                   personeller={ogeler}
                   value={sicil}
-                  onChange={setSicil}
+                  onChange={sicilDegistir}
                   required
                   readOnly={Boolean(props.kullaniciKendiSicil?.trim())}
                 />

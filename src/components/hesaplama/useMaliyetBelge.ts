@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useTransition } from 'react'
+import { useCallback, useState, useTransition, useSyncExternalStore } from 'react'
 import { personelMaliyetKaydet } from '@/app/(dashboard)/hesaplama/personel-maliyeti/actions'
 import {
   personelMaliyetBelgeCoz,
@@ -10,34 +10,46 @@ import {
 
 const DEPO = 'intrada.personel-maliyet.v2'
 
+function depoBelgeOku(sunucuBelge: PersonelMaliyetBelge | null): PersonelMaliyetBelge {
+  if (typeof window === 'undefined') return sunucuBelge ?? varsayilanPersonelMaliyetBelge()
+  try {
+    const ham = localStorage.getItem(DEPO)
+    if (ham) {
+      const coz = personelMaliyetBelgeCoz(JSON.parse(ham))
+      if (coz) return coz
+    }
+  } catch {
+    /* varsayılan */
+  }
+  return sunucuBelge ?? varsayilanPersonelMaliyetBelge()
+}
+
 export function useMaliyetBelge(sunucuBelge: PersonelMaliyetBelge | null, tabloYok: boolean) {
-  const [belge, setBelge] = useState<PersonelMaliyetBelge>(sunucuBelge ?? varsayilanPersonelMaliyetBelge())
-  const [hazir, setHazir] = useState(false)
+  const [localBelge, setLocalBelge] = useState<PersonelMaliyetBelge | null>(null)
   const [mesaj, setMesaj] = useState<string | null>(
     tabloYok ? 'Sunucu tablosu henüz yok. Değişiklik bu tarayıcıda durur.' : null,
   )
   const [pending, startTransition] = useTransition()
 
-  useEffect(() => {
-    try {
-      const ham = localStorage.getItem(DEPO)
-      if (ham) {
-        const coz = personelMaliyetBelgeCoz(JSON.parse(ham))
-        if (coz) {
-          setBelge(coz)
-          setHazir(true)
-          return
-        }
-      }
-    } catch {
-      /* varsayılan */
-    }
-    if (sunucuBelge) setBelge(sunucuBelge)
-    setHazir(true)
-  }, [sunucuBelge])
+  const getSnapshot = useCallback(
+    () => localBelge ?? depoBelgeOku(sunucuBelge),
+    [localBelge, sunucuBelge],
+  )
+
+  const getServerSnapshot = useCallback(
+    () => sunucuBelge ?? varsayilanPersonelMaliyetBelge(),
+    [sunucuBelge],
+  )
+
+  const belge = useSyncExternalStore(() => () => {}, getSnapshot, getServerSnapshot)
+  const hazir = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  )
 
   function guncelle(sonraki: PersonelMaliyetBelge) {
-    setBelge(sonraki)
+    setLocalBelge(sonraki)
     try {
       localStorage.setItem(DEPO, JSON.stringify(sonraki))
     } catch {

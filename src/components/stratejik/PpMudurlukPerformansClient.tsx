@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -46,9 +46,12 @@ export default function PpMudurlukPerformansClient({
       ? rapor.sekmeler.find(s => ppNorm(s.mudurluk) === ppNorm(aktifMudurluk))
       : undefined
 
-  useEffect(() => {
-    setYukleniyor(false)
-  }, [rapor.yil, aktifMudurluk, belediyeGeneli])
+  const raporImza = `${rapor.yil}|${aktifMudurluk}|${belediyeGeneli}`
+  const [yukleniyorImza, setYukleniyorImza] = useState(raporImza)
+  if (raporImza !== yukleniyorImza) {
+    setYukleniyorImza(raporImza)
+    if (yukleniyor) setYukleniyor(false)
+  }
 
   function git(opts: { y?: string; m?: string }) {
     setYukleniyor(true)

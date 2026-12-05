@@ -1,12 +1,14 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { PpProgramSpRapor } from '@/lib/pp-program-sp-rapor'
 import { PP_RAPORLAR_BASE } from '@/lib/pp-rapor-listesi'
 import PpEkranBilgi from '@/components/stratejik/PpEkranBilgi'
 import { IntradaLoader } from '@/components/ui/IntradaLoader'
+import { ExcelDugmesi, GeriDugmesi, ListeKarti, PdfDugmesi } from '@/components/ui/ListeSayfasi'
+import { listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 
 const LISTE_YOL = `${PP_RAPORLAR_BASE}/program-alt-program-stratejik-plan`
 const EXCEL = '/api/performans-programi/raporlar/program-sp/excel'
@@ -22,9 +24,14 @@ export default function PpProgramSpClient({
   const router = useRouter()
   const [yukleniyor, setYukleniyor] = useState(false)
 
-  useEffect(() => {
-    setYukleniyor(false)
-  }, [rapor.yil, rapor.satirlar.length])
+  useListeOtomatikYenile(router)
+
+  const raporImza = `${rapor.yil}|${rapor.satirlar.length}`
+  const [yukleniyorImza, setYukleniyorImza] = useState(raporImza)
+  if (raporImza !== yukleniyorImza) {
+    setYukleniyorImza(raporImza)
+    if (yukleniyor) setYukleniyor(false)
+  }
 
   function yilDegistir(y: string) {
     setYukleniyor(true)
@@ -63,18 +70,9 @@ export default function PpProgramSpClient({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Link
-            href={PP_RAPORLAR_BASE}
-            className="inline-flex items-center rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
-          >
-            ← Raporlar
-          </Link>
-          <a
-            href={excel}
-            className="inline-flex items-center rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-600"
-          >
-            Excel İndir
-          </a>
+          <GeriDugmesi hedef="Raporlar" href={PP_RAPORLAR_BASE} />
+          <ExcelDugmesi href={excel} />
+          <PdfDugmesi onClick={listeYazdir} />
         </div>
       </div>
 
@@ -91,7 +89,8 @@ export default function PpProgramSpClient({
         </label>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <ListeKarti>
+        <div className="overflow-x-auto">
         <table className="w-full border-collapse min-w-[48rem]">
           <thead>
             <tr>
@@ -123,7 +122,8 @@ export default function PpProgramSpClient({
             })}
           </tbody>
         </table>
-      </div>
+        </div>
+      </ListeKarti>
     </div>
   )
 }

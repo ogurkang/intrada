@@ -948,11 +948,44 @@ function KatsayiTab({
 
 // ─── İzin Bilgileri ───────────────────────────────────────────────────────────
 
+type IzinSortKey = 'sira_no' | 'tur' | 'ayrilis' | 'baslama' | 'gun' | 'durum' | 'vekalet' | 'aciklama' | 'bilgi'
+
+function IzinSiraliBaslik({
+  label,
+  keyName,
+  className,
+  sortKey,
+  sortDir,
+  onSiralamaDegistir,
+}: {
+  label: string
+  keyName: IzinSortKey
+  className: string
+  sortKey: IzinSortKey
+  sortDir: 'asc' | 'desc'
+  onSiralamaDegistir: (key: IzinSortKey) => void
+}) {
+  const aktif = sortKey === keyName
+  const ok = aktif ? (sortDir === 'asc' ? '▲' : '▼') : '↕'
+  return (
+    <th className={className}>
+      <button
+        type="button"
+        onClick={() => onSiralamaDegistir(keyName)}
+        className={`inline-flex items-center gap-1 hover:text-slate-800 ${aktif ? 'text-slate-800' : ''}`}
+        title="Sırala"
+      >
+        <span>{label}</span>
+        <span className="text-[10px]">{ok}</span>
+      </button>
+    </th>
+  )
+}
+
 function IzinBilgileriTab({
   izinHaklari, izinHareketleri,
 }: { izinHaklari: IzinHak[]; izinHareketleri: IzinHareketi[] }) {
   const buYil = new Date().getFullYear()
-  type IzinSortKey = 'sira_no' | 'tur' | 'ayrilis' | 'baslama' | 'gun' | 'durum' | 'vekalet' | 'aciklama' | 'bilgi'
   const [sortKey, setSortKey] = useState<IzinSortKey>('sira_no')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
 
@@ -977,14 +1010,14 @@ function IzinBilgileriTab({
     return nonTaslakYillar.length ? Math.max(...nonTaslakYillar) : buYil
   }, [izinHareketleri, buYil])
   const [secilenYil, setSecilenYil] = useState(defaultYil)
-  useEffect(() => { setSecilenYil(prev => (yillar.length && !yillar.includes(prev) ? defaultYil : prev)) }, [defaultYil, yillar])
+  const etkinYil = yillar.length && !yillar.includes(secilenYil) ? defaultYil : secilenYil
 
-  const hakBuYil = izinHaklari.find(h => h.yil === secilenYil)
+  const hakBuYil = izinHaklari.find(h => h.yil === etkinYil)
   const hareketlerBuYil = izinHareketleri
     .filter(h => {
       if (h.durum === 'Taslak') return false
       const ayrilisYil = Number(String(h.ayrilis ?? '').slice(0, 4))
-      return h.yil === secilenYil || ayrilisYil === secilenYil
+      return h.yil === etkinYil || ayrilisYil === etkinYil
     })
     .sort((a, b) => {
       const num = (v: string | null | undefined) => Number.parseInt(String(v ?? '0'), 10) || 0
@@ -1011,31 +1044,7 @@ function IzinBilgileriTab({
     setSortDir(key === 'sira_no' ? 'desc' : 'asc')
   }
 
-  const SiraliBaslik = ({
-    label,
-    keyName,
-    className,
-  }: {
-    label: string
-    keyName: IzinSortKey
-    className: string
-  }) => {
-    const aktif = sortKey === keyName
-    const ok = aktif ? (sortDir === 'asc' ? '▲' : '▼') : '↕'
-    return (
-      <th className={className}>
-        <button
-          type="button"
-          onClick={() => siralamaDegistir(keyName)}
-          className={`inline-flex items-center gap-1 hover:text-slate-800 ${aktif ? 'text-slate-800' : ''}`}
-          title="Sırala"
-        >
-          <span>{label}</span>
-          <span className="text-[10px]">{ok}</span>
-        </button>
-      </th>
-    )
-  }
+  const siraliBaslikProps = { sortKey, sortDir, onSiralamaDegistir: siralamaDegistir }
 
   const devreden  = hakBuYil?.devreden_gun  ?? 0
   const hakEdilen = hakBuYil?.hak_edilen_gun ?? 0
@@ -1050,7 +1059,7 @@ function IzinBilgileriTab({
           {yillar.map(y => (
             <button key={y} onClick={() => setSecilenYil(y)}
               className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
-                y === secilenYil
+                y === etkinYil
                   ? 'border-slate-800 text-slate-800'
                   : 'border-transparent text-slate-500 hover:text-slate-700'
               }`}>
@@ -1077,21 +1086,21 @@ function IzinBilgileriTab({
           <h3 className="text-sm font-semibold text-slate-700">İzin Hareketleri (Taslak dışı)</h3>
         </div>
         {hareketlerBuYil.length === 0 ? (
-          <p className="text-sm text-slate-400 text-center py-8">{secilenYil} yılında izin hareketi yok.</p>
+          <p className="text-sm text-slate-400 text-center py-8">{etkinYil} yılında izin hareketi yok.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-100">
-                  <SiraliBaslik keyName="sira_no" label="Sıra No" className="text-left px-4 py-2.5 font-semibold text-slate-600" />
-                  <SiraliBaslik keyName="tur" label="Tür" className="text-left px-4 py-2.5 font-semibold text-slate-600" />
-                  <SiraliBaslik keyName="ayrilis" label="Ayrılış" className="text-center px-4 py-2.5 font-semibold text-slate-600" />
-                  <SiraliBaslik keyName="baslama" label="Başlama" className="text-center px-4 py-2.5 font-semibold text-slate-600" />
-                  <SiraliBaslik keyName="gun" label="Gün" className="text-center px-4 py-2.5 font-semibold text-slate-600" />
-                  <SiraliBaslik keyName="durum" label="Durum" className="text-center px-4 py-2.5 font-semibold text-slate-600" />
-                  <SiraliBaslik keyName="vekalet" label="Vekalet" className="text-left px-4 py-2.5 font-semibold text-slate-600" />
-                  <SiraliBaslik keyName="aciklama" label="Açıklama" className="text-left px-4 py-2.5 font-semibold text-slate-600" />
-                  <SiraliBaslik keyName="bilgi" label="Bilgi" className="text-left px-4 py-2.5 font-semibold text-slate-600" />
+                  <IzinSiraliBaslik {...siraliBaslikProps} keyName="sira_no" label="Sıra No" className="text-left px-4 py-2.5 font-semibold text-slate-600" />
+                  <IzinSiraliBaslik {...siraliBaslikProps} keyName="tur" label="Tür" className="text-left px-4 py-2.5 font-semibold text-slate-600" />
+                  <IzinSiraliBaslik {...siraliBaslikProps} keyName="ayrilis" label="Ayrılış" className="text-center px-4 py-2.5 font-semibold text-slate-600" />
+                  <IzinSiraliBaslik {...siraliBaslikProps} keyName="baslama" label="Başlama" className="text-center px-4 py-2.5 font-semibold text-slate-600" />
+                  <IzinSiraliBaslik {...siraliBaslikProps} keyName="gun" label="Gün" className="text-center px-4 py-2.5 font-semibold text-slate-600" />
+                  <IzinSiraliBaslik {...siraliBaslikProps} keyName="durum" label="Durum" className="text-center px-4 py-2.5 font-semibold text-slate-600" />
+                  <IzinSiraliBaslik {...siraliBaslikProps} keyName="vekalet" label="Vekalet" className="text-left px-4 py-2.5 font-semibold text-slate-600" />
+                  <IzinSiraliBaslik {...siraliBaslikProps} keyName="aciklama" label="Açıklama" className="text-left px-4 py-2.5 font-semibold text-slate-600" />
+                  <IzinSiraliBaslik {...siraliBaslikProps} keyName="bilgi" label="Bilgi" className="text-left px-4 py-2.5 font-semibold text-slate-600" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1419,9 +1428,12 @@ function GecmisTab({ auditLoglar }: { auditLoglar: AuditLog[] }) {
     })
   }, [auditLoglar, modulFiltre, islemFiltre, search, basTarih, bitTarih])
 
-  useEffect(() => {
+  const filtreImza = `${modulFiltre}|${islemFiltre}|${search}|${basTarih}|${bitTarih}`
+  const [sonFiltreImza, setSonFiltreImza] = useState(filtreImza)
+  if (filtreImza !== sonFiltreImza) {
+    setSonFiltreImza(filtreImza)
     setPage(1)
-  }, [modulFiltre, islemFiltre, search, basTarih, bitTarih])
+  }
 
   const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / PAGE_SIZE))
   const aktifPage = Math.min(page, toplamSayfa)
@@ -1611,7 +1623,6 @@ export default function PersonelDetayClient({
   const searchParams = useSearchParams()
   useIntradaTabRefresh('sendika', router)
   useIntradaTabRefresh('ogrenim', router)
-  const [aktif, setAktif] = useState<Sekme>('Kişisel Bilgiler')
   const sekmeler = useMemo(() => {
     let liste: Sekme[] = [...SEKMELER]
     if (!gecmisGoster) liste = liste.filter(s => s !== 'Geçmiş')
@@ -1619,39 +1630,27 @@ export default function PersonelDetayClient({
     return liste
   }, [gecmisGoster, performansGoster])
 
-  useEffect(() => {
-    const sekmeParam = String(searchParams.get('sekme') ?? '').trim().toLocaleLowerCase('tr-TR')
-    if (!sekmeParam) return
-    if (sekmeParam === 'gecmis') {
-      if (gecmisGoster) setAktif('Geçmiş')
-      return
-    }
-    if (sekmeParam === 'ogrenim') {
-      setAktif('Öğrenim Bilgileri')
-      return
-    }
-    if (sekmeParam === 'sendika') {
-      setAktif('Sendika Bilgisi')
-      return
-    }
-    if (sekmeParam === 'aile') {
-      setAktif('Aile Bilgileri')
-      return
-    }
-    if (sekmeParam === 'izin') {
-      setAktif('İzin Bilgileri')
-      return
-    }
-    if (sekmeParam === 'gorevlendirme' || sekmeParam === 'gorev') {
-      setAktif('Görevlendirme Bilgileri')
-    }
-  }, [searchParams, gecmisGoster])
+  const sekmeParam = String(searchParams.get('sekme') ?? '').trim().toLocaleLowerCase('tr-TR')
+  const urlSekme = useMemo((): Sekme | null => {
+    if (!sekmeParam) return null
+    if (sekmeParam === 'gecmis') return gecmisGoster ? 'Geçmiş' : null
+    if (sekmeParam === 'ogrenim') return 'Öğrenim Bilgileri'
+    if (sekmeParam === 'sendika') return 'Sendika Bilgisi'
+    if (sekmeParam === 'aile') return 'Aile Bilgileri'
+    if (sekmeParam === 'izin') return 'İzin Bilgileri'
+    if (sekmeParam === 'gorevlendirme' || sekmeParam === 'gorev') return 'Görevlendirme Bilgileri'
+    return null
+  }, [sekmeParam, gecmisGoster])
 
-  useEffect(() => {
-    if (!sekmeler.includes(aktif)) {
-      setAktif('Kişisel Bilgiler')
-    }
-  }, [sekmeler, aktif])
+  const [manuelSekme, setManuelSekme] = useState<Sekme | null>(null)
+  const [sonSekmeParam, setSonSekmeParam] = useState(sekmeParam)
+  if (sekmeParam !== sonSekmeParam) {
+    setSonSekmeParam(sekmeParam)
+    setManuelSekme(null)
+  }
+
+  const aktifAday = manuelSekme ?? urlSekme ?? 'Kişisel Bilgiler'
+  const aktif = sekmeler.includes(aktifAday) ? aktifAday : 'Kişisel Bilgiler'
 
   const sicil = (calisan.sicil_no ?? '').trim()
   const duzenleSegment = encodeURIComponent((calisan as { public_id?: string }).public_id ?? sicil)
@@ -1709,7 +1708,7 @@ export default function PersonelDetayClient({
         <div className="border-b border-slate-200 overflow-x-auto">
           <div className="flex min-w-max">
             {sekmeler.map(s => (
-              <button key={s} onClick={() => setAktif(s)}
+              <button key={s} onClick={() => setManuelSekme(s)}
                 className={`px-5 py-3.5 text-sm font-medium whitespace-nowrap transition-colors border-b-2 ${
                   aktif === s
                     ? 'border-slate-800 text-slate-800 bg-slate-50'

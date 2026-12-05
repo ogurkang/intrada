@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { PpMudurlukProgramSpRapor } from '@/lib/pp-mudurluk-program-sp-rapor'
@@ -22,9 +22,12 @@ export default function PpMudurlukProgramSpClient({
   const router = useRouter()
   const [yukleniyor, setYukleniyor] = useState(false)
 
-  useEffect(() => {
-    setYukleniyor(false)
-  }, [rapor.yil, rapor.satirlar.length])
+  const raporImza = `${rapor.yil}|${rapor.satirlar.length}`
+  const [yukleniyorImza, setYukleniyorImza] = useState(raporImza)
+  if (raporImza !== yukleniyorImza) {
+    setYukleniyorImza(raporImza)
+    if (yukleniyor) setYukleniyor(false)
+  }
 
   function yilDegistir(y: string) {
     setYukleniyor(true)

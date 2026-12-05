@@ -20,17 +20,15 @@ function AliciKutusu({
 }) {
   const [oneriler, setOneriler] = useState<{ ad: string; eposta: string }[]>([])
   const parca = value.split(/[;,\n]/).pop()?.trim() ?? ''
+  const oneriAktif = parca.length >= 2 && !parca.includes('@')
 
   useEffect(() => {
-    if (parca.length < 2 || parca.includes('@')) {
-      setOneriler([])
-      return
-    }
+    if (!oneriAktif) return
     const zaman = setTimeout(() => {
       void epostaKisiAraAction(parca).then(res => setOneriler(res.kisiler))
     }, 250)
     return () => clearTimeout(zaman)
-  }, [parca])
+  }, [parca, oneriAktif])
 
   function sec(kisi: { ad: string; eposta: string }) {
     const oncekiler = value
@@ -42,6 +40,8 @@ function AliciKutusu({
     setOneriler([])
   }
 
+  const gosterilenOneriler = oneriAktif ? oneriler : []
+
   return (
     <label className="relative block text-sm">
       <span className="text-slate-600">{etiket}</span>
@@ -52,9 +52,9 @@ function AliciKutusu({
         className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
         autoComplete="off"
       />
-      {oneriler.length > 0 && (
+      {gosterilenOneriler.length > 0 && (
         <ul className="absolute z-10 left-0 right-0 mt-1 max-h-48 overflow-auto rounded-lg border border-slate-200 bg-white shadow-lg">
-          {oneriler.map(kisi => (
+          {gosterilenOneriler.map(kisi => (
             <li key={kisi.eposta}>
               <button type="button" onClick={() => sec(kisi)} className="w-full px-3 py-2 text-left hover:bg-slate-50">
                 <span className="block text-sm text-slate-800">{kisi.ad}</span>

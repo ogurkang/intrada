@@ -45,14 +45,6 @@ export default async function GecmisGonderimlerPage() {
         <span className="text-slate-800 font-medium">Geçmiş Gönderimler</span>
       </nav>
 
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-800">Geçmiş Gönderimler</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Gönderilen ve planlanan SMS kayıtları. Doğum günü mesajlarında iletim durumu sağlayıcıdan
-          otomatik sorgulanır; satıra tıklayarak gelişmeleri görebilirsiniz.
-        </p>
-      </div>
-
       <GecmisGonderimlerClient loglar={loglar} olaylarByLogId={olaylarByLogId} />
     </div>
   )

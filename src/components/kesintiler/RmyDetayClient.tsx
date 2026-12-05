@@ -61,6 +61,36 @@ function SortIkon({ aktif, yon }: { aktif: boolean; yon: SortYon }) {
   )
 }
 
+function ThSutun({
+  sutun,
+  label,
+  sag,
+  sortable,
+  sortSutun,
+  sortYon,
+  onSutunTikla,
+}: {
+  sutun: SortSutun
+  label: string
+  sag?: boolean
+  sortable?: boolean
+  sortSutun: SortSutun
+  sortYon: SortYon
+  onSutunTikla: (sutun: SortSutun) => void
+}) {
+  const aktif = !!sortable && sortSutun === sutun
+  return (
+    <th
+      className={`px-4 py-2.5 font-semibold text-slate-600 ${sag ? 'text-right' : 'text-left'} ${
+        sortable ? 'cursor-pointer select-none hover:bg-slate-100 transition-colors' : ''
+      } ${aktif ? 'text-blue-600 bg-blue-50' : ''}`}
+      onClick={() => onSutunTikla(sutun)}
+    >
+      {label}
+      {sortable && <SortIkon aktif={aktif} yon={sortYon} />}
+    </th>
+  )
+}
 
 function IzinTablo({
   izinler,
@@ -95,28 +125,7 @@ function IzinTablo({
     [izinler, sortable, sortSutun, sortYon]
   )
 
-  function ThSutun({
-    sutun,
-    label,
-    sag,
-  }: {
-    sutun: SortSutun
-    label: string
-    sag?: boolean
-  }) {
-    const aktif = !!sortable && sortSutun === sutun
-    return (
-      <th
-        className={`px-4 py-2.5 font-semibold text-slate-600 ${sag ? 'text-right' : 'text-left'} ${
-          sortable ? 'cursor-pointer select-none hover:bg-slate-100 transition-colors' : ''
-        } ${aktif ? 'text-blue-600 bg-blue-50' : ''}`}
-        onClick={() => handleSutunTikla(sutun)}
-      >
-        {label}
-        {sortable && <SortIkon aktif={aktif} yon={sortYon} />}
-      </th>
-    )
-  }
+  const thSutunProps = { sortable, sortSutun, sortYon, onSutunTikla: handleSutunTikla }
 
   return (
     <div className="border border-slate-200 rounded-lg overflow-hidden">
@@ -125,13 +134,13 @@ function IzinTablo({
           <tr className="bg-slate-50 border-b border-slate-200">
             <th className="w-12 px-3 py-2.5" />
             <th className="text-center px-3 py-2.5 font-semibold text-slate-600 w-10">No</th>
-            <ThSutun sutun="sira_no"  label="Kayıt No"   />
-            <ThSutun sutun="sicil_no" label="Sicil No"   />
-            <ThSutun sutun="ad_soyad" label="Adı Soyadı" />
-            <ThSutun sutun="tur"      label="Tür"        />
-            <ThSutun sutun="ayrilis"  label="Ayrılış"    />
-            <ThSutun sutun="baslama"  label="Başlama"    />
-            <ThSutun sutun="gun"      label="Süre (Gün)" sag />
+            <ThSutun {...thSutunProps} sutun="sira_no"  label="Kayıt No"   />
+            <ThSutun {...thSutunProps} sutun="sicil_no" label="Sicil No"   />
+            <ThSutun {...thSutunProps} sutun="ad_soyad" label="Adı Soyadı" />
+            <ThSutun {...thSutunProps} sutun="tur"      label="Tür"        />
+            <ThSutun {...thSutunProps} sutun="ayrilis"  label="Ayrılış"    />
+            <ThSutun {...thSutunProps} sutun="baslama"  label="Başlama"    />
+            <ThSutun {...thSutunProps} sutun="gun"      label="Süre (Gün)" sag />
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -209,7 +218,29 @@ export default function RmyDetayClient({ donemId }: Props) {
     }
   }
 
-  useEffect(() => { yukle() }, [donemId])
+  const [yuklenenDonemId, setYuklenenDonemId] = useState(donemId)
+  if (donemId !== yuklenenDonemId) {
+    setYuklenenDonemId(donemId)
+    setYukleniyor(true)
+    setData(null)
+  }
+
+  useEffect(() => {
+    let iptal = false
+    ;(async () => {
+      setHata(null)
+      const res = await rmyDetayYukle(donemId)
+      if (iptal) return
+      setYukleniyor(false)
+      if ('hata' in res) {
+        setHata(res.hata)
+        setData(null)
+      } else {
+        setData(res)
+      }
+    })()
+    return () => { iptal = true }
+  }, [donemId])
 
   function sagaAl(sira_no: string) {
     if (!data) return

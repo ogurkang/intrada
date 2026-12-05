@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { schemaGapClient } from '@/lib/supabase/schema-gap-client'
 
 function val(v: unknown) {
   const s = String(v ?? '').trim()
@@ -14,7 +15,7 @@ export default async function KimlikFormRaporuPage() {
   } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const { data } = await (supabase as any)
+  const { data } = await schemaGapClient(supabase)
     .from('yerel_bilgi_belediye_kimlik_formu')
     .select('*')
     .eq('aktif', true)
@@ -73,7 +74,7 @@ export default async function KimlikFormRaporuPage() {
               ['Mahalle Sayısı', data.mahalle_sayisi],
             ].map(([k, v]) => (
               <div key={String(k)} className="py-2 border-b border-slate-100">
-                <div className="text-xs text-slate-500">{k}</div>
+                <div className="text-xs text-slate-500">{String(k)}</div>
                 <div className="text-sm text-slate-800 font-medium mt-0.5">{val(v)}</div>
               </div>
             ))}

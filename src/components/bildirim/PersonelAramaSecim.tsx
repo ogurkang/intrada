@@ -36,18 +36,6 @@ export default function PersonelAramaSecim({
     [personeller, value],
   )
 
-  if (readOnly && value) {
-    return (
-      <div
-        className="w-full min-h-[42px] px-3 flex items-center border border-slate-200 rounded-lg text-sm bg-slate-50 text-slate-800"
-        title="Personel seçimi salt okunur"
-      >
-        <span className="font-medium">{secili?.ad_soyad ?? '—'}</span>
-        <span className="text-slate-500 font-mono text-xs ml-2">({value})</span>
-      </div>
-    )
-  }
-
   const filtre = useMemo(() => {
     const t = q.trim().toLocaleLowerCase('tr-TR')
     if (!t) return personeller.slice(0, 80)
@@ -67,6 +55,18 @@ export default function PersonelAramaSecim({
     document.addEventListener('mousedown', d)
     return () => document.removeEventListener('mousedown', d)
   }, [])
+
+  if (readOnly && value) {
+    return (
+      <div
+        className="w-full min-h-[42px] px-3 flex items-center border border-slate-200 rounded-lg text-sm bg-slate-50 text-slate-800"
+        title="Personel seçimi salt okunur"
+      >
+        <span className="font-medium">{secili?.ad_soyad ?? '—'}</span>
+        <span className="text-slate-500 font-mono text-xs ml-2">({value})</span>
+      </div>
+    )
+  }
 
   return (
     <div ref={wrapRef} className="relative">

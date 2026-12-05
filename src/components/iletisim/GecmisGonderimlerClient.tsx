@@ -5,10 +5,25 @@ import { useRouter } from 'next/navigation'
 import type { SmsLogOlaySatir } from '@/lib/sms-log-durum'
 import Modal from '@/components/ui/Modal'
 import {
+  AramaKutusu,
+  ExcelDugmesi,
+  FiltrelenebilirTh,
+  GeriDugmesi,
+  ListeKarti,
+  PdfDugmesi,
+  SayfaBasligi,
+  Sayfalama,
+  SiralanabilirTh,
+  SiralamaYon,
+  Th,
+} from '@/components/ui/ListeSayfasi'
+import {
   smsLogDurumSenkronizeAction,
   smsLogTopluIptalAction,
   smsPlanliLoglariSenkronizeAction,
 } from '@/app/(dashboard)/iletisim-yonetimi/gecmis-gonderimler/actions'
+import { listeCsvIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
+import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 
 export interface SmsLogSatir {
   id: number
@@ -56,6 +71,14 @@ function olayTipEtiket(tip: string): string {
   return map[tip] ?? tip
 }
 
+function durumEtiket(kod: string) {
+  if (kod === 'gonderildi') return 'Gönderildi'
+  if (kod === 'planlandi') return 'Planlandı'
+  if (kod === 'iptal') return 'İptal'
+  if (kod === 'basarisiz') return 'Başarısız'
+  return kod
+}
+
 function olayTipRenk(tip: string): string {
   if (tip === 'gonderildi') return 'text-green-700 bg-green-50'
   if (tip === 'planlandi') return 'text-sky-700 bg-sky-50'
@@ -73,18 +96,29 @@ interface Props {
 export default function GecmisGonderimlerClient({ loglar, olaylarByLogId }: Props) {
   const router = useRouter()
   const [arama, setArama] = useState('')
-  const [durum, setDurum] = useState('')
+  const [durumFiltre, setDurumFiltre] = useState<string[]>([])
+  const [siralama, setSiralama] = useState<'tarih' | 'alici' | 'durum'>('tarih')
+  const [yon, setYon] = useState<SiralamaYon>('desc')
+  const [sayfa, setSayfa] = useState(1)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [acikLogId, setAcikLogId] = useState<number | null>(null)
   const [pending, startTransition] = useTransition()
   const [senkronLogId, setSenkronLogId] = useState<number | null>(null)
   const [secili, setSecili] = useState<Set<number>>(new Set())
   const [iptalAday, setIptalAday] = useState<number[] | null>(null)
   const [iptalSonuc, setIptalSonuc] = useState<string | null>(null)
-  const [planSenkron, setPlanSenkron] = useState(false)
+  const [planSenkron, setPlanSenkron] = useState(true)
+
+  const modalAcik = iptalAday != null
+  useListeOtomatikYenile(router, { duraklat: modalAcik })
+
+  const durumSecenekleri = useMemo(
+    () => ['Gönderildi', 'Planlandı', 'İptal', 'Başarısız'],
+    [],
+  )
 
   useEffect(() => {
     let iptal = false
-    setPlanSenkron(true)
     smsPlanliLoglariSenkronizeAction().finally(() => {
       if (!iptal) setPlanSenkron(false)
     })
@@ -95,15 +129,52 @@ export default function GecmisGonderimlerClient({ loglar, olaylarByLogId }: Prop
 
   const filtreli = useMemo(() => {
     const q = arama.trim().toLocaleLowerCase('tr-TR')
-    return loglar.filter(l => {
-      if (durum && l.durum !== durum) return false
+    let list = loglar.filter(l => {
+      if (durumFiltre.length && !durumFiltre.includes(durumEtiket(l.durum))) return false
       if (q) {
         const hav = `${l.alici_ad ?? ''} ${l.telefon} ${l.mesaj} ${l.actor_email ?? ''}`.toLocaleLowerCase('tr-TR')
         if (!hav.includes(q)) return false
       }
       return true
     })
-  }, [loglar, arama, durum])
+    list = [...list].sort((a, b) => {
+      let cmp = 0
+      if (siralama === 'tarih') cmp = String(b.created_at).localeCompare(String(a.created_at))
+      else if (siralama === 'alici') cmp = (a.alici_ad ?? a.telefon).localeCompare(b.alici_ad ?? b.telefon, 'tr')
+      else cmp = a.durum.localeCompare(b.durum, 'tr')
+      return yon === 'asc' ? -cmp : cmp
+    })
+    return list
+  }, [loglar, arama, durumFiltre, siralama, yon])
+
+  const toplamSayfa = Math.max(1, Math.ceil(filtreli.length / sayfaBoyutu) || 1)
+  const guvenliSayfa = Math.min(sayfa, toplamSayfa)
+  const sayfaSatirlari = filtreli.slice((guvenliSayfa - 1) * sayfaBoyutu, guvenliSayfa * sayfaBoyutu)
+
+  function excelIndir() {
+    listeCsvIndir(
+      'sms-gecmis-gonderimler',
+      ['Tarih', 'Alıcı', 'Numara', 'Mesaj', 'Başlık', 'Durum', 'Gönderen'],
+      filtreli.map(l => [
+        tarihFmt(l.created_at),
+        l.alici_ad ?? '',
+        l.telefon,
+        l.mesaj,
+        l.originator ?? '',
+        durumEtiket(l.durum),
+        l.actor_email ?? '',
+      ]),
+    )
+  }
+
+  function siralamaDegistir(anahtar: 'tarih' | 'alici' | 'durum') {
+    if (siralama === anahtar) setYon(v => (v === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSiralama(anahtar)
+      setYon('asc')
+    }
+    setSayfa(1)
+  }
 
   const basarisiz = loglar.filter(l => l.durum === 'basarisiz').length
   const planli = loglar.filter(l => l.durum === 'planlandi').length
@@ -123,7 +194,7 @@ export default function GecmisGonderimlerClient({ loglar, olaylarByLogId }: Prop
     })
   }
 
-  const planliFiltre = filtreli.filter(l => l.durum === 'planlandi')
+  const planliFiltre = sayfaSatirlari.filter(l => l.durum === 'planlandi')
   const seciliPlanli = planliFiltre.filter(l => secili.has(l.id))
   const tumPlanliSecili = planliFiltre.length > 0 && seciliPlanli.length === planliFiltre.length
 
@@ -181,25 +252,17 @@ export default function GecmisGonderimlerClient({ loglar, olaylarByLogId }: Prop
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <input
-          value={arama}
-          onChange={e => setArama(e.target.value)}
-          placeholder="Ad, numara, mesaj ara…"
-          className="flex-1 min-w-[200px] px-3 py-2 border border-slate-300 rounded-lg text-sm"
-        />
-        <select
-          value={durum}
-          onChange={e => setDurum(e.target.value)}
-          className="px-2 py-2 border border-slate-300 rounded-lg text-sm bg-white"
-        >
-          <option value="">Tüm durumlar</option>
-          <option value="gonderildi">Gönderildi</option>
-          <option value="planlandi">Planlandı</option>
-          <option value="iptal">İptal</option>
-          <option value="basarisiz">Başarısız</option>
-        </select>
-        <div className="text-xs text-slate-500">
+      <SayfaBasligi
+        baslik="Geçmiş Gönderimler"
+        aciklama="Gönderilen ve planlanan SMS kayıtları. Satıra tıklayarak gönderim geçmişini görüntüleyebilirsiniz."
+      >
+        <GeriDugmesi hedef="SMS İşlemleri" href="/iletisim-yonetimi/sms-islemleri" />
+        <ExcelDugmesi onClick={excelIndir} />
+        <PdfDugmesi onClick={listeYazdir} />
+      </SayfaBasligi>
+
+      <AramaKutusu value={arama} onChange={v => { setArama(v); setSayfa(1) }} placeholder="Ad, numara, mesaj ara…">
+        <div className="text-xs text-slate-500 ml-auto">
           <span className="text-green-700">{gonderildi} gönderildi</span>
           {' · '}
           <span className="text-sky-700">{planli} planlandı</span>
@@ -208,7 +271,7 @@ export default function GecmisGonderimlerClient({ loglar, olaylarByLogId }: Prop
           {' · '}
           <span className="text-red-600">{basarisiz} başarısız</span>
         </div>
-      </div>
+      </AramaKutusu>
 
       {seciliPlanli.length > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2">
@@ -237,33 +300,44 @@ export default function GecmisGonderimlerClient({ loglar, olaylarByLogId }: Prop
         ) : null}
       </p>
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <ListeKarti>
         <div className="max-h-[640px] overflow-y-auto">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500 sticky top-0 z-10">
-              <tr>
-                <th className="text-left font-medium px-3 py-2 w-8">
-                  <input
-                    type="checkbox"
-                    checked={tumPlanliSecili}
-                    disabled={!planliFiltre.length}
-                    aria-label="Görünen planlanmış SMS’leri seç"
-                    onChange={e => tumPlanlilariSec(e.target.checked)}
-                    className="rounded border-slate-300"
-                  />
-                </th>
-                <th className="text-left font-medium px-4 py-2 w-8" />
-                <th className="text-left font-medium px-2 py-2">Tarih</th>
-                <th className="text-left font-medium px-2 py-2">Alıcı</th>
-                <th className="text-left font-medium px-2 py-2">Numara</th>
-                <th className="text-left font-medium px-2 py-2">Mesaj</th>
-                <th className="text-left font-medium px-2 py-2">Başlık</th>
-                <th className="text-left font-medium px-2 py-2">Durum</th>
-                <th className="text-left font-medium px-4 py-2">Gönderen</th>
+            <thead className="bg-slate-50 text-xs sticky top-0 z-10">
+              <tr className="border-b border-slate-200">
+              <th className="text-left font-medium px-3 py-2 w-8">
+                <input
+                  type="checkbox"
+                  checked={tumPlanliSecili}
+                  disabled={!planliFiltre.length}
+                  aria-label="Görünen planlanmış SMS’leri seç"
+                  onChange={e => tumPlanlilariSec(e.target.checked)}
+                  className="rounded border-slate-300"
+                />
+              </th>
+              <Th className="w-8">{'\u00a0'}</Th>
+              <SiralanabilirTh aktif={siralama === 'tarih'} yon={yon} onClick={() => siralamaDegistir('tarih')}>
+                Tarih
+              </SiralanabilirTh>
+              <SiralanabilirTh aktif={siralama === 'alici'} yon={yon} onClick={() => siralamaDegistir('alici')}>
+                Alıcı
+              </SiralanabilirTh>
+              <Th>Numara</Th>
+              <Th>Mesaj</Th>
+              <Th>Başlık</Th>
+              <FiltrelenebilirTh
+                secenekler={durumSecenekleri}
+                secili={durumFiltre}
+                onChange={v => { setDurumFiltre(v); setSayfa(1) }}
+                sirala={{ aktif: siralama === 'durum', yon, onClick: () => siralamaDegistir('durum') }}
+              >
+                Durum
+              </FiltrelenebilirTh>
+              <Th>Gönderen</Th>
               </tr>
             </thead>
             <tbody>
-              {filtreli.map(l => {
+              {sayfaSatirlari.map(l => {
                 const acik = acikLogId === l.id
                 const olaylar = olaylarByLogId[l.id] ?? []
                 const baglam = baglamEtiket(l.baglam)
@@ -384,7 +458,7 @@ export default function GecmisGonderimlerClient({ loglar, olaylarByLogId }: Prop
                   </Fragment>
                 )
               })}
-              {!filtreli.length && (
+              {!sayfaSatirlari.length && (
                 <tr>
                   <td colSpan={9} className="py-10 text-center text-slate-400 text-sm">
                     Kayıt bulunamadı.
@@ -394,7 +468,16 @@ export default function GecmisGonderimlerClient({ loglar, olaylarByLogId }: Prop
             </tbody>
           </table>
         </div>
-      </div>
+      </ListeKarti>
+
+      <Sayfalama
+        sayfa={guvenliSayfa}
+        toplamSayfa={toplamSayfa}
+        sayfaBoyutu={sayfaBoyutu}
+        toplamKayit={filtreli.length}
+        onSayfa={setSayfa}
+        onBoyut={v => { setSayfaBoyutu(v); setSayfa(1) }}
+      />
 
       <Modal
         open={iptalAday != null}

@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useEffect, useMemo, useState, useTransition } from 'react'
+import { Fragment, useMemo, useState, useTransition } from 'react'
 import type { Tables } from '@/types/database'
 import {
   raporAuditGeriYuklenebilir,
@@ -28,8 +28,12 @@ function islemBadgeClass(islem: string): string {
   return 'bg-slate-100 text-slate-700'
 }
 
-export default function RaporGecmisPanel({
-  acik,
+export default function RaporGecmisPanel(props: Props) {
+  if (!props.acik) return null
+  return <RaporGecmisPanelAcik {...props} />
+}
+
+function RaporGecmisPanelAcik({
   onKapat,
   auditLoglar,
   baslik,
@@ -42,15 +46,6 @@ export default function RaporGecmisPanel({
   const [geriYukleHata, setGeriYukleHata] = useState<string | null>(null)
   const [geriYukleBasari, setGeriYukleBasari] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
-
-  useEffect(() => {
-    if (!acik) {
-      setAcikSatirId(null)
-      setSearch('')
-      setGeriYukleHata(null)
-      setGeriYukleBasari(null)
-    }
-  }, [acik])
 
   const filtreli = useMemo(() => {
     const q = search.trim().toLocaleLowerCase('tr-TR')
@@ -85,8 +80,6 @@ export default function RaporGecmisPanel({
       onGeriYukleBasarili?.()
     })
   }
-
-  if (!acik) return null
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

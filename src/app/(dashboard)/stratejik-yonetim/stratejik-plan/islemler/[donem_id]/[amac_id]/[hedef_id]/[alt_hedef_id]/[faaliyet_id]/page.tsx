@@ -65,6 +65,7 @@ export default async function StratejikPlanFaaliyetGostergePage({
         donemId={donemId}
         faaliyetId={faaliyetId}
         faaliyetAdi={String((faaliyet as { faaliyet_adi?: string }).faaliyet_adi ?? `Faaliyet #${faaliyetId}`)}
+        geriHref={`/stratejik-yonetim/stratejik-plan/islemler/${donemId}/${amacId}/${hedefId}/${altHedefId}`}
         yillar={yillar}
         gostergeListesi={gostergeListesi}
         onEkle={gostergeEkle}

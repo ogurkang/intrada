@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getKullaniciGorevMudurlukleri } from '@/lib/kullanici-mudurluk'
 import { ppMaliyetSeciciMi, ppNorm, ppOturum } from '@/lib/pp-erisim'
+import type { SchemaGapClient } from '@/lib/supabase/schema-gap-client'
 
 function paraYazi(n: number): string {
   return n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -262,7 +263,7 @@ export async function ppGostergeMetinKaydet(
 const GOSTERGE_BIRIM = new Set(['Yüzde', 'Adet', 'Kişi', 'Gün', 'Hektar', 'Ton', 'Metre', 'Metrekare', 'Saat'])
 
 async function gostergeDonemIndeks(
-  sb: any,
+  sb: SchemaGapClient,
   ppYil: number,
 ): Promise<{ bas: number; izin: number[] } | { hata: string }> {
   const { data } = await sb.from('stratejik_plan_donem').select('baslangic_tarihi, bitis_tarihi')
@@ -282,7 +283,7 @@ async function gostergeDonemIndeks(
   return { bas, izin }
 }
 
-async function gostergeYazabilir(sb: any, altHedefId: number): Promise<{ hata?: string }> {
+async function gostergeYazabilir(sb: SchemaGapClient, altHedefId: number): Promise<{ hata?: string }> {
   const supabase = await createClient()
   const ot = await ppOturum(supabase)
   if (!ot) return { hata: 'Oturum gerekli.' }

@@ -22,16 +22,21 @@ function dahiliLinkMi(a: HTMLAnchorElement): boolean {
 function SayfaGecisYukleyiciIc() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
+  const navKey = `${pathname}?${searchParams.toString()}`
   const [goster, setGoster] = useState(false)
   const timerRef = useRef<number | null>(null)
+  const [sonNavKey, setSonNavKey] = useState(navKey)
+  if (navKey !== sonNavKey) {
+    setSonNavKey(navKey)
+    setGoster(false)
+  }
 
   useEffect(() => {
-    setGoster(false)
     if (timerRef.current != null) {
       window.clearTimeout(timerRef.current)
       timerRef.current = null
     }
-  }, [pathname, searchParams])
+  }, [navKey])
 
   useEffect(() => {
     function baslat() {

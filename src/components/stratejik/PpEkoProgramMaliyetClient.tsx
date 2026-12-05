@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -26,10 +26,12 @@ export default function PpEkoProgramMaliyetClient({
   const router = useRouter()
   const [yukleniyor, setYukleniyor] = useState(false)
   const programIds = useMemo(() => rapor.programlar.map(p => p.id), [rapor.programlar])
-
-  useEffect(() => {
-    setYukleniyor(false)
-  }, [rapor.yil, rapor.satirlar.length, rapor.programlar.length])
+  const raporImza = `${rapor.yil}|${rapor.satirlar.length}|${rapor.programlar.length}`
+  const [yukleniyorImza, setYukleniyorImza] = useState(raporImza)
+  if (raporImza !== yukleniyorImza) {
+    setYukleniyorImza(raporImza)
+    if (yukleniyor) setYukleniyor(false)
+  }
 
   const kolonToplam = useMemo(() => {
     const out: Record<number, number | null> = {}
