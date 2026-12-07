@@ -1,7 +1,9 @@
+import { IntradaLoader } from '@/components/ui/IntradaLoader'
+
 export default function PerformansDegerlendirmeLoading() {
   return (
-    <div className="flex min-h-[40vh] items-center justify-center">
-      <p className="text-sm text-slate-500">Değerlendirme ekranı açılıyor…</p>
+    <div className="flex min-h-[min(420px,55vh)] items-center justify-center py-12">
+      <IntradaLoader label="Değerlendirme ekranı açılıyor" />
     </div>
   )
 }

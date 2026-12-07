@@ -9,7 +9,7 @@ import AnketGecmisPanel from '@/components/anket/AnketGecmisPanel'
 import { anketDurumEtiket, anketTipEtiket, type AnketSoruTipi } from '@/lib/anket'
 import {
   anketDemografiSorulariEkle,
-  anketSoruEkle,
+  anketSorulariEkle,
   anketSoruGuncelle,
   anketSoruSil,
   anketSorulariTopluSil,
@@ -63,7 +63,7 @@ export default function AnketDetayClient({
   const [logAcik, setLogAcik] = useState(false)
   const [soruLog, setSoruLog] = useState<string | null>(null)
   const [ekleAcik, setEkleAcik] = useState(false)
-  const [yeniSoru, setYeniSoru] = useState<SoruTaslak>(bosSoru('yeni'))
+  const [yeniSorular, setYeniSorular] = useState<SoruTaslak[]>([bosSoru('yeni')])
   const [duzenlenen, setDuzenlenen] = useState<AnketSoruSatir | null>(null)
   const [duzenForm, setDuzenForm] = useState<SoruTaslak>(bosSoru('duzen'))
   const [duzenUyari, setDuzenUyari] = useState(false)
@@ -246,18 +246,55 @@ export default function AnketDetayClient({
           onSubmit={e => {
             e.preventDefault()
             void calistir(
-              () => anketSoruEkle(id, { metin: yeniSoru.metin, tip: yeniSoru.tip, secenekler: yeniSoru.secenekler }),
+              () => anketSorulariEkle(id, yeniSorular.map(s => ({ metin: s.metin, tip: s.tip, secenekler: s.secenekler }))),
               () => {
                 setEkleAcik(false)
-                setYeniSoru(bosSoru(`yeni-${Date.now()}`))
+                setYeniSorular([bosSoru(`yeni-${Date.now()}`)])
               },
             )
           }}
         >
-          <AnketSoruFormu sira={sorular.length + 1} deger={yeniSoru} onChange={setYeniSoru} />
+          {yeniSorular.map((soru, indeks) => (
+            <div key={soru.anahtar} className="space-y-2">
+              <AnketSoruFormu
+                sira={sorular.length + indeks + 1}
+                deger={soru}
+                onChange={sonraki => setYeniSorular(once => once.map(s => s.anahtar === soru.anahtar ? sonraki : s))}
+              />
+              {yeniSorular.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setYeniSorular(once => once.filter(s => s.anahtar !== soru.anahtar))}
+                  className="text-sm text-red-700 hover:text-red-900"
+                >
+                  {soru.tip === 'baslik' ? 'Başlığı çıkar' : 'Soruyu çıkar'}
+                </button>
+              ) : null}
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setYeniSorular(once => [...once, bosSoru(`yeni-${Date.now()}-${once.length}`)])}
+              className="text-sm font-medium text-slate-800 underline"
+            >
+              Soru ekle
+            </button>
+            <button
+              type="button"
+              onClick={() => setYeniSorular(once => [...once, bosBaslik(`baslik-${Date.now()}-${once.length}`)])}
+              className="text-sm font-medium text-slate-800 underline"
+            >
+              Başlık ekle
+            </button>
+          </div>
           <div className="flex gap-2">
             <button type="submit" disabled={mesgul} className="px-3 py-2 rounded-lg bg-blue-700 text-white text-sm font-medium hover:bg-blue-600 disabled:opacity-50">
-              {yeniSoru.tip === 'baslik' ? 'Başlığı kaydet' : 'Soruyu kaydet'}
+              {yeniSorular.length > 1
+                ? 'Soruları Kaydet'
+                : yeniSorular[0]?.tip === 'baslik'
+                  ? 'Başlığı Kaydet'
+                  : 'Soruyu Kaydet'}
             </button>
             <button type="button" onClick={() => setEkleAcik(false)} className="px-3 py-2 rounded-lg border border-slate-300 text-sm">Vazgeç</button>
           </div>
@@ -269,10 +306,10 @@ export default function AnketDetayClient({
               Seçilenleri sil ({secili.length})
             </button>
           ) : null}
-          <button type="button" onClick={() => { setYeniSoru(bosSoru(`yeni-${Date.now()}`)); setEkleAcik(true) }} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">
+          <button type="button" onClick={() => { setYeniSorular([bosSoru(`yeni-${Date.now()}`)]); setEkleAcik(true) }} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">
             Soru ekle
           </button>
-          <button type="button" onClick={() => { setYeniSoru(bosBaslik(`baslik-${Date.now()}`)); setEkleAcik(true) }} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50">
+          <button type="button" onClick={() => { setYeniSorular([bosBaslik(`baslik-${Date.now()}`)]); setEkleAcik(true) }} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50">
             Başlık ekle
           </button>
           <button

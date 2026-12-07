@@ -192,3 +192,32 @@ export async function performansDonemKayitlariSenkronize(
 
   return { eklenen, amirGuncellenen, mudurlukGuncellenen }
 }
+
+const SYNC_TTL_MS = 45_000
+const sonBasariliSync = new Map<number, number>()
+const devamEdenSync = new Map<number, ReturnType<typeof performansDonemKayitlariSenkronize>>()
+
+/**
+ * Değerlendirme panosu aynı açık dönemi kısa aralıkla yeniden açınca
+ * tam senkronu tekrarlamaz. Kayıt / dönem işlemleri tam senkronu kullanmaya devam eder.
+ */
+export async function performansDonemKayitlariSenkronizeKisa(
+  supabase: SupabaseClient,
+  donemId: number,
+): Promise<{ eklenen: number; amirGuncellenen: number; mudurlukGuncellenen: number; hata?: string }> {
+  const onceki = sonBasariliSync.get(donemId)
+  if (onceki && Date.now() - onceki < SYNC_TTL_MS) {
+    return { eklenen: 0, amirGuncellenen: 0, mudurlukGuncellenen: 0 }
+  }
+
+  const devam = devamEdenSync.get(donemId)
+  if (devam) return devam
+
+  const islem = performansDonemKayitlariSenkronize(supabase, donemId).then(sonuc => {
+    if (!sonuc.hata) sonBasariliSync.set(donemId, Date.now())
+    devamEdenSync.delete(donemId)
+    return sonuc
+  })
+  devamEdenSync.set(donemId, islem)
+  return islem
+}

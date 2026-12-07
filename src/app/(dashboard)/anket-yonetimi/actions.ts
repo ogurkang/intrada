@@ -298,10 +298,21 @@ export async function anketDemografiSorulariEkle(anketId: string): Promise<{ hat
 }
 
 export async function anketSoruEkle(anketId: string, girdi: AnketSoruGirdi): Promise<{ hata?: string }> {
+  return anketSorulariEkle(anketId, [girdi])
+}
+
+export async function anketSorulariEkle(anketId: string, girdiler: AnketSoruGirdi[]): Promise<{ hata?: string }> {
   const ot = await baglam()
   if ('hata' in ot) return { hata: ot.hata }
-  const dogru = anketSoruDogrula(girdi)
-  if ('hata' in dogru) return { hata: dogru.hata }
+  if (!Array.isArray(girdiler) || girdiler.length === 0) return { hata: 'En az bir soru yazın.' }
+
+  const dogrular: { tip: string; metin: string; secenekler: string[] }[] = []
+  for (let i = 0; i < girdiler.length; i += 1) {
+    const dogru = anketSoruDogrula(girdiler[i])
+    if ('hata' in dogru) return { hata: `${i + 1}. satır: ${dogru.hata}` }
+    dogrular.push(dogru)
+  }
+
   const { data: mevcut } = await ot.sb
     .from('anket_sorulari')
     .select('sira')
@@ -309,33 +320,43 @@ export async function anketSoruEkle(anketId: string, girdi: AnketSoruGirdi): Pro
     .order('sira', { ascending: false })
     .limit(50)
   const liste = (mevcut as { sira?: number }[] | null) ?? []
-  if (liste.length >= 50) return { hata: 'Bir ankette en fazla 50 satır olur.' }
-  const sira = liste.reduce((m, s) => Math.max(m, Number(s.sira) || 0), 0) + 1
-  const { data, error } = await ot.sb
-    .from('anket_sorulari')
-    .insert({
+  if (liste.length + dogrular.length > 50) return { hata: 'Bir ankette en fazla 50 satır olur.' }
+  let sira = liste.reduce((m, s) => Math.max(m, Number(s.sira) || 0), 0)
+
+  const satirlar = dogrular.map(dogru => {
+    sira += 1
+    return {
       anket_id: anketId,
       sira,
       metin: dogru.metin,
       tip: dogru.tip,
       secenekler: dogru.secenekler,
-    })
-    .select('id')
-    .single()
-  if (error || !data) {
-    return { hata: error?.message.includes('anket_sorulari_tip')
-      ? 'Veritabanı güncellemesi eksik. 20261207093000_anket_baslik_puan_metin dosyasını çalıştırın.'
-      : (error?.message ?? 'Soru eklenemedi.') }
-  }
-  await ot.sb.from('anketler').update({ updated_at: new Date().toISOString() }).eq('id', anketId)
-  await logYaz(ot.sb, {
-    anket_id: anketId,
-    soru_id: String(data.id),
-    islem: dogru.tip === 'baslik' ? 'baslik_eklendi' : 'soru_eklendi',
-    ozet: `Sıra ${sira}: ${dogru.metin}`,
-    yapan_id: ot.userId,
-    yapan_ad: ot.yapanAd,
+    }
   })
+
+  const { data, error } = await ot.sb
+    .from('anket_sorulari')
+    .insert(satirlar)
+    .select('id, sira, metin, tip')
+  if (error || !data) {
+    const mesaj = error?.message ?? ''
+    return { hata: mesaj.includes('anket_sorulari_tip')
+      ? 'Veritabanı güncellemesi eksik. 20261207093000_anket_baslik_puan_metin dosyasını çalıştırın.'
+      : (mesaj || 'Soru eklenemedi.') }
+  }
+
+  const kayitlar = (Array.isArray(data) ? data : [data]) as { id: string; sira: number; metin: string; tip: string }[]
+  await ot.sb.from('anketler').update({ updated_at: new Date().toISOString() }).eq('id', anketId)
+  for (const kayit of kayitlar) {
+    await logYaz(ot.sb, {
+      anket_id: anketId,
+      soru_id: String(kayit.id),
+      islem: kayit.tip === 'baslik' ? 'baslik_eklendi' : 'soru_eklendi',
+      ozet: `Sıra ${kayit.sira}: ${kayit.metin}`,
+      yapan_id: ot.userId,
+      yapan_ad: ot.yapanAd,
+    })
+  }
   tazele(anketId)
   return {}
 }

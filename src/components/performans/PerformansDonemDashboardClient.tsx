@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import Modal from '@/components/ui/Modal'
 import PerformansEk5OnizleModal from '@/components/performans/PerformansEk5OnizleModal'
 import {
@@ -199,9 +199,9 @@ export default function PerformansDonemDashboardClient({
   bbyMudurListesi = [],
   bbyAmir2FlatListe = [],
   baskanDogrudanListesi = [],
-  seciliMudurluk,
+  seciliMudurluk: seciliMudurlukProp,
   landingModu = 'normal',
-  bby2Detay = false,
+  bby2Detay: bby2DetayProp = false,
   baskanDetay = false,
   isAdmin,
   amirErisim = null,
@@ -222,10 +222,30 @@ export default function PerformansDonemDashboardClient({
   amirErisim?: PerformansAmirErisim | null
 }) {
   const router = useRouter()
-  const grupluGorunum = mudurlukGruplari.length > 0
+  const [seciliMudurluk, setSeciliMudurluk] = useState(seciliMudurlukProp)
+  const [bby2Detay, setBby2Detay] = useState(bby2DetayProp)
+  const grupluGorunum = landingModu === 'mudur' && mudurlukGruplari.length > 0
   const bby1Gorunum = bbyMudurListesi.length > 0 && !seciliMudurluk
   const bby2Gorunum = bbyAmir2FlatListe.length > 0 && !seciliMudurluk
   const baskanGorunum = baskanDogrudanListesi.length > 0 || (landingModu === 'baskan' && mudurlukler.length > 0 && !seciliMudurluk)
+  const gosterilenPersoneller = seciliMudurluk
+    ? (mudurlukGruplari.find(g => g.mudurlukAdi === seciliMudurluk)?.personeller ?? personeller)
+    : personeller
+
+  useEffect(() => {
+    setSeciliMudurluk(seciliMudurlukProp)
+    setBby2Detay(bby2DetayProp)
+  }, [seciliMudurlukProp, bby2DetayProp])
+
+  useEffect(() => {
+    function tarayiciGeri() {
+      const q = new URLSearchParams(window.location.search)
+      setSeciliMudurluk(q.get('mudurluk')?.trim() || null)
+      setBby2Detay(q.get('bby2') === '1')
+    }
+    window.addEventListener('popstate', tarayiciGeri)
+    return () => window.removeEventListener('popstate', tarayiciGeri)
+  }, [])
   const ozelLanding = landingModu !== 'normal'
   const personelGorunumu =
     Boolean(seciliMudurluk) || grupluGorunum || bby1Gorunum || bby2Gorunum || baskanGorunum
@@ -328,6 +348,18 @@ export default function PerformansDonemDashboardClient({
 
   function geriDonemUrl(): string {
     return `/performans/degerlendirme/${donem.id}`
+  }
+
+  function mudurlukAc(mudurlukAdi: string, opts?: { bby2?: boolean; baskan?: boolean }) {
+    setSeciliMudurluk(mudurlukAdi)
+    if (opts?.bby2) setBby2Detay(true)
+    window.history.pushState(null, '', mudurlukDetayUrl(mudurlukAdi, opts))
+  }
+
+  function mudurlukListesineDon() {
+    setSeciliMudurluk(null)
+    if (landingModu !== 'bby2') setBby2Detay(false)
+    window.history.pushState(null, '', geriDonemUrl())
   }
 
   function sifirlaOnayla() {
@@ -565,7 +597,7 @@ export default function PerformansDonemDashboardClient({
           {seciliMudurluk && !grupluGorunum ? (
             <GeriLink
               label="Geri"
-              onClick={() => router.push(geriDonemUrl())}
+              onClick={mudurlukListesineDon}
             />
           ) : (
             <GeriLink href={isAdmin ? '/performans/degerlendirme' : '/performans'} label="Geri" />
@@ -611,7 +643,7 @@ export default function PerformansDonemDashboardClient({
                   <tr
                     key={m.mudurlukAdi}
                     className="border-t border-slate-100 hover:bg-indigo-50/50 cursor-pointer transition-colors"
-                    onClick={() => router.push(mudurlukDetayUrl(m.mudurlukAdi))}
+                    onClick={() => mudurlukAc(m.mudurlukAdi)}
                   >
                     <td className="px-4 py-3 text-slate-500 tabular-nums">{m.siraNo}</td>
                     <td className="px-4 py-3 font-medium text-slate-800">{m.mudurlukAdi}</td>
@@ -651,7 +683,7 @@ export default function PerformansDonemDashboardClient({
                   <tr
                     key={`${m.mudurlukAdi}-${m.mudurSicil}`}
                     className="border-t border-slate-100 hover:bg-indigo-50/50 cursor-pointer transition-colors"
-                    onClick={() => router.push(mudurlukDetayUrl(m.mudurlukAdi, { bby2: true }))}
+                    onClick={() => mudurlukAc(m.mudurlukAdi, { bby2: true })}
                   >
                     <td className="px-4 py-3 text-slate-500 tabular-nums">{m.siraNo}</td>
                     <td className="px-4 py-3 font-medium text-slate-800">{m.mudurlukAdi}</td>
@@ -691,7 +723,7 @@ export default function PerformansDonemDashboardClient({
                   <tr
                     key={m.mudurlukAdi}
                     className="border-t border-slate-100 hover:bg-indigo-50/50 cursor-pointer transition-colors"
-                    onClick={() => router.push(mudurlukDetayUrl(m.mudurlukAdi))}
+                    onClick={() => mudurlukAc(m.mudurlukAdi)}
                   >
                     <td className="px-4 py-3 text-slate-500 tabular-nums">{m.siraNo}</td>
                     <td className="px-4 py-3 font-medium text-slate-800">{m.mudurlukAdi}</td>
@@ -724,11 +756,11 @@ export default function PerformansDonemDashboardClient({
             <h2 className="text-lg font-semibold text-slate-800">{seciliMudurluk}</h2>
             <GeriLink
               label="Geri"
-              onClick={() => router.push(geriDonemUrl())}
+              onClick={mudurlukListesineDon}
             />
           </div>
 
-          {personelTablosu(seciliMudurluk, personeller)}
+          {personelTablosu(seciliMudurluk, gosterilenPersoneller)}
         </>
       )}
 

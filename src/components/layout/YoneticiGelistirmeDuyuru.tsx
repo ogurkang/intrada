@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Modal from '@/components/ui/Modal'
 import { yoneticiDuyurulari, type YoneticiDuyuru } from '@/data/yonetici-duyurulari'
 
@@ -18,11 +18,10 @@ function gorulenOku(kullaniciId: string): Set<string> {
   }
 }
 
-function baslangicDuyuru(adminMi: boolean, kullaniciId: string): { acik: boolean; kayitlar: YoneticiDuyuru[] } {
-  if (!adminMi || !kullaniciId) return { acik: false, kayitlar: [] }
+function gorulmemisDuyurular(adminMi: boolean, kullaniciId: string): YoneticiDuyuru[] {
+  if (!adminMi || !kullaniciId) return []
   const gorulen = gorulenOku(kullaniciId)
-  const yeni = yoneticiDuyurulari.filter(d => !gorulen.has(d.id))
-  return { acik: yeni.length > 0, kayitlar: yeni }
+  return yoneticiDuyurulari.filter(d => !gorulen.has(d.id))
 }
 
 export default function YoneticiGelistirmeDuyuru({
@@ -32,8 +31,15 @@ export default function YoneticiGelistirmeDuyuru({
   adminMi: boolean
   kullaniciId: string
 }) {
-  const [acik, setAcik] = useState(() => baslangicDuyuru(adminMi, kullaniciId).acik)
-  const [kayitlar] = useState<YoneticiDuyuru[]>(() => baslangicDuyuru(adminMi, kullaniciId).kayitlar)
+  // İlk boya sunucu HTML'i ile aynı kalsın: localStorage yalnızca tarayıcıda okunur.
+  const [acik, setAcik] = useState(false)
+  const [kayitlar, setKayitlar] = useState<YoneticiDuyuru[]>([])
+
+  useEffect(() => {
+    const yeni = gorulmemisDuyurular(adminMi, kullaniciId)
+    setKayitlar(yeni)
+    setAcik(yeni.length > 0)
+  }, [adminMi, kullaniciId])
 
   function kapat() {
     const gorulen = gorulenOku(kullaniciId)
@@ -41,6 +47,8 @@ export default function YoneticiGelistirmeDuyuru({
     localStorage.setItem(anahtar(kullaniciId), JSON.stringify([...gorulen]))
     setAcik(false)
   }
+
+  if (!acik || kayitlar.length === 0) return null
 
   return (
     <Modal open={acik} onClose={kapat} title="Son geliştirmeler" size="md">

@@ -10,7 +10,7 @@ import PerformansDonemDashboardClient, {
 } from '@/components/performans/PerformansDonemDashboardClient'
 import PerformansDegerlendirmeYapilamazMesaji from '@/components/performans/PerformansDegerlendirmeYapilamazMesaji'
 import { performansAmirErisimCoz } from '@/lib/performans-degerlendirme-erisim'
-import { performansDonemKayitlariSenkronize } from '@/lib/performans-degerlendirme-sync'
+import { performansDonemKayitlariSenkronizeKisa } from '@/lib/performans-degerlendirme-sync'
 import {
   donemIlerlemeOzet,
   mudurlukSatirlariOlustur,
@@ -40,7 +40,6 @@ import {
   performansBbyAmir1MudurSatirlari,
   performansBbyAmir2FlatListeOlustur,
   performansBbyAmir2LandingMi,
-  performansBbyAmir2MudurGruplariOlustur,
   performansBbyAmir2PersonelSatirlari,
   performansMudurLandingMi,
   type PerformansAmirErisim,
@@ -80,7 +79,7 @@ export default async function PerformansDonemDashboardPage({
   if (!donem) notFound()
 
   if (donem.durum === 'Açık') {
-    await performansDonemKayitlariSenkronize(supabase, donemId)
+    await performansDonemKayitlariSenkronizeKisa(supabase, donemId)
   }
 
   const { data: mudRaw } = await supabase
@@ -430,12 +429,23 @@ export default async function PerformansDonemDashboardPage({
     bbyAmir2Goster &&
     bbyAmir2Satirlar.some(r => performansMudurlukKayitEslesir(seciliMudurluk, r))
 
-  const seciliMudurlukBaskanPersonelMi =
-    seciliMudurluk != null &&
-    baskanLanding &&
-    baskanPersonelSatirlar.some(r => performansKadroMudurlukEslesir(seciliMudurluk, r.kadro_mudurlugu))
-
   const efektifBby2Detay = bby2Detay || seciliMudurlukBby2Mi
+
+  function mudurlukPersonelleri(mudurlukAdi: string): PersonelSatir[] {
+    const bby2Mi =
+      bbyAmir2Goster &&
+      bbyAmir2Satirlar.some(r => performansMudurlukKayitEslesir(mudurlukAdi, r))
+    const baskanMi =
+      baskanLanding &&
+      baskanPersonelSatirlar.some(r => performansKadroMudurlukEslesir(mudurlukAdi, r.kadro_mudurlugu))
+    const kaynak = bby2Mi ? bbyAmir2Satirlar : baskanMi ? baskanPersonelSatirlar : filtreliListe
+    const filtreli = kaynak.filter(r =>
+      bby2Mi || baskanMi
+        ? performansMudurlukKayitEslesir(mudurlukAdi, r)
+        : mudurlukEslesir(mudurlukAdi, r),
+    )
+    return filtreli.map((r, i) => personelSatirOlustur(r, i + 1, mudurlukAdi))
+  }
 
   if (mudurLanding) {
     mudurlukGruplari = gorulebilirMudurlukAdlari.flatMap(mudurlukAdi => {
@@ -448,19 +458,26 @@ export default async function PerformansDonemDashboardPage({
         personeller: filtreli.map((r, i) => personelSatirOlustur(r, i + 1, mudurlukAdi)),
       }]
     })
-  } else if (seciliMudurluk) {
-    const kaynak = seciliMudurlukBby2Mi
-      ? bbyAmir2Satirlar
-      : seciliMudurlukBaskanPersonelMi
-        ? baskanPersonelSatirlar
-        : filtreliListe
-    const filtreli = kaynak.filter(r =>
-      seciliMudurlukBby2Mi || seciliMudurlukBaskanPersonelMi
-        ? performansMudurlukKayitEslesir(seciliMudurluk, r)
-        : mudurlukEslesir(seciliMudurluk, r),
-    )
-    personeller = filtreli.map((r, i) => personelSatirOlustur(r, i + 1, seciliMudurluk))
   } else {
+    const grupAdlari = [
+      ...mudurlukler.map(m => m.mudurlukAdi),
+      ...(bbyAmir2Goster
+        ? bbyAmir2Satirlar.map(r => r.mudurluk_adi ?? r.kadro_mudurlugu ?? '').filter(Boolean)
+        : []),
+    ]
+    mudurlukGruplari = [...new Set(grupAdlari)].map(mudurlukAdi => ({
+      mudurlukAdi,
+      personeller: mudurlukPersonelleri(mudurlukAdi),
+    }))
+  }
+
+  if (!mudurLanding && seciliMudurluk) {
+    personeller =
+      mudurlukGruplari.find(g => g.mudurlukAdi === seciliMudurluk)?.personeller ??
+      mudurlukPersonelleri(seciliMudurluk)
+  }
+
+  if (!mudurLanding) {
     if (bbyAmir1Goster) {
       bbyMudurListesi = bbyAmir1Satirlar.map((r, i) => {
         const mud = r.mudurluk_adi ?? r.kadro_mudurlugu ?? ''
