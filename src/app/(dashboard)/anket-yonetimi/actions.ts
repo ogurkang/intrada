@@ -95,7 +95,6 @@ export async function anketOlustur(girdi: {
   if (baslik.length > 160) return { hata: 'Anket adı 160 karakteri geçemez.' }
   if (aciklama.length > 1000) return { hata: 'Açıklama 1000 karakteri geçemez.' }
   if (girdi.sorular.length < 1) return { hata: 'En az bir soru ekleyin.' }
-  if (girdi.sorular.length > 50) return { hata: 'Bir ankette en fazla 50 satır olur.' }
   const kisa = anketKisaAdDogrula(girdi.kisaAd)
   if ('hata' in kisa) return { hata: kisa.hata }
   if (await kisaAdKullanimda(ot.sb, kisa.kod)) return { hata: 'Bu kısa ad başka bir ankette kullanılıyor.' }
@@ -251,7 +250,7 @@ export async function anketDemografiSorulariEkle(anketId: string): Promise<{ hat
   const [statuSorgu, ogrenimSorgu, mevcutSorgu] = await Promise.all([
     ot.sb.from('tanim_statu').select('statu_adi, sira_no').eq('aktif', true),
     ot.sb.from('tanim_ogrenim').select('isim').eq('aktif', true),
-    ot.sb.from('anket_sorulari').select('metin, sira').eq('anket_id', anketId).order('sira', { ascending: false }).limit(50),
+    ot.sb.from('anket_sorulari').select('metin, sira').eq('anket_id', anketId).order('sira', { ascending: false }),
   ])
   if (statuSorgu.error || ogrenimSorgu.error || mevcutSorgu.error) {
     return { hata: statuSorgu.error?.message ?? ogrenimSorgu.error?.message ?? mevcutSorgu.error?.message ?? 'Tanımlar okunamadı.' }
@@ -265,7 +264,6 @@ export async function anketDemografiSorulariEkle(anketId: string): Promise<{ hat
     mevcut.map(s => s.metin),
   )
   if (eklenecek.length === 0) return { hata: 'Bu demografik sorular ankette zaten var.' }
-  if (mevcut.length + eklenecek.length > 50) return { hata: 'Bir ankette en fazla 50 satır olur.' }
   let sira = mevcut.reduce((m, s) => Math.max(m, Number(s.sira) || 0), 0)
   for (const soru of eklenecek) {
     sira += 1
@@ -318,9 +316,7 @@ export async function anketSorulariEkle(anketId: string, girdiler: AnketSoruGird
     .select('sira')
     .eq('anket_id', anketId)
     .order('sira', { ascending: false })
-    .limit(50)
   const liste = (mevcut as { sira?: number }[] | null) ?? []
-  if (liste.length + dogrular.length > 50) return { hata: 'Bir ankette en fazla 50 satır olur.' }
   let sira = liste.reduce((m, s) => Math.max(m, Number(s.sira) || 0), 0)
 
   const satirlar = dogrular.map(dogru => {
