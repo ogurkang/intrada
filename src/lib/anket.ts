@@ -3,12 +3,25 @@ export const ANKET_BASLANGIC_UYARISI =
 
 export const ANKET_PUAN_OLCEK = '1 çok kötü, 5 çok iyi anlamına gelir.'
 
+export const ANKET_PUAN_METIN_VARSAYILAN = [
+  'Hiç katılmıyorum',
+  'Katılmıyorum',
+  'Kararsızım',
+  'Katılıyorum',
+  'Kesinlikle katılıyorum',
+  'Fikrim yok',
+] as const
+
+export const ANKET_ONIZLEME_ANAHTAR = 'intrada_anket_onizleme'
+
 export const ANKET_TIPLERI = [
   { id: 'tek_secim', etiket: 'Tek seçim' },
   { id: 'coklu_secim', etiket: 'Çoklu seçim' },
   { id: 'evet_hayir', etiket: 'Evet / Hayır' },
   { id: 'puan', etiket: 'Puan (1-5)' },
+  { id: 'puan_metin', etiket: 'Puanlama (metin)' },
   { id: 'metin', etiket: 'Serbest metin' },
+  { id: 'baslik', etiket: 'Başlık' },
 ] as const
 
 export type AnketSoruTipi = (typeof ANKET_TIPLERI)[number]['id']
@@ -67,6 +80,7 @@ const LOG_ETIKET: Record<string, string> = {
   soru_duzenlendi: 'Soru düzenlendi',
   soru_silindi: 'Soru silindi',
   soru_tasindi: 'Soru sırası değişti',
+  baslik_eklendi: 'Başlık eklendi',
   yayinlandi: 'Yayınlandı',
   durduruldu: 'Yayın durduruldu',
   sifirlandi: 'Cevaplar sıfırlandı',
@@ -95,14 +109,31 @@ export type AnketSoruGirdi = {
   secenekler: string[]
 }
 
+export function anketSoruNumaralari(sorular: { tip: string }[]): number[] {
+  let no = 0
+  return sorular.map(s => (s.tip === 'baslik' ? 0 : (no += 1)))
+}
+
+export function anketPuanMetinOlcek(secenekler: string[]): { puanli: string[]; fikrimYok: string | null } {
+  const temiz = secenekler.map(s => s.trim()).filter(Boolean)
+  const son = temiz[temiz.length - 1]
+  if (son && /fikrim\s*yok/i.test(son)) return { puanli: temiz.slice(0, -1), fikrimYok: son }
+  return { puanli: temiz, fikrimYok: null }
+}
+
 export function anketSoruDogrula(
   girdi: AnketSoruGirdi,
 ): { hata: string } | { tip: AnketSoruTipi; metin: string; secenekler: string[] } {
   const metin = girdi.metin.trim()
-  if (metin.length < 3) return { hata: 'Soru en az 3 karakter olmalı.' }
-  if (metin.length > 500) return { hata: 'Soru 500 karakteri geçemez.' }
   const tip = ANKET_TIPLERI.find(t => t.id === girdi.tip)?.id
   if (!tip) return { hata: 'Cevap tipi seçin.' }
+  if (tip === 'baslik') {
+    if (metin.length < 2) return { hata: 'Başlık en az 2 karakter olmalı.' }
+    if (metin.length > 160) return { hata: 'Başlık 160 karakteri geçemez.' }
+    return { tip, metin, secenekler: [] }
+  }
+  if (metin.length < 3) return { hata: 'Soru en az 3 karakter olmalı.' }
+  if (metin.length > 500) return { hata: 'Soru 500 karakteri geçemez.' }
   if (tip === 'evet_hayir') return { tip, metin, secenekler: ['Evet', 'Hayır'] }
   if (tip === 'puan' || tip === 'metin') return { tip, metin, secenekler: [] }
   const secenekler = [...new Set(girdi.secenekler.map(s => s.trim()).filter(Boolean))]
@@ -139,6 +170,9 @@ export function anketSoruSonuc(
   cevaplar: AnketHamCevap[],
 ): AnketSoruSonuc {
   const metinler = cevaplar.map(c => (c.metin ?? '').trim()).filter(Boolean)
+  if (tip === 'baslik') {
+    return { tip, cevapSayisi: 0, dagilim: [], ortalama: null, metinler: [] }
+  }
   if (tip === 'metin') {
     return { tip, cevapSayisi: metinler.length, dagilim: [], ortalama: null, metinler }
   }
@@ -157,6 +191,30 @@ export function anketSoruSonuc(
     return { tip, cevapSayisi: puanlar.length, dagilim, ortalama, metinler: [] }
   }
   const etiketler = tip === 'evet_hayir' ? ['Evet', 'Hayır'] : [...secenekler]
+  if (tip === 'puan_metin') {
+    const { puanli } = anketPuanMetinOlcek(etiketler)
+    const puanlar: number[] = []
+    const sayac = new Map<string, number>()
+    for (const etiket of etiketler) sayac.set(etiket, 0)
+    let kisi = 0
+    for (const cevap of cevaplar) {
+      const secim = (cevap.secimler ?? []).map(s => s.trim()).find(Boolean)
+      if (!secim) continue
+      kisi += 1
+      sayac.set(secim, (sayac.get(secim) ?? 0) + 1)
+      const idx = puanli.findIndex(p => p === secim)
+      if (idx >= 0) puanlar.push(idx + 1)
+    }
+    const dagilim = [...sayac.entries()].map(([etiket, adet]) => ({
+      etiket,
+      adet,
+      yuzde: yuzde(adet, kisi),
+    }))
+    const ortalama = puanlar.length
+      ? Math.round((puanlar.reduce((t, p) => t + p, 0) / puanlar.length) * 10) / 10
+      : null
+    return { tip, cevapSayisi: kisi, dagilim, ortalama, metinler: [] }
+  }
   const sayac = new Map<string, number>()
   for (const etiket of etiketler) sayac.set(etiket, 0)
   let kisi = 0
@@ -195,6 +253,7 @@ function puanYargi(ort: number): string {
 export function anketSoruYorumu(sonuc: AnketSoruSonuc, soruMetni = ''): string {
   const n = sonuc.cevapSayisi
   const giris = soruIbaresi(soruMetni)
+  if (sonuc.tip === 'baslik') return ''
   if (n === 0) return `${giris} henüz cevap yok.`
   const az = n < 5 ? ' Cevap sayısı az. Yüzde, tek bir kişinin seçimiyle belirgin değişir.' : ''
   if (sonuc.tip === 'metin') {
@@ -205,6 +264,11 @@ export function anketSoruYorumu(sonuc: AnketSoruSonuc, soruMetni = ''): string {
     const tepe = [...sonuc.dagilim].sort((a, b) => b.adet - a.adet)[0]
     const sik = tepe && tepe.adet > 0 ? ` En sık verilen puan ${tepe.etiket} (${tepe.adet} cevap).` : ''
     return `${giris} ${ANKET_PUAN_OLCEK} Ortalama ${trOndalik(ort)} / 5. ${puanYargi(ort)}${sik}${az}`
+  }
+  if (sonuc.tip === 'puan_metin' && sonuc.ortalama != null) {
+    const tepe = [...sonuc.dagilim].sort((a, b) => b.adet - a.adet)[0]
+    const sik = tepe && tepe.adet > 0 ? ` En sık seçilen «${tepe.etiket}» (${tepe.adet} cevap).` : ''
+    return `${giris} ölçek metinleriyle puanlanır. Fikrim yok varsa ortalama hesabına girmez. Ortalama ${trOndalik(sonuc.ortalama)}.${sik}${az}`
   }
   const coklu = sonuc.tip === 'coklu_secim'
     ? ' Bir kişi birden fazla seçenek işaretleyebildiği için yüzdelerin toplamı 100’ü geçebilir.'
@@ -234,4 +298,86 @@ export function anketGenelYorum(katilim: number): string {
     return 'Henüz cevap yok. Anket yayındayken link paylaşılınca grafikler ve yorumlar burada dolar.'
   }
   return `Bu raporda ${katilim} kişinin cevabı var. Kayıtlarda ad ve sicil tutulmaz. Her yorum, sorunun metnini ve cevap dağılımını birlikte okur.`
+}
+
+export type AnketOnizlemeTaslak = {
+  baslik: string
+  aciklama: string
+  sorular: { metin: string; tip: AnketSoruTipi; secenekler: string[] }[]
+}
+
+export type AnketCevapGorunumSoru = {
+  id: string
+  sira: number
+  metin: string
+  tip: AnketSoruTipi
+  secenekler: string[]
+}
+
+export type AnketCevapBlok =
+  | { tur: 'baslik'; id: string; metin: string }
+  | { tur: 'soru'; soru: AnketCevapGorunumSoru; no: number }
+  | { tur: 'matris'; id: string; baslikMetin: string; secenekler: string[]; satirlar: { soru: AnketCevapGorunumSoru; no: number }[] }
+
+function ayniSecenekler(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false
+  return a.every((s, i) => s === b[i])
+}
+
+function puanMetinGrubu(
+  sorular: AnketCevapGorunumSoru[],
+  numaralar: number[],
+  bas: number,
+): { soru: AnketCevapGorunumSoru; no: number }[] | null {
+  if (bas >= sorular.length || sorular[bas].tip !== 'puan_metin') return null
+  const ilk = sorular[bas]
+  const satirlar = [{ soru: ilk, no: numaralar[bas] }]
+  let j = bas + 1
+  while (j < sorular.length && sorular[j].tip === 'puan_metin' && ayniSecenekler(ilk.secenekler, sorular[j].secenekler)) {
+    satirlar.push({ soru: sorular[j], no: numaralar[j] })
+    j += 1
+  }
+  return satirlar.length >= 2 ? satirlar : null
+}
+
+/** Art arda gelen, aynı ölçekli puanlama (metin) sorularını örnek tablodaki gibi gruplar. */
+export function anketCevapBloklari(sorular: AnketCevapGorunumSoru[]): AnketCevapBlok[] {
+  const numaralar = anketSoruNumaralari(sorular)
+  const bloklar: AnketCevapBlok[] = []
+  let i = 0
+  while (i < sorular.length) {
+    const soru = sorular[i]
+    if (soru.tip === 'baslik') {
+      const grup = puanMetinGrubu(sorular, numaralar, i + 1)
+      if (grup) {
+        bloklar.push({
+          tur: 'matris',
+          id: soru.id,
+          baslikMetin: soru.metin,
+          secenekler: grup[0].soru.secenekler,
+          satirlar: grup,
+        })
+        i += 1 + grup.length
+        continue
+      }
+      bloklar.push({ tur: 'baslik', id: soru.id, metin: soru.metin })
+      i += 1
+      continue
+    }
+    const grup = puanMetinGrubu(sorular, numaralar, i)
+    if (grup) {
+      bloklar.push({
+        tur: 'matris',
+        id: soru.id,
+        baslikMetin: 'İfadeler',
+        secenekler: soru.secenekler,
+        satirlar: grup,
+      })
+      i += grup.length
+      continue
+    }
+    bloklar.push({ tur: 'soru', soru, no: numaralar[i] })
+    i += 1
+  }
+  return bloklar
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { ANKET_TIPLERI, type AnketSoruTipi } from '@/lib/anket'
+import { ANKET_PUAN_METIN_VARSAYILAN, ANKET_TIPLERI, type AnketSoruTipi } from '@/lib/anket'
 import { anketDemografiKonu } from '@/lib/anket-kirilim'
 
 export type SoruTaslak = {
@@ -17,6 +17,10 @@ export function bosSoru(anahtar: string): SoruTaslak {
   return { anahtar, metin: '', tip: 'tek_secim', secenekler: ['', ''] }
 }
 
+export function bosBaslik(anahtar: string): SoruTaslak {
+  return { anahtar, metin: '', tip: 'baslik', secenekler: [] }
+}
+
 export function AnketSoruFormu({
   sira,
   deger,
@@ -26,13 +30,18 @@ export function AnketSoruFormu({
   deger: SoruTaslak
   onChange: (sonraki: SoruTaslak) => void
 }) {
-  const secenekli = deger.tip === 'tek_secim' || deger.tip === 'coklu_secim'
-  const demografi = anketDemografiKonu(deger.metin)
+  const secenekli = deger.tip === 'tek_secim' || deger.tip === 'coklu_secim' || deger.tip === 'puan_metin'
+  const demografi = deger.tip === 'baslik' ? null : anketDemografiKonu(deger.metin)
 
   function tipDegistir(tip: AnketSoruTipi) {
-    const secenekler = tip === 'tek_secim' || tip === 'coklu_secim'
-      ? (deger.secenekler.length >= 2 ? deger.secenekler : ['', ''])
-      : []
+    let secenekler: string[] = []
+    if (tip === 'tek_secim' || tip === 'coklu_secim') {
+      secenekler = deger.secenekler.length >= 2 ? deger.secenekler : ['', '']
+    } else if (tip === 'puan_metin') {
+      secenekler = deger.tip === 'puan_metin' && deger.secenekler.length >= 2
+        ? deger.secenekler
+        : [...ANKET_PUAN_METIN_VARSAYILAN]
+    }
     onChange({ ...deger, tip, secenekler })
   }
 
@@ -44,13 +53,13 @@ export function AnketSoruFormu({
           <p className="px-3 py-2 text-sm font-semibold text-slate-800">{sira}</p>
         </div>
         <label className="block">
-          <span className="text-xs font-medium text-slate-500">Soru</span>
+          <span className="text-xs font-medium text-slate-500">{deger.tip === 'baslik' ? 'Başlık' : 'Soru'}</span>
           <textarea
             value={deger.metin}
             onChange={e => onChange({ ...deger, metin: e.target.value })}
             rows={2}
             className={`${inputSinif} mt-1`}
-            placeholder="Soruyu yazın"
+            placeholder={deger.tip === 'baslik' ? 'Örnek: Değerlendirme ifadeleri' : 'Soruyu yazın'}
           />
         </label>
         <label className="block">
@@ -68,7 +77,9 @@ export function AnketSoruFormu({
       </div>
       {secenekli ? (
         <div className="space-y-2 pl-0 md:pl-[5.25rem]">
-          <p className="text-xs font-medium text-slate-500">Seçenekler</p>
+          <p className="text-xs font-medium text-slate-500">
+            {deger.tip === 'puan_metin' ? 'Ölçek metinleri' : 'Seçenekler'}
+          </p>
           {deger.secenekler.map((secenek, i) => (
             <div key={`${deger.anahtar}-${i}`} className="flex gap-2">
               <input
@@ -112,11 +123,17 @@ export function AnketSoruFormu({
       ) : null}
       {!secenekli ? (
         <p className="text-xs text-slate-500 md:pl-[5.25rem]">
-          {deger.tip === 'evet_hayir'
-            ? 'Seçenekler Evet ve Hayır olarak gelir.'
-            : deger.tip === 'puan'
-              ? '1 çok kötü, 5 çok iyi anlamına gelir. 5’in üstü seçilemez.'
-              : 'Cevap serbest metin olarak yazılır. Raporda liste halinde durur.'}
+          {deger.tip === 'baslik'
+            ? 'Başlık cevap almaz. Altındaki soruları ayırır. Örnek: Değerlendirme ifadeleri.'
+            : deger.tip === 'evet_hayir'
+              ? 'Seçenekler Evet ve Hayır olarak gelir.'
+              : deger.tip === 'puan'
+                ? '1 çok kötü, 5 çok iyi anlamına gelir. 5’in üstü seçilemez.'
+                : 'Cevap serbest metin olarak yazılır. Raporda liste halinde durur.'}
+        </p>
+      ) : deger.tip === 'puan_metin' ? (
+        <p className="text-xs text-slate-500 md:pl-[5.25rem]">
+          Puan (1-5) gibi tek seçimdir. Sayı yerine Hiç katılmıyorum, Katılmıyorum, Kararsızım, Katılıyorum, Kesinlikle katılıyorum, Fikrim yok gibi metinler yazılır. Aynı ölçekli art arda sorular ankette tablo olarak görünür.
         </p>
       ) : null}
     </div>

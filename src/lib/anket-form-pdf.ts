@@ -1,6 +1,6 @@
 import path from 'node:path'
 import PDFDocument from 'pdfkit'
-import { ANKET_PUAN_OLCEK, anketTipEtiket, type AnketSoruTipi } from '@/lib/anket'
+import { ANKET_PUAN_OLCEK, anketSoruNumaralari, anketTipEtiket, type AnketSoruTipi } from '@/lib/anket'
 
 const MARGIN = 42
 const PAGE_W = 595.28
@@ -66,10 +66,21 @@ export async function anketFormPdfBuffer(girdi: {
     doc.font(FONT_NORMAL).fontSize(10).fillColor('#64748b').text('Bu ankette soru yok.', MARGIN, y, { width: icW })
   }
 
-  for (const soru of girdi.sorular) {
+  const numaralar = anketSoruNumaralari(girdi.sorular)
+  for (let i = 0; i < girdi.sorular.length; i += 1) {
+    const soru = girdi.sorular[i]
+    if (soru.tip === 'baslik') {
+      y = yerAc(doc, y, 28)
+      doc.save()
+      doc.rect(MARGIN, y, icW, 22).fill('#1e293b')
+      doc.restore()
+      doc.font(FONT_BOLD).fontSize(10).fillColor('#ffffff').text(soru.metin, MARGIN + 8, y + 6, { width: icW - 16 })
+      y += 30
+      continue
+    }
     y = yerAc(doc, y, 48)
     doc.font(FONT_BOLD).fontSize(10).fillColor('#0f172a').text(
-      `Soru ${soru.sira} · ${anketTipEtiket(soru.tip)}`,
+      `Soru ${numaralar[i]} · ${anketTipEtiket(soru.tip)}`,
       MARGIN,
       y,
       { width: icW },

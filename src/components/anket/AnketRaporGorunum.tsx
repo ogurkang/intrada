@@ -92,6 +92,9 @@ export default function AnketRaporGorunum({
         ) : null}
       </div>
       {sorular.map(soru => (
+        soru.sonuc.tip === 'baslik' ? (
+          <h2 key={soru.id} className="rounded-xl bg-slate-800 px-5 py-3 text-sm font-semibold text-white">{soru.metin}</h2>
+        ) : (
         <section key={soru.id} className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
           <div>
             <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
@@ -109,7 +112,7 @@ export default function AnketRaporGorunum({
                 ))}
               </ol>
             )
-          ) : soru.sonuc.tip === 'puan' ? (
+          ) : soru.sonuc.tip === 'puan' || soru.sonuc.tip === 'puan_metin' ? (
             <div className="space-y-3">
               {soru.sonuc.dagilim.map((dilim, i) => (
                 <Cubuk
@@ -120,7 +123,11 @@ export default function AnketRaporGorunum({
                   renk={CUBUK_RENKLERI[i % CUBUK_RENKLERI.length]}
                 />
               ))}
-              <p className="text-xs text-slate-500">Çubuk uzunluğu, o soruyu cevaplayanlar içindeki paydır. 1 çok kötü, 5 çok iyi.</p>
+              <p className="text-xs text-slate-500">
+                {soru.sonuc.tip === 'puan'
+                  ? 'Çubuk uzunluğu, o soruyu cevaplayanlar içindeki paydır. 1 çok kötü, 5 çok iyi.'
+                  : 'Çubuk uzunluğu, o soruyu cevaplayanlar içindeki paydır. Fikrim yok varsa ortalama hesabına girmez.'}
+              </p>
             </div>
           ) : (
             <Pasta dilimler={soru.sonuc.dagilim} coklu={soru.sonuc.tip === 'coklu_secim'} />
@@ -140,6 +147,7 @@ export default function AnketRaporGorunum({
             ) : null}
           </div>
         </section>
+        )
       ))}
     </div>
   )

@@ -3,7 +3,7 @@ import { aktifPersonelProfilleri } from '@/lib/anket-aktif-personel'
 import { anketKirilimSatirlari, anketKurumKiyasMetni, type AnketCevapKaydi, type AnketSoruKaydi } from '@/lib/anket-kirilim'
 import type { AnketListeSatir } from '@/components/anket/AnketListeClient'
 import type { AnketHamCevap, AnketSoruTipi } from '@/lib/anket'
-import { anketSoruSonuc } from '@/lib/anket'
+import { anketSoruNumaralari, anketSoruSonuc } from '@/lib/anket'
 
 type Sb = {
   from: (tablo: string) => {
@@ -114,20 +114,21 @@ export async function anketRaporYukle(anketId: string) {
     metin: c.metin,
   }))
   const kirilim = anketKirilimSatirlari(kayitlar, cevapKayit)
+  const numaralar = anketSoruNumaralari(kayitlar)
   return {
     baslik: String(anket.data.baslik),
     katilim,
     kurumMetin: anketKurumKiyasMetni({ sorular: kayitlar, cevaplar: cevapKayit, katilim, personel }),
-    sorular: kayitlar.map(soru => ({
+    sorular: kayitlar.map((soru, i) => ({
       id: soru.id,
-      sira: soru.sira,
+      sira: soru.tip === 'baslik' ? 0 : numaralar[i],
       metin: soru.metin,
       sonuc: anketSoruSonuc(
         soru.tip,
         soru.tip === 'evet_hayir' ? ['Evet', 'Hayır'] : soru.secenekler,
         cevaplar.filter(c => c.soru_id === soru.id),
       ),
-      kirilimlar: kirilim.get(soru.id) ?? [],
+      kirilimlar: soru.tip === 'baslik' ? [] : (kirilim.get(soru.id) ?? []),
     })),
   }
 }

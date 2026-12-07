@@ -210,7 +210,7 @@ export function anketKirilimSatirlari(sorular: AnketSoruKaydi[], cevaplar: Anket
   const demolar = sorular.filter(s => kullanilabilir(s)).sort((a, b) => a.sira - b.sira)
   if (demolar.length === 0) return sonuc
   const uyeler = uyelikHaritasi(demolar, cevaplar)
-  const hedefler = sorular.filter(s => !demolar.some(d => d.id === s.id))
+  const hedefler = sorular.filter(s => s.tip !== 'baslik' && !demolar.some(d => d.id === s.id))
 
   for (const hedef of hedefler) {
     const satirlar: string[] = []

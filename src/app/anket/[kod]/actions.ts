@@ -65,6 +65,7 @@ export async function anketCevapGonder(
   const hazir: { soru_id: string; secimler: string[]; puan: number | null; metin: string | null }[] = []
   for (const soru of sorular) {
     const gelen = cevaplar.find(c => c.soruId === soru.id)
+    if (soru.tip === 'baslik') continue
     if (!gelen) return { hata: 'Tüm soruları cevaplayın.' }
     if (soru.tip === 'puan') {
       const puan = Number(gelen.puan)
@@ -84,7 +85,7 @@ export async function anketCevapGonder(
     if (soru.tip === 'coklu_secim') {
       if (secimler.length < 1) return { hata: 'Çoklu seçim sorularında en az bir seçenek işaretleyin.' }
     } else if (secimler.length !== 1) {
-      return { hata: 'Tek seçim sorularında bir seçenek işaretleyin.' }
+      return { hata: soru.tip === 'puan_metin' ? 'Puanlama sorularında bir seçenek işaretleyin.' : 'Tek seçim sorularında bir seçenek işaretleyin.' }
     }
     hazir.push({ soru_id: soru.id, secimler, puan: null, metin: null })
   }

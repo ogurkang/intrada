@@ -95,7 +95,7 @@ export async function anketOlustur(girdi: {
   if (baslik.length > 160) return { hata: 'Anket adı 160 karakteri geçemez.' }
   if (aciklama.length > 1000) return { hata: 'Açıklama 1000 karakteri geçemez.' }
   if (girdi.sorular.length < 1) return { hata: 'En az bir soru ekleyin.' }
-  if (girdi.sorular.length > 40) return { hata: 'Bir ankette en fazla 40 soru olur.' }
+  if (girdi.sorular.length > 50) return { hata: 'Bir ankette en fazla 50 satır olur.' }
   const kisa = anketKisaAdDogrula(girdi.kisaAd)
   if ('hata' in kisa) return { hata: kisa.hata }
   if (await kisaAdKullanimda(ot.sb, kisa.kod)) return { hata: 'Bu kısa ad başka bir ankette kullanılıyor.' }
@@ -105,6 +105,7 @@ export async function anketOlustur(girdi: {
     if ('hata' in dogru) return { hata: dogru.hata }
     sorular.push(dogru)
   }
+  if (!sorular.some(s => s.tip !== 'baslik')) return { hata: 'En az bir soru ekleyin. Başlık tek başına yetmez.' }
   const { data, error } = await ot.sb
     .from('anketler')
     .insert({ baslik, aciklama, kod: kisa.kod, durum: 'durduruldu' })
@@ -125,7 +126,9 @@ export async function anketOlustur(girdi: {
     })
     if (se) {
       await ot.sb.from('anketler').delete().eq('id', anketId)
-      return { hata: se.message }
+      return { hata: se.message.includes('anket_sorulari_tip')
+        ? 'Veritabanı güncellemesi eksik. 20261207093000_anket_baslik_puan_metin dosyasını çalıştırın.'
+        : se.message }
     }
   }
   await logYaz(ot.sb, {
@@ -192,8 +195,9 @@ export async function anketYayinDegistir(anketId: string, yayinla: boolean): Pro
   const ot = await baglam()
   if ('hata' in ot) return { hata: ot.hata }
   if (yayinla) {
-    const { data } = await ot.sb.from('anket_sorulari').select('id').eq('anket_id', anketId).limit(1).maybeSingle()
-    if (!data) return { hata: 'Sorusu olmayan anket yayınlanamaz.' }
+    const { data } = await ot.sb.from('anket_sorulari').select('id, tip').eq('anket_id', anketId)
+    const satirlar = ((data as { id: string; tip: string }[] | null) ?? [])
+    if (!satirlar.some(s => s.tip !== 'baslik')) return { hata: 'Sorusu olmayan anket yayınlanamaz.' }
   }
   const durum = yayinla ? 'yayinda' : 'durduruldu'
   const { error } = await ot.sb
@@ -247,7 +251,7 @@ export async function anketDemografiSorulariEkle(anketId: string): Promise<{ hat
   const [statuSorgu, ogrenimSorgu, mevcutSorgu] = await Promise.all([
     ot.sb.from('tanim_statu').select('statu_adi, sira_no').eq('aktif', true),
     ot.sb.from('tanim_ogrenim').select('isim').eq('aktif', true),
-    ot.sb.from('anket_sorulari').select('metin, sira').eq('anket_id', anketId).order('sira', { ascending: false }).limit(40),
+    ot.sb.from('anket_sorulari').select('metin, sira').eq('anket_id', anketId).order('sira', { ascending: false }).limit(50),
   ])
   if (statuSorgu.error || ogrenimSorgu.error || mevcutSorgu.error) {
     return { hata: statuSorgu.error?.message ?? ogrenimSorgu.error?.message ?? mevcutSorgu.error?.message ?? 'Tanımlar okunamadı.' }
@@ -261,7 +265,7 @@ export async function anketDemografiSorulariEkle(anketId: string): Promise<{ hat
     mevcut.map(s => s.metin),
   )
   if (eklenecek.length === 0) return { hata: 'Bu demografik sorular ankette zaten var.' }
-  if (mevcut.length + eklenecek.length > 40) return { hata: 'Bir ankette en fazla 40 soru olur.' }
+  if (mevcut.length + eklenecek.length > 50) return { hata: 'Bir ankette en fazla 50 satır olur.' }
   let sira = mevcut.reduce((m, s) => Math.max(m, Number(s.sira) || 0), 0)
   for (const soru of eklenecek) {
     sira += 1
@@ -282,7 +286,7 @@ export async function anketDemografiSorulariEkle(anketId: string): Promise<{ hat
     await logYaz(ot.sb, {
       anket_id: anketId,
       soru_id: String(data.id),
-      islem: 'soru_eklendi',
+      islem: dogru.tip === 'baslik' ? 'baslik_eklendi' : 'soru_eklendi',
       ozet: `Sıra ${sira}: ${dogru.metin}`,
       yapan_id: ot.userId,
       yapan_ad: ot.yapanAd,
@@ -303,9 +307,9 @@ export async function anketSoruEkle(anketId: string, girdi: AnketSoruGirdi): Pro
     .select('sira')
     .eq('anket_id', anketId)
     .order('sira', { ascending: false })
-    .limit(40)
+    .limit(50)
   const liste = (mevcut as { sira?: number }[] | null) ?? []
-  if (liste.length >= 40) return { hata: 'Bir ankette en fazla 40 soru olur.' }
+  if (liste.length >= 50) return { hata: 'Bir ankette en fazla 50 satır olur.' }
   const sira = liste.reduce((m, s) => Math.max(m, Number(s.sira) || 0), 0) + 1
   const { data, error } = await ot.sb
     .from('anket_sorulari')
@@ -318,12 +322,16 @@ export async function anketSoruEkle(anketId: string, girdi: AnketSoruGirdi): Pro
     })
     .select('id')
     .single()
-  if (error || !data) return { hata: error?.message ?? 'Soru eklenemedi.' }
+  if (error || !data) {
+    return { hata: error?.message.includes('anket_sorulari_tip')
+      ? 'Veritabanı güncellemesi eksik. 20261207093000_anket_baslik_puan_metin dosyasını çalıştırın.'
+      : (error?.message ?? 'Soru eklenemedi.') }
+  }
   await ot.sb.from('anketler').update({ updated_at: new Date().toISOString() }).eq('id', anketId)
   await logYaz(ot.sb, {
     anket_id: anketId,
     soru_id: String(data.id),
-    islem: 'soru_eklendi',
+    islem: dogru.tip === 'baslik' ? 'baslik_eklendi' : 'soru_eklendi',
     ozet: `Sıra ${sira}: ${dogru.metin}`,
     yapan_id: ot.userId,
     yapan_ad: ot.yapanAd,
@@ -352,7 +360,11 @@ export async function anketSoruGuncelle(
     })
     .eq('id', soruId)
     .eq('anket_id', anketId)
-  if (error) return { hata: error.message }
+  if (error) {
+    return { hata: error.message.includes('anket_sorulari_tip')
+      ? 'Veritabanı güncellemesi eksik. 20261207093000_anket_baslik_puan_metin dosyasını çalıştırın.'
+      : error.message }
+  }
   await ot.sb.from('anketler').update({ updated_at: new Date().toISOString() }).eq('id', anketId)
   await logYaz(ot.sb, {
     anket_id: anketId,

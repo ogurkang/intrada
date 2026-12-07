@@ -91,6 +91,15 @@ export async function anketRaporPdfBuffer(girdi: {
   y += 6
 
   for (const soru of girdi.sorular) {
+    if (soru.sonuc.tip === 'baslik') {
+      y = yerAc(doc, y, 28)
+      doc.save()
+      doc.rect(MARGIN, y, icW, 22).fill('#1e293b')
+      doc.restore()
+      doc.font(FONT_BOLD).fontSize(10).fillColor('#ffffff').text(soru.metin, MARGIN + 8, y + 6, { width: icW - 16 })
+      y += 30
+      continue
+    }
     y = yerAc(doc, y, 70)
     doc.font(FONT_BOLD).fontSize(10).fillColor('#0f172a').text(
       `Soru ${soru.sira} · ${anketTipEtiket(soru.sonuc.tip)}`,
@@ -102,7 +111,7 @@ export async function anketRaporPdfBuffer(girdi: {
     doc.font(FONT_NORMAL).fontSize(10).text(soru.metin, MARGIN, y, { width: icW })
     y = doc.y + 8
 
-    if (soru.sonuc.tip !== 'metin' && soru.sonuc.tip !== 'puan') {
+    if (soru.sonuc.tip !== 'metin' && soru.sonuc.tip !== 'puan' && soru.sonuc.tip !== 'puan_metin') {
       y = yerAc(doc, y, 120)
       pastaCiz(doc, MARGIN + 52, y + 52, 46, soru.sonuc.dagilim)
       let ly = y

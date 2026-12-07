@@ -17,7 +17,7 @@ import {
   anketYayinDegistir,
   type AnketLogSatir,
 } from '@/app/(dashboard)/anket-yonetimi/actions'
-import { AnketSoruFormu, bosSoru, type SoruTaslak } from '@/components/anket/AnketSoruFormu'
+import { AnketSoruFormu, bosBaslik, bosSoru, type SoruTaslak } from '@/components/anket/AnketSoruFormu'
 import { anketDemografiEksikler, type AnketDemografiSoru } from '@/lib/anket-demografi-sablon'
 
 export type AnketSoruSatir = {
@@ -120,6 +120,14 @@ export default function AnketDetayClient({
           <Link href="/anket-yonetimi/anketler" className="px-3 py-2 rounded-lg border border-slate-300 text-sm text-slate-800 hover:bg-slate-50">
             Geri Dön
           </Link>
+          <a
+            href={`/anket-yonetimi/anketler/${id}/onizleme`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3 py-2 rounded-lg border border-slate-300 text-sm text-slate-800 hover:bg-slate-50"
+          >
+            Ön izleme
+          </a>
           <button type="button" onClick={() => { setSoruLog(null); setLogAcik(true) }} className="px-3 py-2 rounded-lg border border-slate-300 text-sm text-slate-800 hover:bg-slate-50">
             Log kaydı
           </button>
@@ -248,7 +256,9 @@ export default function AnketDetayClient({
         >
           <AnketSoruFormu sira={sorular.length + 1} deger={yeniSoru} onChange={setYeniSoru} />
           <div className="flex gap-2">
-            <button type="submit" disabled={mesgul} className="px-3 py-2 rounded-lg bg-blue-700 text-white text-sm font-medium hover:bg-blue-600 disabled:opacity-50">Soruyu kaydet</button>
+            <button type="submit" disabled={mesgul} className="px-3 py-2 rounded-lg bg-blue-700 text-white text-sm font-medium hover:bg-blue-600 disabled:opacity-50">
+              {yeniSoru.tip === 'baslik' ? 'Başlığı kaydet' : 'Soruyu kaydet'}
+            </button>
             <button type="button" onClick={() => setEkleAcik(false)} className="px-3 py-2 rounded-lg border border-slate-300 text-sm">Vazgeç</button>
           </div>
         </form>
@@ -259,8 +269,11 @@ export default function AnketDetayClient({
               Seçilenleri sil ({secili.length})
             </button>
           ) : null}
-          <button type="button" onClick={() => setEkleAcik(true)} className="rounded-lg bg-blue-700 px-3 py-2 text-sm font-medium text-white hover:bg-blue-600">
+          <button type="button" onClick={() => { setYeniSoru(bosSoru(`yeni-${Date.now()}`)); setEkleAcik(true) }} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">
             Soru ekle
+          </button>
+          <button type="button" onClick={() => { setYeniSoru(bosBaslik(`baslik-${Date.now()}`)); setEkleAcik(true) }} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50">
+            Başlık ekle
           </button>
           <button
             type="button"
