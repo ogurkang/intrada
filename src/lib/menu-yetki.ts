@@ -87,21 +87,6 @@ export function menuModulAcik(
   return menuIzinleri[key] === true
 }
 
-function pathModulEsles(pathname: string, terfiMenuHref: string): MenuModulKey | null {
-  if (pathname === '/' || pathname === '') return null
-  for (const m of MENU_MODUL_TANIMLARI) {
-    if (m.terfiOzel) {
-      const t = terfiMenuHref || '/terfi'
-      if (pathname === t || pathname.startsWith(t + '/')) return 'terfi'
-      continue
-    }
-    for (const p of m.pathPrefixes) {
-      if (pathname === p || pathname.startsWith(p + '/')) return m.key
-    }
-  }
-  return null
-}
-
 /**
  * Yönetici (PermissionGate’de ayrı) hariç — **kullanıcı** rolü için URL erişimi.
  * Modül kutusu kapalıysa ilgili yollar zaten kapalıdır.
@@ -197,6 +182,7 @@ export function kullaniciPathAllowed(
       path.startsWith('/bildirim/harcirah-talep') ||
       path.startsWith('/bildirim/calisma-belgesi') ||
       path.startsWith('/bildirim/bes-iptal') ||
+      path.startsWith('/bildirim/saglik-taramasi') ||
       path.startsWith('/bildirim/sendika-istifa')
     ) {
       return true

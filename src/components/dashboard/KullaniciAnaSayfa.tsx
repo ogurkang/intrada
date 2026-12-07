@@ -91,6 +91,12 @@ export default function KullaniciAnaSayfa({
         emoji: '📝',
       },
       {
+        baslik: 'Sağlık Taraması Kontrol Formu',
+        aciklama: 'İşe giriş ve periyodik muayene formu oluşturma ve Word çıktısı.',
+        href: '/bildirim/saglik-taramasi',
+        emoji: '🩺',
+      },
+      {
         baslik: 'Sendika İstifa İşlemleri',
         aciklama: 'Sendika istifa bildirimi oluşturma ve Word çıktısı.',
         href: '/bildirim/sendika-istifa',

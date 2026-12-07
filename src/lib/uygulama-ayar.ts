@@ -18,11 +18,7 @@ async function rawUygulamaAyarOku(anahtar: string): Promise<string | null> {
 }
 
 /** Uygulama ayarı oku (önbellekli: 10 dakika). */
-export async function uygulamaAyarOku(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars
-  _supabase: any,
-  anahtar: string,
-): Promise<string | null> {
+export async function uygulamaAyarOku(anahtar: string): Promise<string | null> {
   return unstable_cache(
     async () => rawUygulamaAyarOku(anahtar),
     [`uygulama-ayar-${anahtar}`],
@@ -30,11 +26,8 @@ export async function uygulamaAyarOku(
   )()
 }
 
-export async function tasinirGorevlendirmeMenuAcikMi(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  supabase: any,
-): Promise<boolean> {
-  const deger = await uygulamaAyarOku(supabase, TASINIR_GOREVLENDIRME_MENU_ANAHTAR)
+export async function tasinirGorevlendirmeMenuAcikMi(): Promise<boolean> {
+  const deger = await uygulamaAyarOku(TASINIR_GOREVLENDIRME_MENU_ANAHTAR)
   // Migration çalışmadan önce menü görünür kalsın
   if (deger == null) return true
   return deger === 'aktif'

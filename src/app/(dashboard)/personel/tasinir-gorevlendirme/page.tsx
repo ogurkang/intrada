@@ -8,7 +8,7 @@ import { tasinirGoreviSatirKaydet, tasinirGoreviTopluKaydet } from './actions'
 
 export default async function TasinirGorevlendirmePage() {
   const supabase = await createClient()
-  const menuAcik = await tasinirGorevlendirmeMenuAcikMi(supabase)
+  const menuAcik = await tasinirGorevlendirmeMenuAcikMi()
   if (!menuAcik) redirect('/personel')
 
   const D = new Date().toISOString().slice(0, 10)

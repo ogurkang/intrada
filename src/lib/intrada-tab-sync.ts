@@ -19,6 +19,7 @@ export type IntradaTabScope =
   | 'derece-yukseltme'
   | 'tasinir-gorev'
   | 'sablon'
+  | 'kunye'
 
 export type IntradaTabMsg = { type: 'router-refresh'; scope: IntradaTabScope }
 

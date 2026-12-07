@@ -106,9 +106,7 @@ async function fetchDenetimSidebarAgac(
 }
 
 /** Sidebar denetim ağacı — kullanıcıdan bağımsız; 30 dk önbellek. */
-export async function loadDenetimSidebarAgac(
-  _supabase?: SupabaseClient,
-): Promise<DenetimSidebarDonem[]> {
+export async function loadDenetimSidebarAgac(): Promise<DenetimSidebarDonem[]> {
   return unstable_cache(
     async () => fetchDenetimSidebarAgac(createServiceRoleClient()),
     ['denetim-sidebar-agac'],

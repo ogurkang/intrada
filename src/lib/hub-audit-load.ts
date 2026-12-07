@@ -16,6 +16,7 @@ export type ModulHubAuditTip =
   | 'harcirah-talep'
   | 'calisma-belgesi'
   | 'bes-iptal'
+  | 'saglik-taramasi'
   | 'sendika'
   | 'sendika-istifa'
   | 'tasinir-gorev'

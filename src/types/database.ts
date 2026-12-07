@@ -717,6 +717,27 @@ export interface Database {
           { foreignKeyName: 'tanim_mudurluk_yerleske_yerleske_adresi_id_fkey'; columns: ['yerleske_adresi_id']; isOneToOne: false; referencedRelation: 'tanim_yerleske_adresi'; referencedColumns: ['id'] },
         ]
       }
+      tanim_kunye: {
+        Row: { id: number; unvan: string; adres: string; tel: string; faks: string; eposta: string; updated_at: string }
+        Insert: { id?: number; unvan?: string; adres?: string; tel?: string; faks?: string; eposta?: string; updated_at?: string }
+        Update: { id?: number; unvan?: string; adres?: string; tel?: string; faks?: string; eposta?: string; updated_at?: string }
+        Relationships: []
+      }
+      tanim_kunye_sgk: {
+        Row: { id: number; sgk_sicil_no: string; created_at: string; updated_at: string }
+        Insert: { id?: number; sgk_sicil_no: string; created_at?: string; updated_at?: string }
+        Update: { id?: number; sgk_sicil_no?: string; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
+      tanim_kunye_sgk_mudurluk: {
+        Row: { id: number; sgk_id: number; mudurluk_id: number; created_at: string }
+        Insert: { id?: number; sgk_id: number; mudurluk_id: number; created_at?: string }
+        Update: { id?: number; sgk_id?: number; mudurluk_id?: number; created_at?: string }
+        Relationships: [
+          { foreignKeyName: 'tanim_kunye_sgk_mudurluk_sgk_id_fkey'; columns: ['sgk_id']; isOneToOne: false; referencedRelation: 'tanim_kunye_sgk'; referencedColumns: ['id'] },
+          { foreignKeyName: 'tanim_kunye_sgk_mudurluk_mudurluk_id_fkey'; columns: ['mudurluk_id']; isOneToOne: false; referencedRelation: 'tanim_mudurluk'; referencedColumns: ['id'] },
+        ]
+      }
       tanim_sirket: {
         Row: { id: number; sirket_adi: string; aktif: boolean; created_at: string }
         Insert: { id?: number; sirket_adi: string; aktif?: boolean; created_at?: string }
@@ -1757,6 +1778,27 @@ export interface Database {
         }
         Update: {
           id?: number; sicil_no?: string; ad_soyad?: string; tckn?: string | null
+          created_at?: string; updated_at?: string
+          created_by?: string | null; created_by_email?: string | null
+        }
+        Relationships: []
+      }
+      saglik_taramasi_bildirimleri: {
+        Row: {
+          id: number; sicil_no: string; ad_soyad: string; tckn: string | null
+          rapor_tarihi: string | null; form_json: Json
+          created_at: string; updated_at: string
+          created_by: string | null; created_by_email: string | null
+        }
+        Insert: {
+          id?: number; sicil_no: string; ad_soyad: string; tckn?: string | null
+          rapor_tarihi?: string | null; form_json?: Json
+          created_at?: string; updated_at?: string
+          created_by?: string | null; created_by_email?: string | null
+        }
+        Update: {
+          id?: number; sicil_no?: string; ad_soyad?: string; tckn?: string | null
+          rapor_tarihi?: string | null; form_json?: Json
           created_at?: string; updated_at?: string
           created_by?: string | null; created_by_email?: string | null
         }

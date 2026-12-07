@@ -31,6 +31,10 @@ import {
 } from '@/lib/calisma-belgesi-audit'
 import { besIptalAuditDiffSatirlari, besIptalAuditDegerGoster } from '@/lib/bes-iptal-audit'
 import {
+  saglikTaramasiAuditDiffSatirlari,
+  saglikTaramasiAuditDegerGoster,
+} from '@/lib/saglik-taramasi-audit'
+import {
   sendikaIstifaAuditDiffSatirlari,
   sendikaIstifaAuditDegerGoster,
 } from '@/lib/sendika-istifa-audit'
@@ -85,6 +89,10 @@ const AUDIT_TIP_MAP: Record<ModulHubAuditTip, { diffSatirlari: DiffFn; degerGost
   'bes-iptal': {
     diffSatirlari: besIptalAuditDiffSatirlari,
     degerGoster: besIptalAuditDegerGoster,
+  },
+  'saglik-taramasi': {
+    diffSatirlari: saglikTaramasiAuditDiffSatirlari,
+    degerGoster: saglikTaramasiAuditDegerGoster,
   },
   sendika: {
     diffSatirlari: sendikaAuditDiffSatirlari,

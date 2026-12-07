@@ -59,7 +59,7 @@ async function fetchKysSidebarAgac(supabase: SupabaseClient): Promise<KysSidebar
 }
 
 /** Sidebar KYS ağacı — kullanıcıdan bağımsız; 30 dk önbellek. */
-export async function loadKysSidebarAgac(_supabase?: SupabaseClient): Promise<KysSidebarMenu[]> {
+export async function loadKysSidebarAgac(): Promise<KysSidebarMenu[]> {
   return unstable_cache(
     async () => fetchKysSidebarAgac(createServiceRoleClient()),
     ['kys-sidebar-agac'],

@@ -19,6 +19,7 @@ const BILDIRIM_REF_TABLES = [
   'harcirah_talep_bildirimleri',
   'calisma_belgesi_bildirimleri',
   'bes_iptal_bildirimleri',
+  'saglik_taramasi_bildirimleri',
   'sendika_istifa_bildirimleri',
 ] as const
 
@@ -61,6 +62,9 @@ export default async function BildirimHubPage() {
   const besIptalCountQ = kullaniciSicil
     ? supabase.from('bes_iptal_bildirimleri').select('*', { count: 'exact', head: true }).eq('sicil_no', kullaniciSicil)
     : supabase.from('bes_iptal_bildirimleri').select('*', { count: 'exact', head: true })
+  const saglikTaramasiCountQ = kullaniciSicil
+    ? supabase.from('saglik_taramasi_bildirimleri').select('*', { count: 'exact', head: true }).eq('sicil_no', kullaniciSicil)
+    : supabase.from('saglik_taramasi_bildirimleri').select('*', { count: 'exact', head: true })
   const sendikaIstifaCountQ = kullaniciSicil
     ? supabase.from('sendika_istifa_bildirimleri').select('*', { count: 'exact', head: true }).eq('sicil_no', kullaniciSicil)
     : supabase.from('sendika_istifa_bildirimleri').select('*', { count: 'exact', head: true })
@@ -84,6 +88,7 @@ export default async function BildirimHubPage() {
     { count: harcirahSayisi },
     { count: calismaBelgesiSayisi },
     { count: besIptalSayisi },
+    { count: saglikTaramasiSayisi },
     { count: sendikaIstifaSayisi },
     { count: sendikaSayisi },
     auditLoglarByRefTable,
@@ -103,6 +108,7 @@ export default async function BildirimHubPage() {
     harcirahCountQ,
     calismaBelgesiCountQ,
     besIptalCountQ,
+    saglikTaramasiCountQ,
     sendikaIstifaCountQ,
     sendikaCountQ,
     loadAuditLoglarByRefTables(supabase, [...BILDIRIM_REF_TABLES]),
@@ -379,6 +385,23 @@ export default async function BildirimHubPage() {
       ikon: (
         <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      ),
+    },
+    {
+      key: 'saglik-taramasi',
+      baslik: 'Sağlık Taraması Kontrol Formu',
+      aciklama: 'İşe giriş ve periyodik muayene formu oluşturma ve Word çıktısı',
+      href: '/bildirim/saglik-taramasi',
+      refTable: 'saglik_taramasi_bildirimleri' as const,
+      sayi: saglikTaramasiSayisi ?? 0,
+      birim: 'form',
+      renk: 'border-emerald-200 bg-emerald-50',
+      ikonRenk: 'bg-emerald-100 text-emerald-700',
+      auditTip: 'saglik-taramasi' as ModulHubAuditTip,
+      ikon: (
+        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
         </svg>
       ),
     },

@@ -122,7 +122,7 @@ export default async function DashboardLayout({
   ] = await Promise.all([
     loadDenetimSidebarAgac(),
     loadKysSidebarAgac(),
-    tasinirGorevlendirmeMenuAcikMi(supabase),
+    tasinirGorevlendirmeMenuAcikMi(),
     thHizmetYiliMenuAcikMi(),
     askerlikSureleriMenuAcikMi(),
     loadPerformansDegerlendirmeHrefCached(access, Boolean(hayaletDurum?.aktif)),
