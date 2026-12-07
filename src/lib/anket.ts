@@ -317,46 +317,86 @@ export type AnketCevapGorunumSoru = {
 export type AnketCevapBlok =
   | { tur: 'baslik'; id: string; metin: string }
   | { tur: 'soru'; soru: AnketCevapGorunumSoru; no: number }
-  | { tur: 'matris'; id: string; baslikMetin: string; secenekler: string[]; satirlar: { soru: AnketCevapGorunumSoru; no: number }[] }
+  | {
+      tur: 'matris'
+      id: string
+      baslikMetin: string
+      tip: AnketSoruTipi
+      secenekler: string[]
+      satirlar: { soru: AnketCevapGorunumSoru; no: number }[]
+    }
 
 function ayniSecenekler(a: string[], b: string[]): boolean {
   if (a.length !== b.length) return false
   return a.every((s, i) => s === b[i])
 }
 
-function puanMetinGrubu(
+/** Tablo sütunu olabilen cevap tiplerinin ortak seçenekleri. Serbest metin tabloya girmez. */
+export function anketMatrisSecenekleri(soru: { tip: AnketSoruTipi; secenekler: string[] }): string[] | null {
+  if (soru.tip === 'evet_hayir') return ['Evet', 'Hayır']
+  if (soru.tip === 'puan') return ['1', '2', '3', '4', '5']
+  if (soru.tip === 'tek_secim' || soru.tip === 'coklu_secim' || soru.tip === 'puan_metin') {
+    const secenekler = soru.secenekler.map(s => s.trim()).filter(Boolean)
+    return secenekler.length >= 2 ? secenekler : null
+  }
+  return null
+}
+
+function ayniMatris(a: AnketCevapGorunumSoru, b: AnketCevapGorunumSoru): boolean {
+  if (a.tip !== b.tip) return false
+  const sa = anketMatrisSecenekleri(a)
+  const sb = anketMatrisSecenekleri(b)
+  if (!sa || !sb) return false
+  return ayniSecenekler(sa, sb)
+}
+
+function matrisGrubu(
   sorular: AnketCevapGorunumSoru[],
   numaralar: number[],
   bas: number,
 ): { soru: AnketCevapGorunumSoru; no: number }[] | null {
-  if (bas >= sorular.length || sorular[bas].tip !== 'puan_metin') return null
+  if (bas >= sorular.length || !anketMatrisSecenekleri(sorular[bas])) return null
   const ilk = sorular[bas]
   const satirlar = [{ soru: ilk, no: numaralar[bas] }]
   let j = bas + 1
-  while (j < sorular.length && sorular[j].tip === 'puan_metin' && ayniSecenekler(ilk.secenekler, sorular[j].secenekler)) {
+  while (j < sorular.length && ayniMatris(ilk, sorular[j])) {
     satirlar.push({ soru: sorular[j], no: numaralar[j] })
     j += 1
   }
   return satirlar.length >= 2 ? satirlar : null
 }
 
-/** Art arda gelen, aynı ölçekli puanlama (metin) sorularını örnek tablodaki gibi gruplar. */
+function matrisBlok(
+  id: string,
+  baslikMetin: string,
+  grup: { soru: AnketCevapGorunumSoru; no: number }[],
+): AnketCevapBlok {
+  return {
+    tur: 'matris',
+    id,
+    baslikMetin,
+    tip: grup[0].soru.tip,
+    secenekler: anketMatrisSecenekleri(grup[0].soru) ?? grup[0].soru.secenekler,
+    satirlar: grup,
+  }
+}
+
+/**
+ * Aynı cevap tipi ve aynı seçenekleri olan art arda soruları tablo yapar.
+ * Başlık hemen ardından böyle bir grup gelirse başlık tablonun ilk sütun adı olur.
+ */
 export function anketCevapBloklari(sorular: AnketCevapGorunumSoru[]): AnketCevapBlok[] {
   const numaralar = anketSoruNumaralari(sorular)
   const bloklar: AnketCevapBlok[] = []
+  let aktifBaslik: string | null = null
   let i = 0
   while (i < sorular.length) {
     const soru = sorular[i]
     if (soru.tip === 'baslik') {
-      const grup = puanMetinGrubu(sorular, numaralar, i + 1)
+      aktifBaslik = soru.metin
+      const grup = matrisGrubu(sorular, numaralar, i + 1)
       if (grup) {
-        bloklar.push({
-          tur: 'matris',
-          id: soru.id,
-          baslikMetin: soru.metin,
-          secenekler: grup[0].soru.secenekler,
-          satirlar: grup,
-        })
+        bloklar.push(matrisBlok(soru.id, soru.metin, grup))
         i += 1 + grup.length
         continue
       }
@@ -364,15 +404,9 @@ export function anketCevapBloklari(sorular: AnketCevapGorunumSoru[]): AnketCevap
       i += 1
       continue
     }
-    const grup = puanMetinGrubu(sorular, numaralar, i)
+    const grup = matrisGrubu(sorular, numaralar, i)
     if (grup) {
-      bloklar.push({
-        tur: 'matris',
-        id: soru.id,
-        baslikMetin: 'İfadeler',
-        secenekler: soru.secenekler,
-        satirlar: grup,
-      })
+      bloklar.push(matrisBlok(soru.id, aktifBaslik ?? 'İfadeler', grup))
       i += grup.length
       continue
     }

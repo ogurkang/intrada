@@ -1,6 +1,6 @@
 import path from 'node:path'
 import PDFDocument from 'pdfkit'
-import { ANKET_PUAN_OLCEK, anketSoruNumaralari, anketTipEtiket, type AnketSoruTipi } from '@/lib/anket'
+import { ANKET_PUAN_OLCEK, anketCevapBloklari, anketTipEtiket, type AnketCevapGorunumSoru, type AnketSoruTipi } from '@/lib/anket'
 
 const MARGIN = 42
 const PAGE_W = 595.28
@@ -30,6 +30,73 @@ function yerAc(doc: PdfDoc, y: number, ihtiyac: number): number {
   if (y + ihtiyac <= PAGE_H - MARGIN) return y
   doc.addPage()
   return MARGIN
+}
+
+function kutuCiz(doc: PdfDoc, x: number, y: number, kare: boolean) {
+  if (kare) doc.rect(x, y, 10, 10).strokeColor('#334155').stroke()
+  else doc.circle(x + 5, y + 5, 5).strokeColor('#334155').stroke()
+}
+
+function matrisPdf(
+  doc: PdfDoc,
+  y: number,
+  icW: number,
+  baslikMetin: string,
+  tip: AnketSoruTipi,
+  secenekler: string[],
+  satirlar: { soru: AnketCevapGorunumSoru; no: number }[],
+): number {
+  const ilkW = Math.min(230, Math.max(160, icW * 0.42))
+  const kalan = icW - ilkW
+  const kolonW = kalan / Math.max(secenekler.length, 1)
+  const yatay = secenekler.every(s => s.trim().length <= 16) && secenekler.length <= 6
+  const baslikH = yatay ? 28 : 92
+
+  function baslikSatiri(basY: number): number {
+    doc.save()
+    doc.rect(MARGIN, basY, icW, baslikH).fill('#1e293b')
+    doc.restore()
+    doc.font(FONT_BOLD).fontSize(9).fillColor('#ffffff').text(baslikMetin, MARGIN + 6, basY + (yatay ? 9 : baslikH - 18), {
+      width: ilkW - 10,
+    })
+    secenekler.forEach((secenek, i) => {
+      const x = MARGIN + ilkW + i * kolonW
+      if (yatay) {
+        doc.font(FONT_BOLD).fontSize(8).fillColor('#ffffff').text(secenek, x + 2, basY + 8, {
+          width: kolonW - 4,
+          align: 'center',
+        })
+        return
+      }
+      doc.save()
+      doc.translate(x + kolonW / 2, basY + baslikH - 8)
+      doc.rotate(-90)
+      doc.font(FONT_BOLD).fontSize(8).fillColor('#ffffff').text(secenek, 0, -4, { width: baslikH - 16, align: 'left' })
+      doc.restore()
+    })
+    return basY + baslikH
+  }
+
+  y = yerAc(doc, y, baslikH + 28)
+  y = baslikSatiri(y)
+
+  for (const { soru, no } of satirlar) {
+    doc.font(FONT_NORMAL).fontSize(9)
+    const metin = `${no}. ${soru.metin}`
+    const metinH = Math.max(22, doc.heightOfString(metin, { width: ilkW - 12 }) + 10)
+    if (y + metinH > PAGE_H - MARGIN) {
+      doc.addPage()
+      y = baslikSatiri(MARGIN)
+    }
+    doc.rect(MARGIN, y, icW, metinH).strokeColor('#cbd5e1').stroke()
+    doc.font(FONT_NORMAL).fontSize(9).fillColor('#0f172a').text(metin, MARGIN + 6, y + 6, { width: ilkW - 12 })
+    secenekler.forEach((_, i) => {
+      const x = MARGIN + ilkW + i * kolonW
+      kutuCiz(doc, x + kolonW / 2 - 5, y + metinH / 2 - 5, tip === 'coklu_secim')
+    })
+    y += metinH
+  }
+  return y + 10
 }
 
 export async function anketFormPdfBuffer(girdi: {
@@ -66,21 +133,33 @@ export async function anketFormPdfBuffer(girdi: {
     doc.font(FONT_NORMAL).fontSize(10).fillColor('#64748b').text('Bu ankette soru yok.', MARGIN, y, { width: icW })
   }
 
-  const numaralar = anketSoruNumaralari(girdi.sorular)
-  for (let i = 0; i < girdi.sorular.length; i += 1) {
-    const soru = girdi.sorular[i]
-    if (soru.tip === 'baslik') {
+  const gorunum: AnketCevapGorunumSoru[] = girdi.sorular.map((soru, i) => ({
+    id: `pdf-${i}`,
+    sira: soru.sira,
+    metin: soru.metin,
+    tip: soru.tip,
+    secenekler: soru.secenekler,
+  }))
+  const bloklar = anketCevapBloklari(gorunum)
+
+  for (const blok of bloklar) {
+    if (blok.tur === 'baslik') {
       y = yerAc(doc, y, 28)
       doc.save()
       doc.rect(MARGIN, y, icW, 22).fill('#1e293b')
       doc.restore()
-      doc.font(FONT_BOLD).fontSize(10).fillColor('#ffffff').text(soru.metin, MARGIN + 8, y + 6, { width: icW - 16 })
+      doc.font(FONT_BOLD).fontSize(10).fillColor('#ffffff').text(blok.metin, MARGIN + 8, y + 6, { width: icW - 16 })
       y += 30
       continue
     }
+    if (blok.tur === 'matris') {
+      y = matrisPdf(doc, y, icW, blok.baslikMetin, blok.tip, blok.secenekler, blok.satirlar)
+      continue
+    }
+    const soru = blok.soru
     y = yerAc(doc, y, 48)
     doc.font(FONT_BOLD).fontSize(10).fillColor('#0f172a').text(
-      `Soru ${numaralar[i]} · ${anketTipEtiket(soru.tip)}`,
+      `Soru ${blok.no} · ${anketTipEtiket(soru.tip)}`,
       MARGIN,
       y,
       { width: icW },
@@ -90,7 +169,7 @@ export async function anketFormPdfBuffer(girdi: {
     y = doc.y + 8
 
     if (soru.tip === 'metin') {
-      for (let i = 0; i < 3; i += 1) {
+      for (let k = 0; k < 3; k += 1) {
         y = yerAc(doc, y, 18)
         doc.moveTo(MARGIN, y + 12).lineTo(MARGIN + icW, y + 12).strokeColor('#cbd5e1').stroke()
         y += 18

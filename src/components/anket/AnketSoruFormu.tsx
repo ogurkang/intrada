@@ -124,7 +124,7 @@ export function AnketSoruFormu({
       {!secenekli ? (
         <p className="text-xs text-slate-500 md:pl-[5.25rem]">
           {deger.tip === 'baslik'
-            ? 'Başlık cevap almaz. Altındaki soruları ayırır. Örnek: Değerlendirme ifadeleri.'
+            ? 'Başlık cevap almaz. Altındaki soruları ayırır. Aynı cevap tipi ve aynı seçeneklerdeki sorular tabloda durur.'
             : deger.tip === 'evet_hayir'
               ? 'Seçenekler Evet ve Hayır olarak gelir.'
               : deger.tip === 'puan'
@@ -133,7 +133,7 @@ export function AnketSoruFormu({
         </p>
       ) : deger.tip === 'puan_metin' ? (
         <p className="text-xs text-slate-500 md:pl-[5.25rem]">
-          Puan (1-5) gibi tek seçimdir. Sayı yerine Hiç katılmıyorum, Katılmıyorum, Kararsızım, Katılıyorum, Kesinlikle katılıyorum, Fikrim yok gibi metinler yazılır. Aynı ölçekli art arda sorular ankette tablo olarak görünür.
+          Puan (1-5) gibi tek seçimdir. Sayı yerine Hiç katılmıyorum, Katılmıyorum, Kararsızım, Katılıyorum, Kesinlikle katılıyorum, Fikrim yok gibi metinler yazılır. Aynı ölçekli art arda sorular ankette tablo olarak görünür. Başlık altındaki aynı tip sorular da tablo olur.
         </p>
       ) : null}
     </div>

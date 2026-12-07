@@ -36,7 +36,7 @@ export default function AnketCevapClient({
   const [gonderiyor, setGonderiyor] = useState(false)
   const [bitti, setBitti] = useState(false)
   const bloklar = anketCevapBloklari(sorular)
-  const genis = sorular.some(s => s.tip === 'puan_metin')
+  const genis = bloklar.some(b => b.tur === 'matris')
 
   function tekSec(soruId: string, deger: string) {
     setSecimler(once => ({ ...once, [soruId]: [deger] }))
@@ -158,6 +158,9 @@ export default function AnketCevapClient({
           )
         }
         if (blok.tur === 'matris') {
+          const yatay = blok.secenekler.every(s => s.trim().length <= 16) && blok.secenekler.length <= 6
+          const coklu = blok.tip === 'coklu_secim'
+          const puanMi = blok.tip === 'puan'
           return (
             <section key={blok.id} className="overflow-x-auto rounded-2xl bg-white shadow-sm">
               <table className="min-w-full border-collapse text-sm">
@@ -165,13 +168,20 @@ export default function AnketCevapClient({
                   <tr className="bg-slate-800 text-white">
                     <th className="min-w-[16rem] px-4 py-3 text-left text-sm font-semibold">{blok.baslikMetin}</th>
                     {blok.secenekler.map(secenek => (
-                      <th key={secenek} className="h-40 w-12 px-1 py-2 text-center align-bottom">
-                        <span
-                          className="inline-block max-h-36 text-xs font-semibold leading-4"
-                          style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
-                        >
-                          {secenek}
-                        </span>
+                      <th
+                        key={secenek}
+                        className={yatay
+                          ? 'min-w-[5.5rem] px-2 py-3 text-center text-xs font-semibold'
+                          : 'h-40 w-12 px-1 py-2 text-center align-bottom'}
+                      >
+                        {yatay ? secenek : (
+                          <span
+                            className="inline-block max-h-36 text-xs font-semibold leading-4"
+                            style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
+                          >
+                            {secenek}
+                          </span>
+                        )}
                       </th>
                     ))}
                   </tr>
@@ -183,18 +193,26 @@ export default function AnketCevapClient({
                         {no}. {soru.metin}
                       </td>
                       {blok.secenekler.map(secenek => {
-                        const secili = (secimler[soru.id] ?? [])[0] === secenek
+                        const secili = puanMi
+                          ? puanlar[soru.id] === Number(secenek)
+                          : coklu
+                            ? (secimler[soru.id] ?? []).includes(secenek)
+                            : (secimler[soru.id] ?? [])[0] === secenek
                         return (
                           <td key={`${soru.id}-${secenek}`} className="border-t border-l border-slate-200 px-2 py-3 text-center">
                             <label className="inline-flex h-8 w-8 cursor-pointer items-center justify-center">
                               <input
-                                type="radio"
-                                name={`tek-${soru.id}`}
-                                required
+                                type={coklu ? 'checkbox' : 'radio'}
+                                name={puanMi ? `puan-${soru.id}` : coklu ? undefined : `tek-${soru.id}`}
+                                required={!coklu}
                                 className="sr-only"
                                 aria-label={`${soru.metin}: ${secenek}`}
                                 checked={secili}
-                                onChange={() => tekSec(soru.id, secenek)}
+                                onChange={() => {
+                                  if (puanMi) setPuanlar(once => ({ ...once, [soru.id]: Number(secenek) }))
+                                  else if (coklu) cokSec(soru.id, secenek)
+                                  else tekSec(soru.id, secenek)
+                                }}
                               />
                               <span className={`block h-4 w-4 rounded-sm border ${secili ? 'border-slate-800 bg-slate-800' : 'border-slate-400 bg-white'}`} />
                             </label>
