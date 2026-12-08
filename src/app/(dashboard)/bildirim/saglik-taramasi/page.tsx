@@ -47,7 +47,7 @@ export default async function SaglikTaramasiPage() {
       <SaglikTaramasiListeClient
         kayitlar={kayitlar}
         auditLoglarByRefId={auditLoglarByRefId}
-        yeniKayitGoster={!kullaniciSicil}
+        yeniKayitGoster
         adminMi={isAdminLike(access)}
         onSil={saglikTaramasiSil}
         tabloHatasi={tabloHatasi}
