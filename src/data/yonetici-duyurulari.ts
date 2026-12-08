@@ -7,6 +7,16 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-08-saglik-taramasi-kunye',
+    baslik: '8 Aralık 2026 — Sağlık Taraması Kontrol Formu ve Künye',
+    maddeler: [
+      'Bildirim → Sağlık Taraması Kontrol Formu: işe giriş / periyodik muayene formu; Word çıktısı; işlem geçmişi (saat ikonu).',
+      'Tanımlar → Künye: işyeri unvan/adres/iletişim ve SGK–müdürlük eşlemesi; formda işyeri alanları buradan dolar.',
+      'Yeni/Düzenle: İşyerinin ve Çalışanın salt okunur bölümleri açılır-kapanır; önceki iş yerleri zorunlu değildir.',
+      'Detay ekranı yatay tam genişlikte beş bölüm: İş Yeri, Personel/Kimlik, Özgeçmiş/Soy Geçmişi, Tıbbi Anamnez, Muayene Beyanı.',
+    ],
+  },
+  {
     id: '2026-12-03-yok-ogrenim-katalog',
     baslik: '3 Aralık 2026 — YÖK öğrenim kataloğu ve Öğrenim Bildirimi',
     maddeler: [
