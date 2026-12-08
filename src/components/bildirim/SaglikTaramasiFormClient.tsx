@@ -14,15 +14,10 @@ import type { BildirimFormPersonel } from '@/lib/bildirim-form-personel'
 import {
   SAGLIK_HASTALIKLAR,
   SAGLIK_TARAMASI_BASLIK,
-  SAGLIK_TARAMASI_BELGE_BASLIK,
-  SAGLIK_TARAMASI_BIRIM,
-  SAGLIK_TARAMASI_KURUM,
-  SAGLIK_TARAMASI_SUBE,
   SAGLIK_YAKINMALAR,
   bosOncekiIs,
   bugunIsoTarih,
   saglikTaramasiZorunluEksikler,
-  saglikTarihGoster,
   soyDurumNorm,
   type SaglikAliskanlik,
   type SaglikEvetHayir,
@@ -265,16 +260,6 @@ export default function SaglikTaramasiFormClient({
       >
         <GeriDugmesi hedef={SAGLIK_TARAMASI_BASLIK} href="/bildirim/saglik-taramasi" />
       </SayfaBasligi>
-
-      <div className="rounded-xl border border-slate-200 bg-white px-6 py-5">
-        <p className="text-right text-sm font-bold text-slate-900">EK-2</p>
-        <div className="mt-1 text-center">
-          <p className="text-sm font-bold tracking-wide text-slate-900">{SAGLIK_TARAMASI_KURUM}</p>
-          <p className="mt-1 text-sm text-slate-700">{SAGLIK_TARAMASI_BIRIM}</p>
-          <p className="mt-0.5 text-sm text-slate-700">{SAGLIK_TARAMASI_SUBE}</p>
-          <p className="mt-3 text-xl font-bold text-slate-900 sm:text-2xl">{SAGLIK_TARAMASI_BELGE_BASLIK}</p>
-        </div>
-      </div>
 
       <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
         <PersonelAramaSecim
@@ -537,44 +522,18 @@ export default function SaglikTaramasiFormClient({
         }`}
       >
         <h2 className="text-base font-semibold text-slate-800">Muayene beyanı *</h2>
-        <div className="overflow-x-auto rounded-lg border border-slate-200">
-          <table className="w-full text-sm">
-            <tbody>
-              <tr className="border-b border-slate-100">
-                <td className="px-4 py-4 text-slate-800" colSpan={3}>
-                  <label className="flex items-start gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      className="mt-1 h-4 w-4"
-                      checked={form.beyan_kabul}
-                      onChange={e => beyanYaz(e.target.checked)}
-                    />
-                    <span>
-                      İşe giriş/periyodik muayene olmayı kabul ettiğimi ve muayene sırasında verdiğim bilgilerin doğru ve
-                      eksiksiz olduğunu beyan ederim. Özgeçmiş, tıbbi anamnez ve bu beyan doldurulmadan kayıt yapılamaz.
-                    </span>
-                  </label>
-                </td>
-              </tr>
-              <tr className="bg-slate-50 border-b border-slate-200">
-                <th className="px-4 py-2 text-left font-medium text-slate-700 w-[40%]">Çalışanın Adı Soyadı</th>
-                <th className="px-4 py-2 text-left font-medium text-slate-700 w-[35%]">İMZA</th>
-                <th className="px-4 py-2 text-left font-medium text-slate-700 w-[25%]">Tarih</th>
-              </tr>
-              <tr>
-                <td className="px-4 py-4 align-top">
-                  <SaltOkunurDeger deger={form.ad_soyad} />
-                </td>
-                <td className="px-4 py-4 align-top">
-                  <div className="min-h-[120px] w-full rounded-lg border border-dashed border-slate-300 bg-slate-50" aria-label="İmza alanı" />
-                </td>
-                <td className="px-4 py-4 align-top">
-                  <SaltOkunurDeger deger={saglikTarihGoster(form.beyan_tarihi || bugunIsoTarih())} />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <label className="flex items-start gap-3 cursor-pointer text-sm text-slate-800">
+          <input
+            type="checkbox"
+            className="mt-1 h-4 w-4"
+            checked={form.beyan_kabul}
+            onChange={e => beyanYaz(e.target.checked)}
+          />
+          <span>
+            İşe giriş/periyodik muayene olmayı kabul ettiğimi ve muayene sırasında verdiğim bilgilerin doğru ve
+            eksiksiz olduğunu beyan ederim. Özgeçmiş, tıbbi anamnez ve bu beyan doldurulmadan kayıt yapılamaz.
+          </span>
+        </label>
       </section>
 
       {hata ? <div className="rounded-lg bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-sm">{hata}</div> : null}
