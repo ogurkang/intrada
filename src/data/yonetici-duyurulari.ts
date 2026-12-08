@@ -7,6 +7,15 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-08-saglik-kunye-sayfa-zorunlu',
+    baslik: '8 Aralık 2026 — Künye tek kayıt, Word sayfa no, zorunlu alan popup',
+    maddeler: [
+      'Tanımlar → Künye: listede tek kayıt; tüm aktif müdürlükler formda hazır; yalnızca eksik SGK sicil numaraları girilir.',
+      'Sağlık taraması Word çıktısında alt ortada sayfa numarası (1/3, 2/3…).',
+      'Form kaydında eksik zorunlu alanlar popup listesiyle gösterilir.',
+    ],
+  },
+  {
     id: '2026-12-08-saglik-taramasi-kunye',
     baslik: '8 Aralık 2026 — Sağlık Taraması Kontrol Formu ve Künye',
     maddeler: [

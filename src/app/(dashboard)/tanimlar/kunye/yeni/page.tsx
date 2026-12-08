@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
-import KunyeFormClient from '@/components/tanimlar/KunyeFormClient'
+import KunyeFormClient, { type KunyeMudurlukSatir } from '@/components/tanimlar/KunyeFormClient'
 import { kunyeOku, kunyeSgkListele } from '@/lib/tanim-kunye'
-import { kunyeKaydet, kunyeSgkKaydet } from '../actions'
+import { kunyeKaydet, kunyeSgkTopluKaydet } from '../actions'
 
 export default async function KunyeYeniPage() {
   const supabase = await createClient()
@@ -11,19 +11,25 @@ export default async function KunyeYeniPage() {
     supabase.from('tanim_mudurluk').select('id, mudurluk_adi').eq('aktif', true).order('mudurluk_adi'),
   ])
 
-  const kullanilanMudurluk: Record<number, number> = {}
+  const sgkByMudurluk = new Map<number, string>()
   for (const kayit of kayitlar) {
-    for (const m of kayit.mudurlukler) kullanilanMudurluk[m.id] = kayit.id
+    for (const m of kayit.mudurlukler) {
+      if (!sgkByMudurluk.has(m.id)) sgkByMudurluk.set(m.id, kayit.sgk_sicil_no)
+    }
   }
+
+  const mudurlukSatirlari: KunyeMudurlukSatir[] = (mudurlukRaw ?? []).map(m => ({
+    mudurluk_id: m.id,
+    mudurluk_adi: m.mudurluk_adi,
+    sgk_sicil_no: sgkByMudurluk.get(m.id) ?? '',
+  }))
 
   return (
     <KunyeFormClient
       kunye={kunye ?? { unvan: '', adres: '', tel: '', faks: '', eposta: '' }}
-      mudurlukler={(mudurlukRaw ?? []).map(m => ({ id: m.id, mudurluk_adi: m.mudurluk_adi }))}
-      baslangicSgk={null}
-      kullanilanMudurluk={kullanilanMudurluk}
+      mudurlukSatirlari={mudurlukSatirlari}
       onKunyeKaydet={kunyeKaydet}
-      onSgkKaydet={kunyeSgkKaydet}
+      onSgkTopluKaydet={kunyeSgkTopluKaydet}
     />
   )
 }

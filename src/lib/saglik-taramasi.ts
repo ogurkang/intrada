@@ -414,30 +414,23 @@ export function sayiMetinNorm(v: unknown): string {
   return String(Number(s))
 }
 
-/** Özgeçmiş, tıbbi anamnez ve muayene beyanı zorunlu alan kontrolü. */
-export function saglikTaramasiZorunluKontrol(form: SaglikTaramasiForm): string | null {
-  if (!form.konjenital.trim()) return 'Özgeçmişte konjenital/kronik hastalık seçilmelidir.'
-  if (!form.tetanoz.trim()) return 'Özgeçmişte tetanoz bilgisi seçilmelidir.'
-  if (!form.hepatit.trim()) return 'Özgeçmişte hepatit bilgisi seçilmelidir.'
-  if (!form.bagisik_diger.trim()) return 'Özgeçmişte bağışıklama diğer bilgisi seçilmelidir.'
-  if (!soyDurumNorm(form.soy_anne)) return 'Özgeçmişte anne durumu seçilmelidir.'
-  if (!soyDurumNorm(form.soy_baba)) return 'Özgeçmişte baba durumu seçilmelidir.'
-  if (sayiMetinNorm(form.soy_kardes) === '') {
-    return 'Özgeçmişte kardeş sayısı girilmelidir.'
-  }
-  if (sayiMetinNorm(form.soy_cocuk) === '') {
-    return 'Özgeçmişte çocuk sayısı girilmelidir.'
-  }
+/** Özgeçmiş, tıbbi anamnez ve muayene beyanı — tüm eksik zorunlu alanlar. */
+export function saglikTaramasiZorunluEksikler(form: SaglikTaramasiForm): string[] {
+  const eksikler: string[] = []
+  if (!form.konjenital.trim()) eksikler.push('Özgeçmiş — Konjenital/kronik hastalık')
+  if (!form.tetanoz.trim()) eksikler.push('Özgeçmiş — Tetanoz')
+  if (!form.hepatit.trim()) eksikler.push('Özgeçmiş — Hepatit')
+  if (!form.bagisik_diger.trim()) eksikler.push('Özgeçmiş — Bağışıklama diğer')
+  if (!soyDurumNorm(form.soy_anne)) eksikler.push('Soy geçmişi — Anne')
+  if (!soyDurumNorm(form.soy_baba)) eksikler.push('Soy geçmişi — Baba')
+  if (sayiMetinNorm(form.soy_kardes) === '') eksikler.push('Soy geçmişi — Kardeş sayısı')
+  if (sayiMetinNorm(form.soy_cocuk) === '') eksikler.push('Soy geçmişi — Çocuk sayısı')
 
   for (const madde of SAGLIK_YAKINMALAR) {
-    if (!form.yakinmalar[madde.key]) {
-      return `Tıbbi anamnezde "${madde.etiket}" sorusu yanıtlanmalıdır.`
-    }
+    if (!form.yakinmalar[madde.key]) eksikler.push(`Yakınma — ${madde.etiket}`)
   }
   for (const madde of SAGLIK_HASTALIKLAR) {
-    if (!form.hastaliklar[madde.key]) {
-      return `Tıbbi anamnezde "${madde.etiket}" sorusu yanıtlanmalıdır.`
-    }
+    if (!form.hastaliklar[madde.key]) eksikler.push(`Teşhis — ${madde.etiket}`)
   }
 
   const evetSorular: Array<[keyof SaglikTaramasiForm, keyof SaglikTaramasiForm, string]> = [
@@ -451,16 +444,19 @@ export function saglikTaramasiZorunluKontrol(form: SaglikTaramasiForm): string |
   for (const [alan, aciklama, etiket] of evetSorular) {
     const deger = form[alan]
     if (deger !== 'evet' && deger !== 'hayir') {
-      return `Tıbbi anamnezde "${etiket}" sorusu yanıtlanmalıdır.`
-    }
-    if (deger === 'evet' && !String(form[aciklama] ?? '').trim()) {
-      return `Tıbbi anamnezde "${etiket}" için açıklama girilmelidir.`
+      eksikler.push(`Tıbbi anamnez — ${etiket}`)
+    } else if (deger === 'evet' && !String(form[aciklama] ?? '').trim()) {
+      eksikler.push(`Tıbbi anamnez — ${etiket} (açıklama)`)
     }
   }
 
-  if (!form.sigara) return 'Tıbbi anamnezde sigara sorusu yanıtlanmalıdır.'
-  if (!form.alkol) return 'Tıbbi anamnezde alkol sorusu yanıtlanmalıdır.'
+  if (!form.sigara) eksikler.push('Tıbbi anamnez — Sigara')
+  if (!form.alkol) eksikler.push('Tıbbi anamnez — Alkol')
+  if (!form.beyan_kabul) eksikler.push('Muayene beyanı')
+  return eksikler
+}
 
-  if (!form.beyan_kabul) return 'Muayene beyanı işaretlenmelidir.'
-  return null
+/** Özgeçmiş, tıbbi anamnez ve muayene beyanı zorunlu alan kontrolü (ilk eksik). */
+export function saglikTaramasiZorunluKontrol(form: SaglikTaramasiForm): string | null {
+  return saglikTaramasiZorunluEksikler(form)[0] ?? null
 }

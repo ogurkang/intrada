@@ -2,6 +2,8 @@ import {
   AlignmentType,
   BorderStyle,
   Document,
+  Footer,
+  PageNumber,
   Paragraph,
   Table,
   TableCell,
@@ -393,6 +395,20 @@ export function saglikTaramasiWordDocument(form: SaglikTaramasiForm): Document {
       {
         properties: {
           page: { margin: { top: 720, bottom: 720, left: 720, right: 720 } },
+        },
+        footers: {
+          default: new Footer({
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [
+                  new TextRun({ children: [PageNumber.CURRENT], font: 'Times New Roman', size: 18 }),
+                  new TextRun({ text: '/', font: 'Times New Roman', size: 18 }),
+                  new TextRun({ children: [PageNumber.TOTAL_PAGES], font: 'Times New Roman', size: 18 }),
+                ],
+              }),
+            ],
+          }),
         },
         children,
       },

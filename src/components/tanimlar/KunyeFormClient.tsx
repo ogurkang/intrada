@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useMemo, useState, useTransition } from 'react'
 import {
   AlanEtiketi,
   DurumBandi,
@@ -9,47 +9,30 @@ import {
   SayfaBasligi,
 } from '@/components/ui/ListeSayfasi'
 import { kaydetSonrasiKapatVeYenile } from '@/lib/intrada-tab-sync'
-import type { KunyeKayit, KunyeSgkKayit } from '@/lib/tanim-kunye'
+import type { KunyeKayit } from '@/lib/tanim-kunye'
 
-interface MudurlukSecenek {
-  id: number
+export interface KunyeMudurlukSatir {
+  mudurluk_id: number
   mudurluk_adi: string
-}
-
-type SgkSatir = {
-  key: string
-  id?: number
   sgk_sicil_no: string
-  mudurluk_id: string
 }
 
 interface Props {
   kunye: KunyeKayit
-  mudurlukler: MudurlukSecenek[]
-  /** Düzenle modunda tek SGK; yeni modunda boş başlar */
-  baslangicSgk: KunyeSgkKayit | null
-  /** Başka SGK kayıtlarında kullanılan müdürlük → sgk id */
-  kullanilanMudurluk: Record<number, number>
+  mudurlukSatirlari: KunyeMudurlukSatir[]
   onKunyeKaydet: (fd: FormData) => Promise<{ hata?: string }>
-  onSgkKaydet: (fd: FormData) => Promise<{ hata?: string }>
+  onSgkTopluKaydet: (fd: FormData) => Promise<{ hata?: string }>
 }
 
 const inputSinif =
   'w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-slate-800'
 
-function bosSgkSatir(): SgkSatir {
-  return { key: `yeni-${Math.random().toString(36).slice(2)}`, sgk_sicil_no: '', mudurluk_id: '' }
-}
-
 export default function KunyeFormClient({
   kunye,
-  mudurlukler,
-  baslangicSgk,
-  kullanilanMudurluk,
+  mudurlukSatirlari,
   onKunyeKaydet,
-  onSgkKaydet,
+  onSgkTopluKaydet,
 }: Props) {
-  const duzenle = baslangicSgk != null
   const [pending, startTransition] = useTransition()
   const [hata, setHata] = useState<string | null>(null)
   const [unvan, setUnvan] = useState(kunye.unvan)
@@ -57,26 +40,26 @@ export default function KunyeFormClient({
   const [tel, setTel] = useState(kunye.tel)
   const [faks, setFaks] = useState(kunye.faks)
   const [eposta, setEposta] = useState(kunye.eposta)
-  const [sgkSatirlari, setSgkSatirlari] = useState<SgkSatir[]>(() => {
-    if (baslangicSgk) {
-      return [
-        {
-          key: `kayit-${baslangicSgk.id}`,
-          id: baslangicSgk.id,
-          sgk_sicil_no: baslangicSgk.sgk_sicil_no,
-          mudurluk_id: baslangicSgk.mudurlukler[0] ? String(baslangicSgk.mudurlukler[0].id) : '',
-        },
-      ]
-    }
-    return [bosSgkSatir()]
+  const [sgkByMudurluk, setSgkByMudurluk] = useState<Record<number, string>>(() => {
+    const map: Record<number, string> = {}
+    for (const s of mudurlukSatirlari) map[s.mudurluk_id] = s.sgk_sicil_no
+    return map
   })
 
-  function satirGuncelle(key: string, patch: Partial<SgkSatir>) {
-    setSgkSatirlari(once => once.map(s => (s.key === key ? { ...s, ...patch } : s)))
-  }
+  const siraliMudurlukler = useMemo(
+    () => [...mudurlukSatirlari].sort((a, b) => a.mudurluk_adi.localeCompare(b.mudurluk_adi, 'tr')),
+    [mudurlukSatirlari],
+  )
+
+  const doluSayisi = siraliMudurlukler.filter(m => (sgkByMudurluk[m.mudurluk_id] ?? '').trim()).length
 
   function gonder() {
     setHata(null)
+    if (!unvan.trim()) {
+      setHata('Unvan girilmelidir.')
+      return
+    }
+
     const fdKunye = new FormData()
     fdKunye.set('unvan', unvan)
     fdKunye.set('adres', adres)
@@ -84,33 +67,12 @@ export default function KunyeFormClient({
     fdKunye.set('faks', faks)
     fdKunye.set('eposta', eposta)
 
-    const doluSatirlar = sgkSatirlari
-      .map(s => ({
-        ...s,
-        sgk_sicil_no: s.sgk_sicil_no.trim(),
-        mudurluk_id: s.mudurluk_id.trim(),
-      }))
-      .filter(s => s.sgk_sicil_no || s.mudurluk_id)
-
-    for (const satir of doluSatirlar) {
-      if (!satir.sgk_sicil_no) {
-        setHata('SGK sicil numarası boş bırakılamaz. Satırı silin veya numarayı girin.')
-        return
-      }
-      if (!satir.mudurluk_id) {
-        setHata('SGK sicil numarası için müdürlük seçilmelidir.')
-        return
-      }
-    }
-
-    const mudurlukTekrar = new Set<string>()
-    for (const satir of doluSatirlar) {
-      if (mudurlukTekrar.has(satir.mudurluk_id)) {
-        setHata('Aynı müdürlük birden fazla satırda seçilemez.')
-        return
-      }
-      mudurlukTekrar.add(satir.mudurluk_id)
-    }
+    const satirlar = siraliMudurlukler.map(m => ({
+      mudurluk_id: m.mudurluk_id,
+      sgk_sicil_no: (sgkByMudurluk[m.mudurluk_id] ?? '').trim(),
+    }))
+    const fdSgk = new FormData()
+    fdSgk.set('satirlar', JSON.stringify(satirlar))
 
     startTransition(async () => {
       const kunyeSonuc = await onKunyeKaydet(fdKunye)
@@ -118,19 +80,11 @@ export default function KunyeFormClient({
         setHata(kunyeSonuc.hata)
         return
       }
-
-      for (const satir of doluSatirlar) {
-        const fdSgk = new FormData()
-        if (satir.id) fdSgk.set('id', String(satir.id))
-        fdSgk.set('sgk_sicil_no', satir.sgk_sicil_no)
-        fdSgk.set('mudurluk_id', satir.mudurluk_id)
-        const sgkSonuc = await onSgkKaydet(fdSgk)
-        if (sgkSonuc.hata) {
-          setHata(sgkSonuc.hata)
-          return
-        }
+      const sgkSonuc = await onSgkTopluKaydet(fdSgk)
+      if (sgkSonuc.hata) {
+        setHata(sgkSonuc.hata)
+        return
       }
-
       kaydetSonrasiKapatVeYenile('kunye', '/tanimlar/kunye')
     })
   }
@@ -138,8 +92,8 @@ export default function KunyeFormClient({
   return (
     <div className="space-y-6">
       <SayfaBasligi
-        baslik={duzenle ? 'Künye Bilgisi Düzenle' : 'Yeni Künye Bilgisi'}
-        aciklama="Kurum bilgileri üstte; SGK sicil numarası ve müdürlük eşlemesi altta satır satır girilir."
+        baslik="Künye Bilgisi"
+        aciklama="Kurum bilgileri tek kayıttır. Tüm müdürlükler listelenir; yalnızca SGK sicil numarası eksik olanları doldurun."
       >
         <GeriDugmesi hedef="Künye" href="/tanimlar/kunye" />
       </SayfaBasligi>
@@ -177,80 +131,57 @@ export default function KunyeFormClient({
       </section>
 
       <section className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-slate-800">SGK Sicil No / Müdürlük</h2>
-            <p className="text-xs text-slate-500 mt-0.5">İsteğe bağlı. Her satır bir müdürlüğe bir SGK sicil numarası bağlar.</p>
-          </div>
-          {!duzenle ? (
-            <button
-              type="button"
-              className="text-sm text-slate-700 underline"
-              onClick={() => setSgkSatirlari(once => [...once, bosSgkSatir()])}
-            >
-              Satır ekle
-            </button>
-          ) : null}
+        <div>
+          <h2 className="text-base font-semibold text-slate-800">Müdürlükler / SGK Sicil No</h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {siraliMudurlukler.length} müdürlük · {doluSayisi} SGK numarası girilmiş. SGK boş bırakılan
+            müdürlükler eşlemeden çıkarılır.
+          </p>
         </div>
 
-        <div className="space-y-3">
-          {sgkSatirlari.map((satir, indeks) => (
-            <div
-              key={satir.key}
-              className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-3 items-end rounded-lg border border-slate-200 p-3"
-            >
-              <div>
-                <AlanEtiketi>SGK Sicil No</AlanEtiketi>
-                <input
-                  className={inputSinif}
-                  value={satir.sgk_sicil_no}
-                  onChange={e => satirGuncelle(satir.key, { sgk_sicil_no: e.target.value })}
-                  placeholder="Örn. 1234567890"
-                />
-              </div>
-              <div>
-                <AlanEtiketi>Müdürlük</AlanEtiketi>
-                <select
-                  className={inputSinif}
-                  value={satir.mudurluk_id}
-                  onChange={e => satirGuncelle(satir.key, { mudurluk_id: e.target.value })}
-                >
-                  <option value="">Seçiniz</option>
-                  {mudurlukler.map(m => {
-                    const sahibi = kullanilanMudurluk[m.id]
-                    const baskaKayit = sahibi != null && (satir.id == null || sahibi !== satir.id)
-                    const buFormdaBaska = sgkSatirlari.some(
-                      s => s.key !== satir.key && s.mudurluk_id === String(m.id),
-                    )
-                    return (
-                      <option key={m.id} value={m.id} disabled={baskaKayit || buFormdaBaska}>
-                        {m.mudurluk_adi}
-                        {baskaKayit ? ' (başka SGK siciline bağlı)' : buFormdaBaska ? ' (bu formda seçili)' : ''}
-                      </option>
-                    )
-                  })}
-                </select>
-              </div>
-              {!duzenle && sgkSatirlari.length > 1 ? (
-                <button
-                  type="button"
-                  className="px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg"
-                  onClick={() => setSgkSatirlari(once => once.filter(s => s.key !== satir.key))}
-                >
-                  Sil
-                </button>
+        <div className="overflow-x-auto rounded-lg border border-slate-200">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-left text-slate-600">
+                <th className="px-3 py-2 font-medium w-12">#</th>
+                <th className="px-3 py-2 font-medium">Müdürlük</th>
+                <th className="px-3 py-2 font-medium min-w-[14rem]">SGK Sicil No</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {siraliMudurlukler.length === 0 ? (
+                <tr>
+                  <td colSpan={3} className="px-3 py-8 text-center text-slate-400">
+                    Aktif müdürlük bulunamadı.
+                  </td>
+                </tr>
               ) : (
-                <span className="hidden md:block text-xs text-slate-400 pb-2">{indeks + 1}. satır</span>
+                siraliMudurlukler.map((m, i) => (
+                  <tr key={m.mudurluk_id} className="hover:bg-slate-50/80">
+                    <td className="px-3 py-2 text-slate-500 tabular-nums">{i + 1}</td>
+                    <td className="px-3 py-2 text-slate-800">{m.mudurluk_adi}</td>
+                    <td className="px-3 py-2">
+                      <input
+                        className={inputSinif}
+                        value={sgkByMudurluk[m.mudurluk_id] ?? ''}
+                        onChange={e =>
+                          setSgkByMudurluk(once => ({ ...once, [m.mudurluk_id]: e.target.value }))
+                        }
+                        placeholder="SGK sicil no (opsiyonel)"
+                      />
+                    </td>
+                  </tr>
+                ))
               )}
-            </div>
-          ))}
+            </tbody>
+          </table>
         </div>
       </section>
 
       <FormAltCubugu
         vazgec={{ href: '/tanimlar/kunye' }}
         kaydet={gonder}
-        kaydetEtiket={duzenle ? 'Güncelle' : 'Kaydet'}
+        kaydetEtiket="Kaydet"
         kaydediliyor={pending}
       />
     </div>

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useMemo, useRef, useState, useTransition } from 'react'
 import PersonelAramaSecim from '@/components/bildirim/PersonelAramaSecim'
+import Modal from '@/components/ui/Modal'
 import {
   AlanEtiketi,
   FormAltCubugu,
@@ -20,7 +21,7 @@ import {
   SAGLIK_YAKINMALAR,
   bosOncekiIs,
   bugunIsoTarih,
-  saglikTaramasiZorunluKontrol,
+  saglikTaramasiZorunluEksikler,
   saglikTarihGoster,
   soyDurumNorm,
   type SaglikAliskanlik,
@@ -161,6 +162,7 @@ export default function SaglikTaramasiFormClient({
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [hata, setHata] = useState<string | null>(null)
+  const [eksikAlanlar, setEksikAlanlar] = useState<string[]>([])
   const [seciliSicil, setSeciliSicil] = useState(sabitSicil ?? '')
   const [form, setForm] = useState<SaglikTaramasiForm>(() => ({
     ...baslangic,
@@ -213,8 +215,9 @@ export default function SaglikTaramasiFormClient({
 
   function gonder() {
     setHata(null)
+    setEksikAlanlar([])
     if (!seciliSicil) {
-      setHata('Personel seçilmelidir.')
+      setEksikAlanlar(['Personel seçimi'])
       return
     }
     const kayitFormu: SaglikTaramasiForm = {
@@ -223,12 +226,20 @@ export default function SaglikTaramasiFormClient({
       soy_anne: soyDurumNorm(form.soy_anne) || form.soy_anne,
       soy_baba: soyDurumNorm(form.soy_baba) || form.soy_baba,
     }
-    const zorunlu = saglikTaramasiZorunluKontrol(kayitFormu)
-    if (zorunlu) {
-      setHata(zorunlu)
-      if (zorunlu.includes('Muayene beyanı')) beyanEksikGoster(zorunlu)
-      else if (zorunlu.includes('Özgeçmiş')) ozgecmisRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      else if (zorunlu.includes('Tıbbi anamnez')) anamnezRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    const eksikler = saglikTaramasiZorunluEksikler(kayitFormu)
+    if (eksikler.length > 0) {
+      setEksikAlanlar(eksikler)
+      if (eksikler.some(e => e.includes('Muayene beyanı'))) {
+        beyanRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      } else if (eksikler.some(e => e.startsWith('Özgeçmiş') || e.startsWith('Soy geçmişi'))) {
+        ozgecmisRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      } else if (
+        eksikler.some(
+          e => e.startsWith('Yakınma') || e.startsWith('Teşhis') || e.startsWith('Tıbbi anamnez'),
+        )
+      ) {
+        anamnezRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
       return
     }
     const fd = new FormData()
@@ -238,7 +249,7 @@ export default function SaglikTaramasiFormClient({
       const sonuc = await onKaydet(fd)
       if (sonuc?.hata) {
         if (sonuc.hata.includes('Muayene beyanı')) beyanEksikGoster(sonuc.hata)
-        else setHata(sonuc.hata)
+        else setEksikAlanlar([sonuc.hata])
         return
       }
       router.push(sonuc.id ? `/bildirim/saglik-taramasi/${sonuc.id}` : '/bildirim/saglik-taramasi')
@@ -574,6 +585,31 @@ export default function SaglikTaramasiFormClient({
         kaydetEtiket={kayitId ? 'Kaydet' : 'Oluştur'}
         kaydediliyor={pending}
       />
+
+      <Modal
+        open={eksikAlanlar.length > 0}
+        onClose={() => setEksikAlanlar([])}
+        title="Eksik zorunlu alanlar"
+        size="md"
+      >
+        <p className="text-sm text-slate-600 mb-3">
+          Kaydetmeden önce aşağıdaki alanları doldurun:
+        </p>
+        <ul className="list-disc pl-5 space-y-1 text-sm text-slate-800 max-h-[50vh] overflow-auto">
+          {eksikAlanlar.map(alan => (
+            <li key={alan}>{alan}</li>
+          ))}
+        </ul>
+        <div className="mt-5 flex justify-end">
+          <button
+            type="button"
+            onClick={() => setEksikAlanlar([])}
+            className="px-4 py-2 text-sm rounded-lg bg-slate-800 text-white hover:bg-slate-700"
+          >
+            Tamam
+          </button>
+        </div>
+      </Modal>
     </div>
   )
 }

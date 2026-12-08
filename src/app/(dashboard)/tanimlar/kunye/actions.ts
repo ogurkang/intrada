@@ -60,79 +60,80 @@ export async function kunyeKaydet(formData: FormData): Promise<{ hata?: string }
   return {}
 }
 
-export async function kunyeSgkKaydet(formData: FormData): Promise<{ hata?: string }> {
+/** Tüm müdürlük → SGK eşlemelerini tek seferde senkronlar (aynı SGK birden fazla müdürlüğe bağlanabilir). */
+export async function kunyeSgkTopluKaydet(formData: FormData): Promise<{ hata?: string }> {
   const g = await requireTanimlarYazma()
   if (!g.ok) return { hata: g.hata }
 
-  const idHam = str(formData, 'id')
-  const id = idHam ? Number(idHam) : null
-  const sgk = str(formData, 'sgk_sicil_no')
-  if (!sgk) return {}
-
-  const mudurlukHam = str(formData, 'mudurluk_id')
-  const mudurlukIdsLegacy = formData.getAll('mudurluk_ids')
-    .map(v => Number(String(v).trim()))
-    .filter(n => Number.isInteger(n) && n > 0)
-  const mudurlukId = mudurlukHam
-    ? Number(mudurlukHam)
-    : mudurlukIdsLegacy[0] ?? null
-  if (!mudurlukId || !Number.isInteger(mudurlukId) || mudurlukId <= 0) {
-    return { hata: 'SGK sicil numarası için müdürlük seçilmelidir.' }
+  let satirlar: { mudurluk_id: number; sgk_sicil_no: string }[] = []
+  try {
+    const ham = JSON.parse(str(formData, 'satirlar') || '[]') as unknown
+    if (!Array.isArray(ham)) return { hata: 'SGK satırları okunamadı.' }
+    satirlar = ham
+      .map(s => {
+        const row = s as Record<string, unknown>
+        return {
+          mudurluk_id: Number(row.mudurluk_id),
+          sgk_sicil_no: String(row.sgk_sicil_no ?? '').trim(),
+        }
+      })
+      .filter(s => Number.isInteger(s.mudurluk_id) && s.mudurluk_id > 0)
+  } catch {
+    return { hata: 'SGK satırları okunamadı.' }
   }
-  const mudurlukIds = [mudurlukId]
+
+  const gruplar = new Map<string, number[]>()
+  for (const s of satirlar) {
+    if (!s.sgk_sicil_no) continue
+    const liste = gruplar.get(s.sgk_sicil_no) ?? []
+    liste.push(s.mudurluk_id)
+    gruplar.set(s.sgk_sicil_no, liste)
+  }
 
   const supabase = await createClient()
-  const { data: baskalari, error: kontrolHata } = await supabase
-    .from('tanim_kunye_sgk_mudurluk')
-    .select('sgk_id, mudurluk_id')
-    .in('mudurluk_id', mudurlukIds)
+  const { data: onceki } = await supabase.from('tanim_kunye_sgk').select('id, sgk_sicil_no')
 
-  if (kontrolHata) {
+  const { error: silHata } = await supabase.from('tanim_kunye_sgk').delete().neq('id', 0)
+  if (silHata) {
     return {
-      hata: tabloYok(kontrolHata.message)
+      hata: tabloYok(silHata.message)
         ? 'Künye tablosu henüz yok. supabase/migrations/20261207190000_tanim_kunye.sql dosyasını çalıştırın.'
-        : kontrolHata.message,
+        : silHata.message,
     }
   }
 
-  const cakisan = (baskalari ?? []).find(r => id == null || r.sgk_id !== id)
-  if (cakisan) return { hata: 'Seçilen müdürlük başka bir SGK sicil numarasına bağlı.' }
-
-  let sgkId = id
-  if (sgkId) {
-    const { error } = await supabase
-      .from('tanim_kunye_sgk')
-      .update({ sgk_sicil_no: sgk, updated_at: new Date().toISOString() })
-      .eq('id', sgkId)
-    if (error) return { hata: error.message }
-  } else {
+  for (const [sgk, mudurlukIds] of gruplar) {
+    const benzersiz = [...new Set(mudurlukIds)]
     const { data: inserted, error } = await supabase
       .from('tanim_kunye_sgk')
       .insert({ sgk_sicil_no: sgk })
       .select('id')
       .single()
     if (error || !inserted) return { hata: error?.message ?? 'SGK sicil numarası kaydedilemedi.' }
-    sgkId = inserted.id
+
+    const { error: ekleHata } = await supabase.from('tanim_kunye_sgk_mudurluk').insert(
+      benzersiz.map(mudurluk_id => ({ sgk_id: inserted.id, mudurluk_id })),
+    )
+    if (ekleHata) return { hata: ekleHata.message }
   }
-
-  const { error: silHata } = await supabase.from('tanim_kunye_sgk_mudurluk').delete().eq('sgk_id', sgkId)
-  if (silHata) return { hata: silHata.message }
-
-  const { error: ekleHata } = await supabase.from('tanim_kunye_sgk_mudurluk').insert(
-    mudurlukIds.map(mudurluk_id => ({ sgk_id: sgkId, mudurluk_id })),
-  )
-  if (ekleHata) return { hata: ekleHata.message }
 
   await writeTanimAuditLogSafe(supabase, {
     modul: 'tanim_kunye',
-    islem: id ? 'Güncelle' : 'Ekle',
-    ozet: `${sgk} SGK sicil numarası kaydedildi.`,
-    ref_table: 'tanim_kunye_sgk',
-    ref_id: String(sgkId),
-    sonraki: { sgk_sicil_no: sgk, mudurluk_id: mudurlukId },
+    islem: 'Güncelle',
+    ozet: `Künye SGK eşlemeleri güncellendi (${gruplar.size} SGK / ${[...gruplar.values()].flat().length} müdürlük).`,
+    ref_table: 'tanim_kunye',
+    ref_id: '1',
+    onceki: { sgk: onceki ?? [] },
+    sonraki: {
+      sgk: [...gruplar.entries()].map(([sgk_sicil_no, mudurluk_ids]) => ({
+        sgk_sicil_no,
+        mudurluk_ids,
+      })),
+    },
   })
 
   revalidatePath(SAYFA)
+  revalidatePath('/bildirim/saglik-taramasi/yeni')
   return {}
 }
 
