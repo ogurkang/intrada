@@ -204,7 +204,7 @@ export default function KadroDereceSureClient({
         <div>
           <h1 className="text-2xl font-bold text-slate-800">Kadro Derecesine Sayılan Süre</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Memur ve kıdem yılı 9 ve altı personel. 657 md. 68/B kadro derecesine sayılan süre
+            Memur ve kıdem yılı 10 ve altı personel. 657 md. 68/B kadro derecesine sayılan süre
             (360 gün esası). Kaydedilenler listeden düşer; liste bitince menü kaybolur.
           </p>
           <p className="text-xs text-amber-700 mt-2">

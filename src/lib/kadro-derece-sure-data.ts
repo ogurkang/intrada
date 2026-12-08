@@ -25,8 +25,8 @@ export type KadroDereceSureSatir = {
   kidem_yili: number
 }
 
-/** Kıdem yılı 9 ve altı (dahil) listelenir. */
-const KIDEM_YILI_UST_SINIR = 9
+/** Kıdem yılı 10 ve altı (dahil) listelenir — terfi_hareketleri.kidem_yili. */
+export const KIDEM_YILI_UST_SINIR = 10
 
 function chunk<T>(arr: T[], size: number): T[][] {
   const out: T[][] = []
@@ -43,9 +43,19 @@ function memurMu(rawStatu: string | null | undefined, etiket: string): boolean {
   return e === 'memur'
 }
 
+export type YukleKadroDereceSureOpts = {
+  /** true: yalnızca süre girişi tamamlanmamışlar (menü/bekleyen). false: tüm eşleşenler. */
+  sadeceGirisEksik?: boolean
+  /** Varsayılan: sicil + ad. 'sicil' → yalnızca sicil numarasına göre. */
+  siralama?: 'statu-sicil' | 'sicil'
+}
+
 export async function yukleKadroDereceSureBekleyenler(
   supabase: SupabaseClient<Database>,
+  opts: YukleKadroDereceSureOpts = {},
 ): Promise<{ data: KadroDereceSureSatir[]; statuSirali: string[] }> {
+  const sadeceGirisEksik = opts.sadeceGirisEksik !== false
+  const siralama = opts.siralama ?? 'statu-sicil'
   const D = new Date().toISOString().slice(0, 10)
   const [{ data: calisanRaw }, { data: phRaw }, { data: tanimStatuRaw }] = await Promise.all([
     fetchAllCalisan<{
@@ -75,9 +85,11 @@ export async function yukleKadroDereceSureBekleyenler(
   const sonAyrilis = sonAyrilisHaritasiOlustur(phRaw ?? [])
   const { statuSirali, etiketler } = hazirlaStatuSirali(tanimStatuRaw ?? [])
 
-  const aday = filterOutGodmodeCalisan(calisanRaw ?? []).filter(
-    c => personelAktifMi(sonAyrilis.get(c.sicil_no)) && !c.kadro_derece_suresi_giris_tamam,
-  )
+  const aday = filterOutGodmodeCalisan(calisanRaw ?? []).filter(c => {
+    if (!personelAktifMi(sonAyrilis.get(c.sicil_no))) return false
+    if (sadeceGirisEksik && c.kadro_derece_suresi_giris_tamam) return false
+    return true
+  })
 
   const kadroByAsil = new Map<string, KadroRaporRow[]>()
   const terfiBySicil = new Map<
@@ -145,13 +157,16 @@ export async function yukleKadroDereceSureBekleyenler(
       }
     })
     .filter((x): x is KadroDereceSureSatir => x !== null)
-    .sort((a, b) =>
-      karsilastirStatuSonraSicilAd(
+    .sort((a, b) => {
+      if (siralama === 'sicil') {
+        return a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true })
+      }
+      return karsilastirStatuSonraSicilAd(
         { statuEtiket: a.statuEtiket, sicil_no: a.sicil_no, ad_soyad: a.ad_soyad },
         { statuEtiket: b.statuEtiket, sicil_no: b.sicil_no, ad_soyad: b.ad_soyad },
         statuSirali,
-      ),
-    )
+      )
+    })
 
   return { data, statuSirali }
 }

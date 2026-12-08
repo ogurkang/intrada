@@ -9,28 +9,53 @@ import {
   type HedefKadro,
   type HizmetTuru,
 } from '@/lib/derece-yukseltme-68b'
+import { yukleKadroDereceSureBekleyenler } from '@/lib/kadro-derece-sure-data'
 
 export default async function DereceYukseltmePage() {
   const supabase = await createClient()
-  const { data: hesaplar } = await supabase
-    .from('derece_yukseltme_hesap')
-    .select('id, sicil_no, hedef_kadro, updated_at, calisan(ad_soyad)')
-    .order('updated_at', { ascending: false })
 
-  const ids = (hesaplar ?? []).map(h => h.id)
-  const hizmetByHesap = new Map<number, {
-    sira_no: number
-    hizmet_turu: string
-    ise_giris_tarihi: string
-    isten_cikis_tarihi: string | null
-    aciklama: string | null
-  }[]>()
+  const { data: memurListe } = await yukleKadroDereceSureBekleyenler(supabase, {
+    sadeceGirisEksik: false,
+    siralama: 'sicil',
+  })
 
-  if (ids.length) {
+  const siciller = memurListe.map(m => m.sicil_no)
+  const { data: hesaplar } = siciller.length
+    ? await supabase
+        .from('derece_yukseltme_hesap')
+        .select('id, sicil_no, hedef_kadro, updated_at')
+        .in('sicil_no', siciller)
+    : { data: [] as { id: number; sicil_no: string; hedef_kadro: string; updated_at: string }[] }
+
+  const hesapBySicil = new Map<string, { id: number; hedef_kadro: string; updated_at: string }>()
+  for (const h of hesaplar ?? []) {
+    const onceki = hesapBySicil.get(h.sicil_no)
+    if (!onceki || h.updated_at > onceki.updated_at) {
+      hesapBySicil.set(h.sicil_no, {
+        id: h.id,
+        hedef_kadro: h.hedef_kadro,
+        updated_at: h.updated_at,
+      })
+    }
+  }
+
+  const hesapIds = [...hesapBySicil.values()].map(h => h.id)
+  const hizmetByHesap = new Map<
+    number,
+    {
+      sira_no: number
+      hizmet_turu: string
+      ise_giris_tarihi: string
+      isten_cikis_tarihi: string | null
+      aciklama: string | null
+    }[]
+  >()
+
+  if (hesapIds.length) {
     const { data: hizmetler } = await supabase
       .from('derece_yukseltme_hizmet')
       .select('hesap_id, sira_no, hizmet_turu, ise_giris_tarihi, isten_cikis_tarihi, aciklama')
-      .in('hesap_id', ids)
+      .in('hesap_id', hesapIds)
       .order('sira_no')
     for (const h of hizmetler ?? []) {
       const list = hizmetByHesap.get(h.hesap_id) ?? []
@@ -39,18 +64,23 @@ export default async function DereceYukseltmePage() {
     }
   }
 
-  const siciller = [...new Set((hesaplar ?? []).map(h => h.sicil_no))]
-  const ogrenimBySicil = new Map<string, {
-    ogrenim_turu: string | null
-    mezuniyet_tarihi: string | null
-    mezuniyet_yili: number | null
-    okul_adi: string | null
-    bolum: string | null
-  }[]>()
-  const askerlikBySicil = new Map<string, {
-    askerlik_baslama_tarihi: string | null
-    askerlik_terhis_tarihi: string | null
-  }>()
+  const ogrenimBySicil = new Map<
+    string,
+    {
+      ogrenim_turu: string | null
+      mezuniyet_tarihi: string | null
+      mezuniyet_yili: number | null
+      okul_adi: string | null
+      bolum: string | null
+    }[]
+  >()
+  const askerlikBySicil = new Map<
+    string,
+    {
+      askerlik_baslama_tarihi: string | null
+      askerlik_terhis_tarihi: string | null
+    }
+  >()
 
   if (siciller.length) {
     const [{ data: ogrenimler }, { data: calisanlar }] = await Promise.all([
@@ -73,39 +103,60 @@ export default async function DereceYukseltmePage() {
     }
   }
 
-  const kayitlar: DereceYukseltmeListeSatir[] = (hesaplar ?? []).map(h => {
-    const donemler = (hizmetByHesap.get(h.id) ?? []).map(d => ({
+  const kayitlar: DereceYukseltmeListeSatir[] = memurListe.map(m => {
+    const hesap = hesapBySicil.get(m.sicil_no) ?? null
+    if (!hesap) {
+      const sureVar =
+        (m.kadro_derece_suresi_yil ?? 0) > 0 ||
+        (m.kadro_derece_suresi_ay ?? 0) > 0 ||
+        (m.kadro_derece_suresi_gun ?? 0) > 0
+      return {
+        id: null,
+        sicil_no: m.sicil_no,
+        ad_soyad: m.ad_soyad,
+        kidem_yili: m.kidem_yili,
+        hedef_etiket: '—',
+        donem_sayisi: 0,
+        toplam_etiket: sureVar
+          ? `${m.kadro_derece_suresi_yil} yıl ${m.kadro_derece_suresi_ay} ay ${m.kadro_derece_suresi_gun} gün`
+          : 'Girilmedi',
+        sart_mesaj: '—',
+        updated_at: '',
+      }
+    }
+
+    const donemler = (hizmetByHesap.get(hesap.id) ?? []).map(d => ({
       sira_no: d.sira_no,
       hizmet_turu: d.hizmet_turu as HizmetTuru,
       ise_giris_tarihi: d.ise_giris_tarihi,
       isten_cikis_tarihi: d.isten_cikis_tarihi,
       aciklama: d.aciklama,
     }))
-    const ask = askerlikBySicil.get(h.sicil_no)
+    const ask = askerlikBySicil.get(m.sicil_no)
     const sonuc = hesapla68B({
       donemler,
-      ogrenimler: ogrenimBySicil.get(h.sicil_no) ?? [],
-      hedefKadro: h.hedef_kadro as HedefKadro,
+      ogrenimler: ogrenimBySicil.get(m.sicil_no) ?? [],
+      hedefKadro: hesap.hedef_kadro as HedefKadro,
       askerlikBaslama: ask?.askerlik_baslama_tarihi,
       askerlikTerhis: ask?.askerlik_terhis_tarihi,
     })
-    const calisan = h.calisan as { ad_soyad: string | null } | null
     return {
-      id: h.id,
-      sicil_no: h.sicil_no,
-      ad_soyad: calisan?.ad_soyad ?? null,
-      hedef_etiket: hedefKadroEtiket(h.hedef_kadro as HedefKadro),
+      id: hesap.id,
+      sicil_no: m.sicil_no,
+      ad_soyad: m.ad_soyad,
+      kidem_yili: m.kidem_yili,
+      hedef_etiket: hedefKadroEtiket(hesap.hedef_kadro as HedefKadro),
       donem_sayisi: donemler.length,
       toplam_etiket: sonuc.toplamEtiket,
       sart_mesaj: sonuc.sart.mesaj,
-      updated_at: h.updated_at,
+      updated_at: hesap.updated_at,
     }
   })
 
   const auditLoglarByRefId = await loadAuditLoglarGroupedByRefId(
     supabase,
     'derece_yukseltme_hesap',
-    kayitlar.map(k => String(k.id)),
+    kayitlar.filter(k => k.id != null).map(k => String(k.id)),
   )
 
   return <DereceYukseltmeClient kayitlar={kayitlar} auditLoglarByRefId={auditLoglarByRefId} />

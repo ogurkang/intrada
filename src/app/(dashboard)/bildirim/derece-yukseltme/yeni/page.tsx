@@ -3,7 +3,14 @@ import DereceYukseltmeFormClient from '@/components/bildirim/DereceYukseltmeForm
 import { listMemurPersonelForMal } from '@/lib/bildirim-personel'
 import type { OgrenimKayit } from '@/lib/derece-yukseltme-68b'
 
-export default async function DereceYukseltmeYeniPage() {
+interface Props {
+  searchParams: Promise<{ sicil?: string }>
+}
+
+export default async function DereceYukseltmeYeniPage({ searchParams }: Props) {
+  const { sicil: sicilParam } = await searchParams
+  const onSecilenSicil = String(sicilParam ?? '').trim()
+
   const supabase = await createClient()
   const memurlar = await listMemurPersonelForMal(supabase)
   const siciller = memurlar.map(p => p.sicil_no)
@@ -89,12 +96,27 @@ export default async function DereceYukseltmeYeniPage() {
     }
   }
 
+  const onSecilen = onSecilenSicil
+    ? personeller.find(p => p.sicil_no === onSecilenSicil) ?? null
+    : null
+
   return (
     <div className="w-full p-4 md:p-6">
       <DereceYukseltmeFormClient
         mode="yeni"
         personeller={personeller}
         personelOnizlemeBySicil={personelOnizlemeBySicil}
+        baslangic={
+          onSecilen
+            ? {
+                sicil_no: onSecilen.sicil_no,
+                ad_soyad: onSecilen.ad_soyad,
+                hedef_kadro: 'derece_3_4',
+                aciklama: '',
+                satirlar: [],
+              }
+            : undefined
+        }
       />
     </div>
   )
