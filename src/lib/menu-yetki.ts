@@ -183,6 +183,7 @@ export function kullaniciPathAllowed(
       path.startsWith('/bildirim/calisma-belgesi') ||
       path.startsWith('/bildirim/bes-iptal') ||
       path.startsWith('/bildirim/saglik-taramasi') ||
+      path.startsWith('/bildirim/kimlik-karti-talep') ||
       path.startsWith('/bildirim/sendika-istifa')
     ) {
       return true

@@ -20,6 +20,7 @@ const BILDIRIM_REF_TABLES = [
   'calisma_belgesi_bildirimleri',
   'bes_iptal_bildirimleri',
   'saglik_taramasi_bildirimleri',
+  'kimlik_karti_talep_bildirimleri',
   'sendika_istifa_bildirimleri',
 ] as const
 
@@ -65,6 +66,9 @@ export default async function BildirimHubPage() {
   const saglikTaramasiCountQ = kullaniciSicil
     ? supabase.from('saglik_taramasi_bildirimleri').select('*', { count: 'exact', head: true }).eq('sicil_no', kullaniciSicil)
     : supabase.from('saglik_taramasi_bildirimleri').select('*', { count: 'exact', head: true })
+  const kimlikKartiTalepCountQ = kullaniciSicil
+    ? supabase.from('kimlik_karti_talep_bildirimleri').select('*', { count: 'exact', head: true }).eq('sicil_no', kullaniciSicil)
+    : supabase.from('kimlik_karti_talep_bildirimleri').select('*', { count: 'exact', head: true })
   const sendikaIstifaCountQ = kullaniciSicil
     ? supabase.from('sendika_istifa_bildirimleri').select('*', { count: 'exact', head: true }).eq('sicil_no', kullaniciSicil)
     : supabase.from('sendika_istifa_bildirimleri').select('*', { count: 'exact', head: true })
@@ -89,6 +93,7 @@ export default async function BildirimHubPage() {
     { count: calismaBelgesiSayisi },
     { count: besIptalSayisi },
     { count: saglikTaramasiSayisi },
+    { count: kimlikKartiTalepSayisi },
     { count: sendikaIstifaSayisi },
     { count: sendikaSayisi },
     auditLoglarByRefTable,
@@ -109,6 +114,7 @@ export default async function BildirimHubPage() {
     calismaBelgesiCountQ,
     besIptalCountQ,
     saglikTaramasiCountQ,
+    kimlikKartiTalepCountQ,
     sendikaIstifaCountQ,
     sendikaCountQ,
     loadAuditLoglarByRefTables(supabase, [...BILDIRIM_REF_TABLES]),
@@ -402,6 +408,23 @@ export default async function BildirimHubPage() {
       ikon: (
         <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
+        </svg>
+      ),
+    },
+    {
+      key: 'kimlik-karti-talep',
+      baslik: 'Kimlik Kartı Talep Bildirimi',
+      aciklama: 'Personel kimlik kartı kayıp / yenileme dilekçesi ve Word çıktısı',
+      href: '/bildirim/kimlik-karti-talep',
+      refTable: 'kimlik_karti_talep_bildirimleri' as const,
+      sayi: kimlikKartiTalepSayisi ?? 0,
+      birim: 'form',
+      renk: 'border-sky-200 bg-sky-50',
+      ikonRenk: 'bg-sky-100 text-sky-700',
+      auditTip: 'kimlik-karti-talep' as ModulHubAuditTip,
+      ikon: (
+        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M15 9h3.75M15 12h3.75M15 15h3.75M4.5 19.5h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5zm6-10.125a1.875 1.875 0 11-3.75 0 1.875 1.875 0 013.75 0zm1.294 6.336a6.721 6.721 0 01-3.17.789 6.721 6.721 0 01-3.168-.789 3.376 3.376 0 016.338 0z" />
         </svg>
       ),
     },

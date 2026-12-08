@@ -97,6 +97,12 @@ export default function KullaniciAnaSayfa({
         emoji: '🩺',
       },
       {
+        baslik: 'Kimlik Kartı Talep Bildirimi',
+        aciklama: 'Personel kimlik kartı kayıp / yenileme dilekçesi oluşturma ve Word çıktısı.',
+        href: '/bildirim/kimlik-karti-talep',
+        emoji: '🪪',
+      },
+      {
         baslik: 'Sendika İstifa İşlemleri',
         aciklama: 'Sendika istifa bildirimi oluşturma ve Word çıktısı.',
         href: '/bildirim/sendika-istifa',

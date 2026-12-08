@@ -378,6 +378,7 @@ function buildMenuGroups(
       { href: '/bildirim/calisma-belgesi', label: 'Çalışma Belgesi İşlemleri' },
       { href: '/bildirim/bes-iptal', label: 'BES İptal İşlemleri' },
       { href: '/bildirim/saglik-taramasi', label: 'Sağlık Taraması Kontrol Formu' },
+      { href: '/bildirim/kimlik-karti-talep', label: 'Kimlik Kartı Talep Bildirimi' },
       { href: '/bildirim/sendika-istifa', label: 'Sendika İstifa İşlemleri' },
     ],
   },
@@ -693,10 +694,10 @@ export default function Sidebar({
     ],
   )
 
-  const menuIzinleri = access.mode === 'kullanici' ? access.menuIzinleri : {}
   const mode = accessSidebarMode(access)
 
   const filteredGroups = useMemo(() => {
+    const menuIzinleri = access.mode === 'kullanici' ? access.menuIzinleri : {}
     if (hayaletDurum?.aktif) {
       return [
         {
@@ -744,7 +745,7 @@ export default function Sidebar({
       .filter((g): g is MenuGroup => g != null)
 
     return mapped
-  }, [menuGroups, mode, menuIzinleri, terfiMenuHref, calisanlarHref, access, hayaletDurum, performansDegerlendirmeHref])
+  }, [menuGroups, mode, terfiMenuHref, calisanlarHref, access, hayaletDurum, performansDegerlendirmeHref])
 
   // Her accordion'ın açık/kapalı durumu grubun adına göre tutulur
   const [aciklar, setAciklar] = useState<Record<string, boolean>>(() => {

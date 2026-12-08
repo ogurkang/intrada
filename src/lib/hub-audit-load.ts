@@ -17,6 +17,7 @@ export type ModulHubAuditTip =
   | 'calisma-belgesi'
   | 'bes-iptal'
   | 'saglik-taramasi'
+  | 'kimlik-karti-talep'
   | 'sendika'
   | 'sendika-istifa'
   | 'tasinir-gorev'

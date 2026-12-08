@@ -35,6 +35,10 @@ import {
   saglikTaramasiAuditDegerGoster,
 } from '@/lib/saglik-taramasi-audit'
 import {
+  kimlikKartiTalepAuditDiffSatirlari,
+  kimlikKartiTalepAuditDegerGoster,
+} from '@/lib/kimlik-karti-talep-audit'
+import {
   sendikaIstifaAuditDiffSatirlari,
   sendikaIstifaAuditDegerGoster,
 } from '@/lib/sendika-istifa-audit'
@@ -93,6 +97,10 @@ const AUDIT_TIP_MAP: Record<ModulHubAuditTip, { diffSatirlari: DiffFn; degerGost
   'saglik-taramasi': {
     diffSatirlari: saglikTaramasiAuditDiffSatirlari,
     degerGoster: saglikTaramasiAuditDegerGoster,
+  },
+  'kimlik-karti-talep': {
+    diffSatirlari: kimlikKartiTalepAuditDiffSatirlari,
+    degerGoster: kimlikKartiTalepAuditDegerGoster,
   },
   sendika: {
     diffSatirlari: sendikaAuditDiffSatirlari,
