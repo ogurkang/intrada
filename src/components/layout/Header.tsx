@@ -1,8 +1,8 @@
 'use client'
 
 import Link from 'next/link'
+import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { useRouter } from 'next/navigation'
 import { disDenetciSentetikEmailMi } from '@/lib/kullanici-adi'
 
 interface HeaderProps {
@@ -13,16 +13,22 @@ interface HeaderProps {
 }
 
 export default function Header({ userEmail, onMenuClick, kullaniciKarsilamaAd }: HeaderProps) {
-  const router = useRouter()
-  const supabase = createClient()
+  const [cikisYapiliyor, setCikisYapiliyor] = useState(false)
   const sagKimlik = disDenetciSentetikEmailMi(userEmail)
     ? kullaniciKarsilamaAd?.trim() || null
     : userEmail
 
   async function handleSignOut() {
-    await supabase.auth.signOut()
-    router.push('/login')
-    router.refresh()
+    if (cikisYapiliyor) return
+    setCikisYapiliyor(true)
+    try {
+      const supabase = createClient()
+      await supabase.auth.signOut({ scope: 'local' })
+    } catch {
+      /* yine login'e git */
+    }
+    // Soft router.push oturum çerezini bazen temizlemeden geri döndürüyordu; hard redirect şart.
+    window.location.assign('/login')
   }
 
   return (
@@ -70,10 +76,11 @@ export default function Header({ userEmail, onMenuClick, kullaniciKarsilamaAd }:
           ) : null}
           <button
             type="button"
-            onClick={handleSignOut}
-            className="shrink-0 text-sm font-medium text-slate-600 transition-colors hover:text-red-600"
+            onClick={() => void handleSignOut()}
+            disabled={cikisYapiliyor}
+            className="shrink-0 text-sm font-medium text-slate-600 transition-colors hover:text-red-600 disabled:opacity-60"
           >
-            Çıkış Yap
+            {cikisYapiliyor ? 'Çıkış yapılıyor…' : 'Çıkış Yap'}
           </button>
         </div>
       </div>

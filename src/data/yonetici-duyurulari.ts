@@ -7,6 +7,16 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-08-kimlik-karti-talep',
+    baslik: '8 Aralık 2026 — Kimlik Kartı Talep Bildirimi',
+    maddeler: [
+      'Bildirim → Kimlik Kartı Talep Bildirimi: personel kimlik kartı kayıp / yenileme dilekçesi; Word çıktısı (Times New Roman 12pt).',
+      'Admin kişi seçerek, kullanıcı kendi sicili için form oluşturur; sicil/unvan/müdürlük kadrodan, TCKN kişisel bilgilerden gelir.',
+      'Makam satırı Basın Yayın ve Halkla İlişkiler Müdürlüğü’nedir; tarih işlem tarihidir.',
+      'Sağlık taramasında kullanıcı rolünde Form Oluştur düğmesi açıldı.',
+    ],
+  },
+  {
     id: '2026-12-08-saglik-kunye-sayfa-zorunlu',
     baslik: '8 Aralık 2026 — Künye tek kayıt, Word sayfa no, zorunlu alan popup',
     maddeler: [

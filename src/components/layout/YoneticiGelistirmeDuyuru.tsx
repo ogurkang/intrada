@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import Modal from '@/components/ui/Modal'
 import { yoneticiDuyurulari, type YoneticiDuyuru } from '@/data/yonetici-duyurulari'
 
@@ -28,9 +28,12 @@ function gorulmemisDuyurular(adminMi: boolean, kullaniciId: string): YoneticiDuy
 
 function aboneOl(onStoreChange: () => void) {
   if (typeof window === 'undefined') return () => {}
+  // SSR snapshot boş; abone olduktan hemen sonra client localStorage okunsun.
+  const t = window.setTimeout(onStoreChange, 0)
   window.addEventListener(DUYURU_EVENT, onStoreChange)
   window.addEventListener('storage', onStoreChange)
   return () => {
+    window.clearTimeout(t)
     window.removeEventListener(DUYURU_EVENT, onStoreChange)
     window.removeEventListener('storage', onStoreChange)
   }
@@ -43,14 +46,14 @@ export default function YoneticiGelistirmeDuyuru({
   adminMi: boolean
   kullaniciId: string
 }) {
-  // localStorage sunucuda yok; getServerSnapshot boş döner, istemci hidrasyondan sonra okur → popup çıkar.
-  const getSnapshot = useCallback(() => {
-    return gorulmemisDuyurular(adminMi, kullaniciId)
-      .map(d => d.id)
-      .join('\n')
-  }, [adminMi, kullaniciId])
-
-  const idsSnapshot = useSyncExternalStore(aboneOl, getSnapshot, () => '')
+  const idsSnapshot = useSyncExternalStore(
+    aboneOl,
+    () =>
+      gorulmemisDuyurular(adminMi, kullaniciId)
+        .map(d => d.id)
+        .join('\n'),
+    () => '',
+  )
 
   const kayitlar = useMemo(() => {
     if (!idsSnapshot) return []
