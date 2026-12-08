@@ -224,6 +224,14 @@ export default function PerformansDonemDashboardClient({
   const router = useRouter()
   const [seciliMudurluk, setSeciliMudurluk] = useState(seciliMudurlukProp)
   const [bby2Detay, setBby2Detay] = useState(bby2DetayProp)
+  // Prop değişince state'i render sırasında hizala (effect içinde setState yasak).
+  const [propImza, setPropImza] = useState(() => `${seciliMudurlukProp ?? ''}|${bby2DetayProp ? '1' : '0'}`)
+  const gelenImza = `${seciliMudurlukProp ?? ''}|${bby2DetayProp ? '1' : '0'}`
+  if (gelenImza !== propImza) {
+    setPropImza(gelenImza)
+    setSeciliMudurluk(seciliMudurlukProp)
+    setBby2Detay(bby2DetayProp)
+  }
   const grupluGorunum = landingModu === 'mudur' && mudurlukGruplari.length > 0
   const bby1Gorunum = bbyMudurListesi.length > 0 && !seciliMudurluk
   const bby2Gorunum = bbyAmir2FlatListe.length > 0 && !seciliMudurluk
@@ -231,11 +239,6 @@ export default function PerformansDonemDashboardClient({
   const gosterilenPersoneller = seciliMudurluk
     ? (mudurlukGruplari.find(g => g.mudurlukAdi === seciliMudurluk)?.personeller ?? personeller)
     : personeller
-
-  useEffect(() => {
-    setSeciliMudurluk(seciliMudurlukProp)
-    setBby2Detay(bby2DetayProp)
-  }, [seciliMudurlukProp, bby2DetayProp])
 
   useEffect(() => {
     function tarayiciGeri() {

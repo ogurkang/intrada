@@ -1,8 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import Modal from '@/components/ui/Modal'
 import { yoneticiDuyurulari, type YoneticiDuyuru } from '@/data/yonetici-duyurulari'
+
+const DUYURU_EVENT = 'intrada-yonetici-duyuru-degisti'
 
 function anahtar(kullaniciId: string) {
   return `intrada-yonetici-duyuru:${kullaniciId}`
@@ -24,6 +26,16 @@ function gorulmemisDuyurular(adminMi: boolean, kullaniciId: string): YoneticiDuy
   return yoneticiDuyurulari.filter(d => !gorulen.has(d.id))
 }
 
+function aboneOl(onStoreChange: () => void) {
+  if (typeof window === 'undefined') return () => {}
+  window.addEventListener(DUYURU_EVENT, onStoreChange)
+  window.addEventListener('storage', onStoreChange)
+  return () => {
+    window.removeEventListener(DUYURU_EVENT, onStoreChange)
+    window.removeEventListener('storage', onStoreChange)
+  }
+}
+
 export default function YoneticiGelistirmeDuyuru({
   adminMi,
   kullaniciId,
@@ -31,24 +43,30 @@ export default function YoneticiGelistirmeDuyuru({
   adminMi: boolean
   kullaniciId: string
 }) {
-  // İlk boya sunucu HTML'i ile aynı kalsın: localStorage yalnızca tarayıcıda okunur.
-  const [acik, setAcik] = useState(false)
-  const [kayitlar, setKayitlar] = useState<YoneticiDuyuru[]>([])
-
-  useEffect(() => {
-    const yeni = gorulmemisDuyurular(adminMi, kullaniciId)
-    setKayitlar(yeni)
-    setAcik(yeni.length > 0)
+  // localStorage sunucuda yok; getServerSnapshot boş döner, istemci hidrasyondan sonra okur → popup çıkar.
+  const getSnapshot = useCallback(() => {
+    return gorulmemisDuyurular(adminMi, kullaniciId)
+      .map(d => d.id)
+      .join('\n')
   }, [adminMi, kullaniciId])
+
+  const idsSnapshot = useSyncExternalStore(aboneOl, getSnapshot, () => '')
+
+  const kayitlar = useMemo(() => {
+    if (!idsSnapshot) return []
+    const idSet = new Set(idsSnapshot.split('\n').filter(Boolean))
+    return yoneticiDuyurulari.filter(d => idSet.has(d.id))
+  }, [idsSnapshot])
 
   function kapat() {
     const gorulen = gorulenOku(kullaniciId)
     for (const d of kayitlar) gorulen.add(d.id)
     localStorage.setItem(anahtar(kullaniciId), JSON.stringify([...gorulen]))
-    setAcik(false)
+    window.dispatchEvent(new Event(DUYURU_EVENT))
   }
 
-  if (!acik || kayitlar.length === 0) return null
+  const acik = kayitlar.length > 0
+  if (!acik) return null
 
   return (
     <Modal open={acik} onClose={kapat} title="Son geliştirmeler" size="md">

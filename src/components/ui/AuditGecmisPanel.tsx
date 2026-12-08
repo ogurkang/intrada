@@ -26,24 +26,23 @@ function islemBadgeClass(islem: string): string {
 }
 
 export default function AuditGecmisPanel(props: AuditGecmisPanelProps) {
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => setMounted(true), [])
+  const { acik, onKapat } = props
 
   useEffect(() => {
-    if (!props.acik) return
+    if (!acik) return
     const onceki = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') props.onKapat()
+      if (e.key === 'Escape') onKapat()
     }
     document.addEventListener('keydown', esc)
     return () => {
       document.body.style.overflow = onceki
       document.removeEventListener('keydown', esc)
     }
-  }, [props.acik, props.onKapat])
+  }, [acik, onKapat])
 
-  if (!props.acik || !mounted) return null
+  if (!acik || typeof document === 'undefined') return null
   return createPortal(<AuditGecmisPanelAcik {...props} />, document.body)
 }
 
