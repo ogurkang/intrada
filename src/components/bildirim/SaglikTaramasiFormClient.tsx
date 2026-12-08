@@ -116,6 +116,41 @@ function SayiAdim({
   )
 }
 
+/** Mal bildirimindeki Accordion ile aynı davranış. */
+function Accordion({
+  title,
+  acik,
+  onClick,
+  children,
+}: {
+  title: string
+  acik: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+      <button
+        type="button"
+        onClick={onClick}
+        className="w-full flex items-center justify-between px-4 py-3 bg-slate-50 hover:bg-slate-100 text-left text-sm font-semibold text-slate-800"
+      >
+        {title}
+        <svg
+          className={`w-4 h-4 text-slate-500 transition-transform shrink-0 ${acik ? 'rotate-180' : ''}`}
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={2}
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+      {acik ? <div className="p-4 border-t border-slate-100 space-y-4">{children}</div> : null}
+    </div>
+  )
+}
+
 export default function SaglikTaramasiFormClient({
   personeller,
   sabitSicil,
@@ -136,6 +171,9 @@ export default function SaglikTaramasiFormClient({
   const beyanRef = useRef<HTMLElement>(null)
   const ozgecmisRef = useRef<HTMLElement>(null)
   const anamnezRef = useRef<HTMLElement>(null)
+  // Salt okunur bölümler varsayılan kapalı — veri girişi alanları hemen görünsün.
+  const [acikIsyeri, setAcikIsyeri] = useState(false)
+  const [acikCalisan, setAcikCalisan] = useState(false)
 
   function beyanEksikGoster(mesaj?: string) {
     setHata(mesaj ?? 'Muayene beyanı işaretlenmelidir. Kutu, Oluştur düğmesinin hemen üstündedir.')
@@ -236,8 +274,7 @@ export default function SaglikTaramasiFormClient({
         />
       </div>
 
-      <section className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-        <h2 className="text-base font-semibold text-slate-800">İşyerinin</h2>
+      <Accordion title="İşyerinin" acik={acikIsyeri} onClick={() => setAcikIsyeri(v => !v)}>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Alan etiket="Unvanı"><SaltOkunurDeger deger={form.isyeri_unvan} /></Alan>
           <Alan etiket="SGK Sicil No"><SaltOkunurDeger deger={form.isyeri_sgk} /></Alan>
@@ -246,10 +283,9 @@ export default function SaglikTaramasiFormClient({
           <Alan etiket="Faks No"><SaltOkunurDeger deger={form.isyeri_faks} /></Alan>
           <Alan etiket="E-posta"><SaltOkunurDeger deger={form.isyeri_eposta} /></Alan>
         </div>
-      </section>
+      </Accordion>
 
-      <section className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-        <h2 className="text-base font-semibold text-slate-800">Çalışanın</h2>
+      <Accordion title="Çalışanın" acik={acikCalisan} onClick={() => setAcikCalisan(v => !v)}>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Alan etiket="Adı ve Soyadı"><SaltOkunurDeger deger={form.ad_soyad} /></Alan>
           <Alan etiket="T.C. Kimlik No"><SaltOkunurDeger deger={form.tckn} /></Alan>
@@ -265,11 +301,13 @@ export default function SaglikTaramasiFormClient({
           <Alan etiket="Yaptığı iş"><SaltOkunurDeger deger={form.yaptigi_is} /></Alan>
           <Alan etiket="Çalıştığı bölüm"><SaltOkunurDeger deger={form.calistigi_bolum} /></Alan>
         </div>
-      </section>
+      </Accordion>
 
       <section className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-slate-800">Daha önce çalıştığı yerler</h2>
+          <h2 className="text-base font-semibold text-slate-800">
+            Daha önce çalıştığı yerler (Zorunlu Alan Değil)
+          </h2>
           <button type="button" className="text-sm text-slate-700 underline" onClick={() => yaz('onceki_isler', [...form.onceki_isler, bosOncekiIs()])}>
             Satır ekle
           </button>

@@ -207,12 +207,16 @@ export default function ModulHubClient({
                     {k.badge}
                   </span>
                 )}
-                {k.auditLoglar.length > 0 && (
+                {k.auditTip ? (
                   <button
                     type="button"
                     title="İşlem geçmişi"
-                    onClick={() => setGecmisKey(k.key)}
-                    className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50/80 transition-colors">
+                    onClick={e => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      setGecmisKey(k.key)
+                    }}
+                    className="relative inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50/80 transition-colors">
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6l3.5 2" />
                       <path
@@ -221,8 +225,13 @@ export default function ModulHubClient({
                         d="M3.5 9.5A9 9 0 113 12m.5-2.5L1.75 7.25M3.5 9.5L6 8.75"
                       />
                     </svg>
+                    {k.auditLoglar.length > 0 ? (
+                      <span className="absolute -top-1 -right-1 inline-flex min-w-[1.1rem] h-[1.1rem] px-1 items-center justify-center rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-medium">
+                        {k.auditLoglar.length > 99 ? '99+' : k.auditLoglar.length}
+                      </span>
+                    ) : null}
                   </button>
-                )}
+                ) : null}
               </div>
             </div>
 

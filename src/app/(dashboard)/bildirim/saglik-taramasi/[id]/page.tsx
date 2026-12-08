@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getAppAccess, isAdminLike } from '@/lib/app-access'
@@ -16,7 +17,6 @@ import {
   soyDurumYazi,
   type SaglikAliskanlik,
   type SaglikTaramasiForm,
-  type SaglikUygunluk,
 } from '@/lib/saglik-taramasi'
 
 interface Props {
@@ -69,75 +69,75 @@ function aliskanlikYazi(form: SaglikTaramasiForm, tur: 'sigara' | 'alkol'): stri
   return '—'
 }
 
-function uygunlukYazi(v: SaglikUygunluk): string {
-  if (v === 'uygun') return 'Uygundur'
-  if (v === 'uygun_degil') return 'Uygun değildir'
-  return '—'
-}
-
-function BilgiKarti({
+function Bolum({
+  sira,
   baslik,
-  satirlar,
+  children,
 }: {
+  sira: number
   baslik: string
-  satirlar: { etiket: string; deger: string }[]
+  children: ReactNode
 }) {
   return (
-    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-100 bg-slate-50">
-        <h2 className="text-sm font-semibold text-slate-800">{baslik}</h2>
+    <section className="w-full bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div className="px-5 py-3 border-b border-slate-100 bg-slate-50">
+        <h2 className="text-sm font-semibold text-slate-800">
+          {sira}. {baslik}
+        </h2>
       </div>
+      <div className="p-5">{children}</div>
+    </section>
+  )
+}
+
+function YatayAlanlar({
+  alanlar,
+}: {
+  alanlar: { etiket: string; deger: string }[]
+}) {
+  return (
+    <dl className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-8 gap-y-4">
+      {alanlar.map(a => (
+        <div key={a.etiket} className="min-w-0">
+          <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{a.etiket}</dt>
+          <dd className="mt-1 text-sm text-slate-800 whitespace-pre-wrap break-words">{a.deger}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function CevapTablo({
+  satirlar,
+  aciklamaGoster = false,
+}: {
+  satirlar: { etiket: string; cevap: string; aciklama?: string }[]
+  aciklamaGoster?: boolean
+}) {
+  return (
+    <div className="overflow-x-auto rounded-lg border border-slate-200">
       <table className="w-full text-sm">
+        <thead>
+          <tr className="bg-slate-50 border-b border-slate-200 text-left text-slate-600">
+            <th className="px-4 py-2 font-medium">Madde</th>
+            <th className="px-4 py-2 font-medium w-36">Cevap</th>
+            {aciklamaGoster ? <th className="px-4 py-2 font-medium">Açıklama</th> : null}
+          </tr>
+        </thead>
         <tbody>
           {satirlar.map(s => (
             <tr key={s.etiket} className="border-b border-slate-100 last:border-0">
-              <td className="px-4 py-2.5 font-medium text-slate-600 w-44 align-top">{s.etiket}</td>
-              <td className="px-4 py-2.5 text-slate-800 whitespace-pre-wrap">{s.deger}</td>
+              <td className="px-4 py-2.5 text-slate-800 align-top">{s.etiket}</td>
+              <td className="px-4 py-2.5 text-slate-700 align-top">{s.cevap}</td>
+              {aciklamaGoster ? (
+                <td className="px-4 py-2.5 text-slate-700 align-top whitespace-pre-wrap">
+                  {s.aciklama ?? '—'}
+                </td>
+              ) : null}
             </tr>
           ))}
         </tbody>
       </table>
-    </div>
-  )
-}
-
-function IsaretTablo({
-  baslik,
-  satirlar,
-}: {
-  baslik: string
-  satirlar: { etiket: string; cevap: string; aciklama?: string }[]
-}) {
-  const aciklamaVar = satirlar.some(s => s.aciklama !== undefined)
-  return (
-    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-100 bg-slate-50">
-        <h2 className="text-sm font-semibold text-slate-800">{baslik}</h2>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-slate-100 text-left text-slate-600">
-              <th className="px-4 py-2 font-medium">Madde</th>
-              <th className="px-4 py-2 font-medium w-28">Cevap</th>
-              {aciklamaVar ? <th className="px-4 py-2 font-medium">Açıklama</th> : null}
-            </tr>
-          </thead>
-          <tbody>
-            {satirlar.map(s => (
-              <tr key={s.etiket} className="border-b border-slate-100 last:border-0">
-                <td className="px-4 py-2.5 text-slate-800 align-top">{s.etiket}</td>
-                <td className="px-4 py-2.5 text-slate-700 align-top">{s.cevap}</td>
-                {aciklamaVar ? (
-                  <td className="px-4 py-2.5 text-slate-700 align-top whitespace-pre-wrap">
-                    {s.aciklama ?? '—'}
-                  </td>
-                ) : null}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </div>
   )
 }
@@ -167,14 +167,22 @@ export default async function SaglikTaramasiDetayPage({ params }: Props) {
   }
 
   const form = saglikTaramasiFormOku(kayit.form_json)
-  const oncekiIsler = form.onceki_isler.filter(
-    s => s.is_kolu.trim() || s.yaptigi_is.trim() || s.giris_cikis.trim(),
-  )
 
-  const kimlikSatirlari = [
-    { etiket: 'Personel', deger: `${kayit.ad_soyad} (${kayit.sicil_no})` },
-    { etiket: 'T.C. Kimlik No', deger: deger(kayit.tckn) },
-    { etiket: 'Doğum yeri / tarihi', deger: [form.dogum_yeri, saglikTarihGoster(form.dogum_tarihi)].filter(Boolean).join(' / ') || '—' },
+  const isyeriAlanlari = [
+    { etiket: 'Unvan', deger: deger(form.isyeri_unvan) },
+    { etiket: 'SGK Sicil No', deger: deger(form.isyeri_sgk) },
+    { etiket: 'Adres', deger: deger(form.isyeri_adres) },
+    { etiket: 'Telefon', deger: deger(form.isyeri_tel) },
+    { etiket: 'Faks', deger: deger(form.isyeri_faks) },
+    { etiket: 'E-posta', deger: deger(form.isyeri_eposta) },
+  ]
+
+  const kimlikAlanlari = [
+    { etiket: 'Adı ve soyadı', deger: deger(form.ad_soyad || kayit.ad_soyad) },
+    { etiket: 'Sicil no', deger: deger(kayit.sicil_no) },
+    { etiket: 'T.C. Kimlik No', deger: deger(kayit.tckn || form.tckn) },
+    { etiket: 'Doğum yeri', deger: deger(form.dogum_yeri) },
+    { etiket: 'Doğum tarihi', deger: deger(saglikTarihGoster(form.dogum_tarihi)) },
     { etiket: 'Cinsiyet', deger: deger(form.cinsiyet) },
     { etiket: 'Eğitim durumu', deger: deger(form.egitim) },
     { etiket: 'Medeni durum', deger: deger(form.medeni) },
@@ -184,20 +192,10 @@ export default async function SaglikTaramasiDetayPage({ params }: Props) {
     { etiket: 'Meslek', deger: deger(form.meslek) },
     { etiket: 'Yaptığı iş', deger: deger(form.yaptigi_is) },
     { etiket: 'Çalıştığı bölüm', deger: deger(form.calistigi_bolum) },
+  ]
+
+  const ozgecmisAlanlari = [
     { etiket: 'Kan grubu', deger: deger(form.kan_grubu) },
-    { etiket: 'Oluşturan', deger: deger(kayit.created_by_email) },
-  ]
-
-  const isyeriSatirlari = [
-    { etiket: 'Unvan', deger: deger(form.isyeri_unvan) },
-    { etiket: 'SGK Sicil No', deger: deger(form.isyeri_sgk) },
-    { etiket: 'Adres', deger: deger(form.isyeri_adres) },
-    { etiket: 'Telefon', deger: deger(form.isyeri_tel) },
-    { etiket: 'Faks', deger: deger(form.isyeri_faks) },
-    { etiket: 'E-posta', deger: deger(form.isyeri_eposta) },
-  ]
-
-  const ozgecmisSatirlari = [
     { etiket: 'Konjenital/kronik hastalık', deger: secimYazi(form.konjenital) },
     { etiket: 'Tetanoz', deger: secimYazi(form.tetanoz) },
     { etiket: 'Hepatit', deger: secimYazi(form.hepatit) },
@@ -208,7 +206,7 @@ export default async function SaglikTaramasiDetayPage({ params }: Props) {
     { etiket: 'Çocuk sayısı', deger: deger(form.soy_cocuk) },
   ]
 
-  const anamnezTam = [
+  const anamnezSorular = [
     { etiket: '3. Hastanede yattınız mı?', cevap: saglikEvetHayirYazi(form.hastane), aciklama: form.hastane === 'evet' ? deger(form.hastane_tani) : '—' },
     { etiket: '4. Ameliyat oldunuz mu?', cevap: saglikEvetHayirYazi(form.ameliyat), aciklama: form.ameliyat === 'evet' ? deger(form.ameliyat_neden) : '—' },
     { etiket: '5. İş kazası geçirdiniz mi?', cevap: saglikEvetHayirYazi(form.is_kazasi), aciklama: form.is_kazasi === 'evet' ? deger(form.is_kazasi_ne) : '—' },
@@ -219,47 +217,10 @@ export default async function SaglikTaramasiDetayPage({ params }: Props) {
     { etiket: '10. Alkol alıyor musunuz?', cevap: aliskanlikYazi(form, 'alkol'), aciklama: '—' },
   ]
 
-  const fizikSatirlari = [
-    { etiket: 'Göz', deger: deger(form.fizik_goz) },
-    { etiket: 'Kulak-Burun-Boğaz', deger: deger(form.fizik_kbb) },
-    { etiket: 'Deri', deger: deger(form.fizik_deri) },
-    { etiket: 'Kardiyovasküler sistem', deger: deger(form.fizik_kardiyo) },
-    { etiket: 'Solunum sistemi', deger: deger(form.fizik_solunum) },
-    { etiket: 'Sindirim sistemi', deger: deger(form.fizik_sindirim) },
-    { etiket: 'Ürogenital sistem', deger: deger(form.fizik_urogenital) },
-    { etiket: 'Kas-iskelet sistemi', deger: deger(form.fizik_kas) },
-    { etiket: 'Nörolojik muayene', deger: deger(form.fizik_noro) },
-    { etiket: 'Psikiyatrik muayene', deger: deger(form.fizik_psikiyatri) },
-    { etiket: 'Diğer', deger: deger(form.fizik_diger) },
-    { etiket: 'TA / Nabız', deger: [form.ta && `${form.ta} mmHg`, form.nabiz && `${form.nabiz} /dk`].filter(Boolean).join(' · ') || '—' },
-    { etiket: 'Boy / Kilo / VKİ', deger: [form.boy && `Boy: ${form.boy}`, form.kilo && `Kilo: ${form.kilo}`, form.vki && `VKİ: ${form.vki}`].filter(Boolean).join(' · ') || '—' },
-  ]
-
-  const labSatirlari = [
-    { etiket: 'Kan', deger: deger(form.lab_kan) },
-    { etiket: 'İdrar', deger: deger(form.lab_idrar) },
-    { etiket: 'Radyolojik analizler', deger: deger(form.lab_radyoloji) },
-    { etiket: 'Odyometre', deger: deger(form.lab_odyometre) },
-    { etiket: 'SFT', deger: deger(form.lab_sft) },
-    { etiket: 'Psikolojik testler', deger: deger(form.lab_psikolojik) },
-    { etiket: 'Diğer', deger: deger(form.lab_diger) },
-  ]
-
-  const kanaatSatirlari = [
-    { etiket: 'Çalışmaya elverişli olduğu iş', deger: deger(form.kanaat_elverisli_is) },
-    { etiket: 'Şartlı uygunluk', deger: deger(form.kanaat_sart) },
-    { etiket: 'Vardiyalı çalışma', deger: uygunlukYazi(form.vardiya) },
-    { etiket: 'Yüksekte çalışma', deger: uygunlukYazi(form.yuksek) },
-    { etiket: 'Rapor tarihi', deger: kayit.rapor_tarihi ? saglikTarihGoster(String(kayit.rapor_tarihi)) : deger(saglikTarihGoster(form.rapor_tarihi)) },
-    { etiket: 'İşyeri hekimi', deger: deger(form.hekim_ad) },
-    { etiket: 'Diploma no', deger: deger(form.hekim_diploma) },
-    { etiket: 'Belge no', deger: deger(form.hekim_belge) },
-  ]
-
-  const beyanSatirlari = [
+  const beyanAlanlari = [
     { etiket: 'Beyan', deger: form.beyan_kabul ? 'Kabul edildi' : 'Kabul edilmedi' },
     { etiket: 'Beyan tarihi', deger: deger(saglikTarihGoster(form.beyan_tarihi)) },
-    { etiket: 'Çalışanın adı soyadı', deger: deger(form.ad_soyad) },
+    { etiket: 'Çalışanın adı soyadı', deger: deger(form.ad_soyad || kayit.ad_soyad) },
   ]
 
   return (
@@ -280,67 +241,41 @@ export default async function SaglikTaramasiDetayPage({ params }: Props) {
         </IkincilDugme>
       </SayfaBasligi>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
-        <div className="space-y-6">
-          <BilgiKarti baslik="Personel ve kimlik" satirlar={kimlikSatirlari} />
-          <BilgiKarti baslik="İşyeri" satirlar={isyeriSatirlari} />
-          <BilgiKarti baslik="Özgeçmiş / soy geçmişi" satirlar={ozgecmisSatirlari} />
-          <BilgiKarti baslik="Muayene beyanı" satirlar={beyanSatirlari} />
-        </div>
+      <div className="w-full space-y-6">
+        <Bolum sira={1} baslik="İş Yeri Bilgileri">
+          <YatayAlanlar alanlar={isyeriAlanlari} />
+        </Bolum>
 
-        <div className="space-y-6">
-          <IsaretTablo
-            baslik="1. Yakınmalar"
-            satirlar={SAGLIK_YAKINMALAR.map(madde => ({
-              etiket: madde.etiket,
-              cevap: saglikEvetHayirYazi(form.yakinmalar[madde.key] ?? ''),
-            }))}
-          />
-          <IsaretTablo
-            baslik="2. Teşhisler"
-            satirlar={SAGLIK_HASTALIKLAR.map(madde => ({
-              etiket: madde.etiket,
-              cevap: saglikEvetHayirYazi(form.hastaliklar[madde.key] ?? ''),
-            }))}
-          />
-          <IsaretTablo baslik="3–10. Tıbbi anamnez" satirlar={anamnezTam} />
-        </div>
-      </div>
+        <Bolum sira={2} baslik="Çalışanın Personel ve Kimlik Bilgileri">
+          <YatayAlanlar alanlar={kimlikAlanlari} />
+        </Bolum>
 
-      {oncekiIsler.length > 0 ? (
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-100 bg-slate-50">
-            <h2 className="text-sm font-semibold text-slate-800">Daha önce çalıştığı yerler</h2>
+        <Bolum sira={3} baslik="Özgeçmişi ve Soy Geçmişi">
+          <YatayAlanlar alanlar={ozgecmisAlanlari} />
+        </Bolum>
+
+        <Bolum sira={4} baslik="Tıbbi Anamnez">
+          <div className="space-y-5">
+            <CevapTablo
+              satirlar={SAGLIK_YAKINMALAR.map(madde => ({
+                etiket: madde.etiket,
+                cevap: saglikEvetHayirYazi(form.yakinmalar[madde.key] ?? ''),
+              }))}
+            />
+            <CevapTablo
+              satirlar={SAGLIK_HASTALIKLAR.map(madde => ({
+                etiket: madde.etiket,
+                cevap: saglikEvetHayirYazi(form.hastaliklar[madde.key] ?? ''),
+              }))}
+            />
+            <CevapTablo satirlar={anamnezSorular} aciklamaGoster />
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-100 text-left text-slate-600">
-                  <th className="px-4 py-2 font-medium">İş kolu</th>
-                  <th className="px-4 py-2 font-medium">Yaptığı iş</th>
-                  <th className="px-4 py-2 font-medium">Giriş–çıkış</th>
-                </tr>
-              </thead>
-              <tbody>
-                {oncekiIsler.map((satir, i) => (
-                  <tr key={i} className="border-b border-slate-100 last:border-0">
-                    <td className="px-4 py-2.5">{deger(satir.is_kolu)}</td>
-                    <td className="px-4 py-2.5">{deger(satir.yaptigi_is)}</td>
-                    <td className="px-4 py-2.5">{deger(satir.giris_cikis)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : null}
+        </Bolum>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
-        <BilgiKarti baslik="Fizik muayene sonuçları" satirlar={fizikSatirlari} />
-        <BilgiKarti baslik="Laboratuvar bulguları" satirlar={labSatirlari} />
+        <Bolum sira={5} baslik="Muayene Beyanı">
+          <YatayAlanlar alanlar={beyanAlanlari} />
+        </Bolum>
       </div>
-
-      <BilgiKarti baslik="Hekim kanaati" satirlar={kanaatSatirlari} />
     </div>
   )
 }

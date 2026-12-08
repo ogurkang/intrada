@@ -1,6 +1,7 @@
 'use client'
 
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Tables } from '@/types/database'
 
 type AuditLog = Tables<'personel_audit_log'>
@@ -25,8 +26,25 @@ function islemBadgeClass(islem: string): string {
 }
 
 export default function AuditGecmisPanel(props: AuditGecmisPanelProps) {
-  if (!props.acik) return null
-  return <AuditGecmisPanelAcik {...props} />
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+
+  useEffect(() => {
+    if (!props.acik) return
+    const onceki = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') props.onKapat()
+    }
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.body.style.overflow = onceki
+      document.removeEventListener('keydown', esc)
+    }
+  }, [props.acik, props.onKapat])
+
+  if (!props.acik || !mounted) return null
+  return createPortal(<AuditGecmisPanelAcik {...props} />, document.body)
 }
 
 function AuditGecmisPanelAcik({
@@ -52,7 +70,7 @@ function AuditGecmisPanelAcik({
   }, [auditLoglar, search])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" role="dialog" aria-modal="true">
       <button
         type="button"
         className="absolute inset-0 bg-slate-900/40"

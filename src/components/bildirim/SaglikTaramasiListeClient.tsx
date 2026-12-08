@@ -160,7 +160,11 @@ export default function SaglikTaramasiListeClient({
                   <td className="px-4 py-3 font-mono text-xs text-slate-600">{k.tckn || '—'}</td>
                   <td className="px-4 py-3 text-slate-700">{k.rapor_tarihi ? saglikTarihGoster(k.rapor_tarihi) : '—'}</td>
                   <IslemlerHucresi
-                    gecmis={{ sayi: auditLoglar.length, onClick: () => setGecmisRefId(refId), title: 'İşlem geçmişi' }}
+                    gecmis={
+                      adminMi
+                        ? { sayi: auditLoglar.length, onClick: () => setGecmisRefId(refId), title: 'İşlem geçmişi' }
+                        : undefined
+                    }
                     duzenle={yeniKayitGoster ? { href: `/bildirim/saglik-taramasi/${k.id}/duzenle`, title: 'Düzenle' } : undefined}
                     detay={{ href: `/bildirim/saglik-taramasi/${k.id}`, title: 'Detay' }}
                     ek={<IndirLink href={`/api/bildirim/saglik-taramasi/word?id=${k.id}`} title="Word İndir" />}
