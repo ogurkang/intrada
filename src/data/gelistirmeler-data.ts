@@ -2,8 +2,224 @@
 import type { GelistirmelerData } from '@/lib/gelistirmeler-shared'
 
 export const gelistirmelerData: GelistirmelerData = {
-  "generatedAt": "2026-12-04T10:17:43.897Z",
+  "generatedAt": "2026-12-09T06:46:41.860Z",
   "commits": [
+    {
+      "hash": "957a9ae",
+      "fullHash": "957a9aed7fb9c652e14723c0bf05a14404996403",
+      "date": "2026-12-09",
+      "subject": "Mal bildirimi Excelindeki kullanılmayan aşama-1 doldurma yolunu kaldır."
+    },
+    {
+      "hash": "48297c6",
+      "fullHash": "48297c6a2b246f91d3a9ff390db38c9e523b73cf",
+      "date": "2026-12-09",
+      "subject": "Remove unused imports and dead local helpers only."
+    },
+    {
+      "hash": "de7fb56",
+      "fullHash": "de7fb562b1d7b23456478d71794317fe7720e2e9",
+      "date": "2026-12-08",
+      "subject": "Derece yükseltmede aktif memurları kıdem ≤10 ile sicil sırasına göre listele."
+    },
+    {
+      "hash": "eb61407",
+      "fullHash": "eb61407136cbb0c21b0ae1f236deec6b49da0802",
+      "date": "2026-12-08",
+      "subject": "Yönetici geliştirme popup’ını ve çıkış düğmesini düzelt."
+    },
+    {
+      "hash": "6ff34f7",
+      "fullHash": "6ff34f7b81a06aa1b3beb63389af7fd5ac8f77ee",
+      "date": "2026-12-08",
+      "subject": "Kimlik Kartı Talep Bildirimi menüsünü ve Word dilekçesini ekle."
+    },
+    {
+      "hash": "c12f7df",
+      "fullHash": "c12f7dfce80aea2ad6fde23ab2d1f22bb41b98c8",
+      "date": "2026-12-08",
+      "subject": "Kullanıcı rolünde sağlık taraması Form Oluştur düğmesini göster."
+    },
+    {
+      "hash": "b127207",
+      "fullHash": "b127207d731d63a71a980cfdadb63aa0a0bf9833",
+      "date": "2026-12-08",
+      "subject": "Lint set-state hatalarını popup bozulmadan düzelt."
+    },
+    {
+      "hash": "a00b9ca",
+      "fullHash": "a00b9ca7fec31e46ca799b621a1af16f5c485372",
+      "date": "2026-12-08",
+      "subject": "Sağlık formu ekranından Word başlığı ve beyan imza tablosunu kaldır."
+    },
+    {
+      "hash": "5bb794e",
+      "fullHash": "5bb794e09597ca71aae8c15a97f3d65ef7ce1ac4",
+      "date": "2026-12-08",
+      "subject": "Künyeyi tek kayda indir, Word sayfa numarası ve zorunlu alan popup ekle."
+    },
+    {
+      "hash": "cccf5cb",
+      "fullHash": "cccf5cb8aa6f9b018da2ee9d4f197bc081f5eb63",
+      "date": "2026-12-08",
+      "subject": "Yönetici son geliştirmeler duyurusuna sağlık taraması ve künye kaydını ekle."
+    },
+    {
+      "hash": "73cd8c0",
+      "fullHash": "73cd8c0d766d388516ab0e92c2a130a7f0882253",
+      "date": "2026-12-08",
+      "subject": "Sağlık taraması detay/form düzeni, işlem geçmişi popup düzeltmesi ve canlıya alım."
+    },
+    {
+      "hash": "6c729c7",
+      "fullHash": "6c729c7958ebb9c89f2ff462868a279cc1934cce",
+      "date": "2026-12-07",
+      "subject": "Sağlık taraması detay ekranını iki sütuna yay; tüm işaretlenen alanları göster."
+    },
+    {
+      "hash": "35fc1d3",
+      "fullHash": "35fc1d320007ed318cb1e52bd2e0c0ea179d48e2",
+      "date": "2026-12-07",
+      "subject": "Sağlık taraması formu ve künye tanımını canlıya al; Word eğitim/okul, soy geçmişi tablosu ve satır yüksekliklerini düzelt."
+    },
+    {
+      "hash": "6e74d2d",
+      "fullHash": "6e74d2d35286f69a43da201efe95910a6562b5d6",
+      "date": "2026-12-07",
+      "subject": "Ankette 50 satir sinirini kaldir"
+    },
+    {
+      "hash": "59e3493",
+      "fullHash": "59e349315b8d6c8f26823ae4307e0d6fa43330e7",
+      "date": "2026-12-07",
+      "subject": "Ankette ayni cevap tipindeki sorulari baslik altinda tablo yap"
+    },
+    {
+      "hash": "cbbad6b",
+      "fullHash": "cbbad6bde245e97d292745f003f02a3fba64b3eb",
+      "date": "2026-12-07",
+      "subject": "Popup flashini kapat, mudurluk acilisini hizlandir ve ankete toplu soru ekle."
+    },
+    {
+      "hash": "2b9dde6",
+      "fullHash": "2b9dde67be6ac822d49f58b9e4ea7af18e649141",
+      "date": "2026-12-07",
+      "subject": "Anket on izleme, bolum basligi ve metinli puanlama"
+    },
+    {
+      "hash": "aa1fffc",
+      "fullHash": "aa1fffc91a7eee669aecf34daa19b4e2377b8791",
+      "date": "2026-12-06",
+      "subject": "Dalga 6 tamam + ESLint error temizligi (npm run lint gecer)"
+    },
+    {
+      "hash": "d629839",
+      "fullHash": "d62983981595e8949b3ececbb26f4011cb1a3ae2",
+      "date": "2026-12-05",
+      "subject": "Dalga 5 raporlar + Yazdir dugmesini kaldir (PDF yeterli)"
+    },
+    {
+      "hash": "57f1a71",
+      "fullHash": "57f1a716e580a8fd77c766cdb60cf9e4fc3f3732",
+      "date": "2026-12-05",
+      "subject": "Dalga 4: Izin, Kesintiler ve Hesaplama listelerini sablona gecir"
+    },
+    {
+      "hash": "083632a",
+      "fullHash": "083632a9000248fd9a16c1d3cc774578c5a5f36f",
+      "date": "2026-12-05",
+      "subject": "Dalga 3: Personel ve ADABEL listelerini ListeSayfasi sablonuna gecir"
+    },
+    {
+      "hash": "04e52c5",
+      "fullHash": "04e52c54a50a6576bc2319605f439934d8337dda",
+      "date": "2026-12-05",
+      "subject": "chore(eslint): ignore .temp/scripts and auto-fix prefer-const"
+    },
+    {
+      "hash": "903f2e2",
+      "fullHash": "903f2e21ae772a6ece3e831a2943dee2ac7441f5",
+      "date": "2026-12-05",
+      "subject": "fix(bildirim): pasaport/hizmet-birlestirme any lint"
+    },
+    {
+      "hash": "391ef4b",
+      "fullHash": "391ef4b29af099f89e25d18f7de9f26dcb4657e7",
+      "date": "2026-12-05",
+      "subject": "Dalga2: siralama, filtre, sayfalama ve Excel - sablon parity"
+    },
+    {
+      "hash": "da412d8",
+      "fullHash": "da412d839959a6bcba0553f46bfc62b86f9e9286",
+      "date": "2026-12-05",
+      "subject": "Dalga1 Saat zorunlu + Dalga2 Bildirim ListeSayfasi; canlıya al"
+    },
+    {
+      "hash": "6b8c2cc",
+      "fullHash": "6b8c2ccde22c09ce585ccc5f0df9264416326371",
+      "date": "2026-12-05",
+      "subject": "Tanımlar: sıralama ve Yeni Kayıt yeni sekme (şablon boşlukları)"
+    },
+    {
+      "hash": "c416ff6",
+      "fullHash": "c416ff62faa87baaf81fa3382b06b0e73b0b2365",
+      "date": "2026-12-05",
+      "subject": "Dalga 1: Tanımlar Yönetimi listelerini ListeSayfasi standardına geçir (şablon kalır)"
+    },
+    {
+      "hash": "87b8a51",
+      "fullHash": "87b8a51a1ad5b23493dac017ade53c5f949998c5",
+      "date": "2026-12-05",
+      "subject": "Sablon UI standardi tamam: filtre, tur, PDF, login arka plan, 5dk yenileme"
+    },
+    {
+      "hash": "6411c07",
+      "fullHash": "6411c07c50015baeebc951da4a970a0041d92cce",
+      "date": "2026-12-05",
+      "subject": "Sablon: dugme sirasi Geri-Indir-Sayfa; siralanabilir ve filtrelenebilir basliklar"
+    },
+    {
+      "hash": "9bfb274",
+      "fullHash": "9bfb274cf88ab2b4cdda5e5fdd4e8f1200b0fa16",
+      "date": "2026-12-05",
+      "subject": "Tanımlar: geçici Şablon Sayfa ve ortak liste ekranı bileşenleri (UI standardı)"
+    },
+    {
+      "hash": "e5adf23",
+      "fullHash": "e5adf23fcd12635c7dab5bfadbc65617a27e4932",
+      "date": "2026-12-05",
+      "subject": "refactor(katsayi): memur katsayilarini tek tarihli tabloda topla"
+    },
+    {
+      "hash": "e54fb8f",
+      "fullHash": "e54fb8f1f7766897110a1f6c053f5acacc73f774",
+      "date": "2026-12-04",
+      "subject": "docs(rules): kamu IK ve stratejik yonetim mevzuat rolu"
+    },
+    {
+      "hash": "e3a25b8",
+      "fullHash": "e3a25b8b768c316d95f861918e08294ffa85920c",
+      "date": "2026-12-04",
+      "subject": "feat(mobil): Capacitor Android/iOS kabugu, ikonlar ve Codemagic iOS tarifi"
+    },
+    {
+      "hash": "da27d3f",
+      "fullHash": "da27d3f9cd2bafa7020f097c89211a7dde190244",
+      "date": "2026-12-04",
+      "subject": "fix(68b): PGS toplam gun duzenleme, bos ogrenim gizle, PDF numarali satir"
+    },
+    {
+      "hash": "4f4c157",
+      "fullHash": "4f4c15719dea41c2b787231df984a5892e21d9a2",
+      "date": "2026-12-04",
+      "subject": "fix(68b): onizlemeyi tam genislige al; sureye toplam gun ekle"
+    },
+    {
+      "hash": "c222b49",
+      "fullHash": "c222b49356efdadd44786dcd38700fe92783bcfa",
+      "date": "2026-12-04",
+      "subject": "feat(68b): PGS/elle giris, ogrenim merdiveni ve hedef kadro bandi"
+    },
     {
       "hash": "69b2a4c",
       "fullHash": "69b2a4c965c9a8988d897f589ef4687d05b76ee7",
@@ -27,222 +243,6 @@ export const gelistirmelerData: GelistirmelerData = {
       "fullHash": "1e9a8589397d15bc996d955db898cf43d56b3a14",
       "date": "2026-12-04",
       "subject": "fix(bildirim): 68/B PDF imza, dugme rengi ve askerlik metni"
-    },
-    {
-      "hash": "8e0d81f",
-      "fullHash": "8e0d81f2993ff8045c4b3516671a000c98db24e1",
-      "date": "2026-12-03",
-      "subject": "feat(bildirim): Kadro Derecesine Sayılan Süre (68/B)"
-    },
-    {
-      "hash": "75abb7c",
-      "fullHash": "75abb7cced84e62ca146edade6025e891c545e33",
-      "date": "2026-12-03",
-      "subject": "fix(ogrenim): liste tipine YOK alanlarini ekle"
-    },
-    {
-      "hash": "2dba4f6",
-      "fullHash": "2dba4f6cc6ea731595dc3882259c6cb1c62c1711",
-      "date": "2026-12-03",
-      "subject": "feat(ogrenim): YOK katalogu, bildirim yeni/duzenle ve esleme"
-    },
-    {
-      "hash": "4bf9069",
-      "fullHash": "4bf9069d4d9a681682cfad9c2f14eca484500134",
-      "date": "2026-12-03",
-      "subject": "feat(terfi): tarihce tablosunu onizleme sutunlariyla hizala"
-    },
-    {
-      "hash": "49b5be7",
-      "fullHash": "49b5be7f49fb54a372bfdded35b1b62b1e0c933b",
-      "date": "2026-12-03",
-      "subject": "fix(terfi): iyi hal sonraki-yil hayalet satirlari; ADABEL UI"
-    },
-    {
-      "hash": "7afb899",
-      "fullHash": "7afb899ed4eda153f40f94dcfa54fe4eac0f5177",
-      "date": "2026-12-02",
-      "subject": "feat(adabel): toplu guncelleme ekrani (hakedis/gorev + baslik ekle)"
-    },
-    {
-      "hash": "6024f3d",
-      "fullHash": "6024f3d535c457b0300a969097d3e75b16c4933a",
-      "date": "2026-12-02",
-      "subject": "fix(aile): cocuklar_json baslik yazimi Json tipini dondursun"
-    },
-    {
-      "hash": "d0bf7d5",
-      "fullHash": "d0bf7d5ae832a47673750e1cfc02917a5edb863c",
-      "date": "2026-12-02",
-      "subject": "feat(personel): yeni personelde sicil no yalnizca rakam"
-    },
-    {
-      "hash": "abb7b89",
-      "fullHash": "abb7b897b3034354ff1f4d2c0391274c373a70e1",
-      "date": "2026-12-02",
-      "subject": "feat(personel): baslik yazimini yazarken anlik uygula"
-    },
-    {
-      "hash": "237cf22",
-      "fullHash": "237cf22c33b594e5c68e36a169fe84ee7b28e6a5",
-      "date": "2026-12-02",
-      "subject": "feat(personel): secili metin alanlarinda Turkce baslik yazimi"
-    },
-    {
-      "hash": "5419295",
-      "fullHash": "54192950ac53f5dae73d8b27fe9070c1cc6c736c",
-      "date": "2026-12-02",
-      "subject": "chore: vercel deploy tetikle (47e3026)"
-    },
-    {
-      "hash": "47e3026",
-      "fullHash": "47e30264086a38c4601f4e9f82af4a2099b82f3c",
-      "date": "2026-12-02",
-      "subject": "feat(personel): askerlik memur filtresi, kadro kidem yili <=9"
-    },
-    {
-      "hash": "1c7c559",
-      "fullHash": "1c7c55924daf621fb2312825a1b91f8be494f294",
-      "date": "2026-12-01",
-      "subject": "fix(askerlik): toplu guncellemede yalniz tamamlanan satirlari kaydet"
-    },
-    {
-      "hash": "172bca7",
-      "fullHash": "172bca7ea0b1a7f3374a8c1b5e1a473d5abe302d",
-      "date": "2026-12-01",
-      "subject": "fix(askerlik): tarihleri dogum tarihi gibi standart type=date yap"
-    },
-    {
-      "hash": "0022cf6",
-      "fullHash": "0022cf6a54ec25a8971986cdc5a7077ab1f8de39",
-      "date": "2026-12-01",
-      "subject": "fix(askerlik): tarih imlec kaybi ve input sinifi duzeltmesi"
-    },
-    {
-      "hash": "5a22581",
-      "fullHash": "5a22581a14c5f8b43288f9ee01999a02b837918b",
-      "date": "2026-12-01",
-      "subject": "fix(askerlik): BT/TT tarihlerini dogum tarihi gibi type=date yap"
-    },
-    {
-      "hash": "15c15b3",
-      "fullHash": "15c15b3bcbf575e41df5f10624269fecfa4fd9bd",
-      "date": "2026-12-01",
-      "subject": "feat(askerlik): Bedelli durumu ve tarih yil girisi duzeltmesi"
-    },
-    {
-      "hash": "2c3dce5",
-      "fullHash": "2c3dce59b6997f022fa4a72d0703a62e1e2011fc",
-      "date": "2026-12-01",
-      "subject": "fix(adabel): Gorev Ekle ic kaydirma cubugunu kaldir"
-    },
-    {
-      "hash": "0e28d91",
-      "fullHash": "0e28d91e692172b1d1e69a991daed8a690444546",
-      "date": "2026-12-01",
-      "subject": "fix(ui): ADABEL formlari genis layout, maliyet tanim dugmeleri"
-    },
-    {
-      "hash": "0582d5f",
-      "fullHash": "0582d5f693722197825672105860996a2aefeabc",
-      "date": "2026-12-01",
-      "subject": "feat: gorev ekle yerleske kalibi, kadro derece ayri alan, askerlik TCKN"
-    },
-    {
-      "hash": "c4843fb",
-      "fullHash": "c4843fb2c7899572f17f10a09270ef36a3e35c86",
-      "date": "2026-12-01",
-      "subject": "feat(adabel): Gorev Tanimlari tam sayfa toplu ekleme ve liste temizligi"
-    },
-    {
-      "hash": "1724256",
-      "fullHash": "17242567024f6f4674d4f648e93165bc430b874b",
-      "date": "2026-12-01",
-      "subject": "feat(adabel): Gorev Tanimlari ve Hakedis Mudurlugu"
-    },
-    {
-      "hash": "629fd91",
-      "fullHash": "629fd91e5b935b07878fa9c3eead689595530638",
-      "date": "2026-12-01",
-      "subject": "fix(yetkilendirme): adabel_yonetici icin dis_denetci_check genislet"
-    },
-    {
-      "hash": "1c5a80f",
-      "fullHash": "1c5a80f18b9402a7262a94ce1b14c9ebed1e9350",
-      "date": "2026-12-01",
-      "subject": "feat(adabel): ADABEL Surec Yonetimi modulu ve adabel_yonetici rolu"
-    },
-    {
-      "hash": "4618635",
-      "fullHash": "461863581501eeba5624d0c73f21ce5b159fc6cc",
-      "date": "2026-12-01",
-      "subject": "fix(sms): ADABEL personelini SMS listesine ve gonderime dahil et"
-    },
-    {
-      "hash": "4acd85a",
-      "fullHash": "4acd85a4654b3f8db49f035292bee9e11147cda9",
-      "date": "2026-12-01",
-      "subject": "fix(sms): aktif ve telefonu olan tum personeli listele"
-    },
-    {
-      "hash": "b3e3135",
-      "fullHash": "b3e3135a38437ecea846535c4c3569147ce926ec",
-      "date": "2026-12-01",
-      "subject": "fix(build): SDS alanlari ve gorevlendirme/kadro derece tip hatalari"
-    },
-    {
-      "hash": "374acde",
-      "fullHash": "374acde26e3463efda14b142486c5777b7636a5d",
-      "date": "2026-12-01",
-      "subject": "feat(personel,bildirim): askerlik/kadro derece gecici menu ve Gorevlendirme Bildirimi"
-    },
-    {
-      "hash": "d31bc22",
-      "fullHash": "d31bc227aa6c89ecd15f9dc35d55b4001243421b",
-      "date": "2026-12-01",
-      "subject": "fix(ph): Goruntule Excel'inde ogrenim/askerlik ve form duzeni"
-    },
-    {
-      "hash": "0e2bf43",
-      "fullHash": "0e2bf434eb1d0fd9ed4ea7b3e98b82aeca7fa9c9",
-      "date": "2026-11-30",
-      "subject": "feat(ph,adabel): Atanma tipi, hareket formu ve ADABEL Gorev Bilgileri"
-    },
-    {
-      "hash": "d8327f3",
-      "fullHash": "d8327f38e12122d326e1b7dca8e3760e05709f07",
-      "date": "2026-11-30",
-      "subject": "feat(pp): eko program maliyeti ve Program Geneli Eko mudurluk/kod"
-    },
-    {
-      "hash": "70741df",
-      "fullHash": "70741dfa1de2d5d46cffb273cc15bcf1ebc9d372",
-      "date": "2026-11-30",
-      "subject": "feat(pp): Program Geneli Ekonomik Sınıflandırma Tablosu ekle"
-    },
-    {
-      "hash": "58fa590",
-      "fullHash": "58fa590d656e76386c8351efc6733976f37efaec",
-      "date": "2026-11-30",
-      "subject": "fix(pp): faaliyet maliyet TOPLAM satırı ve İdare Adı düzeltmesi"
-    },
-    {
-      "hash": "db63ec7",
-      "fullHash": "db63ec7584b0a60f51875889c35f416a5f59eadc",
-      "date": "2026-11-30",
-      "subject": "feat(pp): Belediye Geneli sıralama ve Müdürlük PP düzeni"
-    },
-    {
-      "hash": "b91b4b5",
-      "fullHash": "b91b4b5238443bb5b372852b901aac141cdd6838",
-      "date": "2026-11-30",
-      "subject": "fix(pp): mudurluk PP BÜTÇE’yi gösterge ödeneğine bağla"
-    },
-    {
-      "hash": "934fb20",
-      "fullHash": "934fb2084da1cc305b846ff9da6e526b6afbaac6",
-      "date": "2026-11-30",
-      "subject": "feat(pp): Program Geneli Maliyet Raporu ekle"
     }
   ]
 }
