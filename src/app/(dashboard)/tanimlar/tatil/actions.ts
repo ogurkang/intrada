@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { requireTanimlarYazma } from '@/lib/tanimlar-yazma-guard'
 import { writeTanimAuditLogSafe } from '@/lib/personel-audit'
 import { tanimTatilAuditSnapshot } from '@/lib/tanim-tatil-audit'
+import { sabitTatilInsertSatirlari } from '@/lib/tatil-sabit-ensure'
 import { tatilYapisiHesapla } from '@/lib/tatil-yapisi'
 
 const SAYFA = '/tanimlar/tatil'
@@ -123,4 +124,39 @@ export async function tatilToggleDurum(id: number, mevcutDurum: boolean): Promis
 
   revalidatePath(SAYFA)
   return {}
+}
+
+/**
+ * Sabit tatilleri (resmi bayram vb.) hedef yıllara DB satırı olarak kopyalar.
+ * Yıllık/dini tatiller kopyalanmaz. Idempotent: aynı ad+ay-gün varsa atlar.
+ * Sayfa yüklenirken çağrılır; yazma yetkisi şartı yok (sistem bakımı).
+ */
+export async function ensureSabitTatillerForYillar(
+  yillar: number[],
+): Promise<{ eklendi: number; hata?: string }> {
+  const hedefler = Array.from(
+    new Set(yillar.filter(y => Number.isFinite(y) && y >= 2000 && y <= 2100)),
+  ).sort((a, b) => a - b)
+  if (hedefler.length === 0) return { eklendi: 0 }
+
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('tanim_izin_tatil')
+    .select('tatil_adi, tatil_turu, tatil_yapisi, tatil_baslangici, tatil_bitisi, durum')
+
+  if (error) return { eklendi: 0, hata: error.message }
+
+  const kayitlar = data ?? []
+  const eklenecek = hedefler.flatMap(y => sabitTatilInsertSatirlari(kayitlar, y))
+  if (eklenecek.length === 0) return { eklendi: 0 }
+
+  const { data: inserted, error: insertErr } = await supabase
+    .from('tanim_izin_tatil')
+    .insert(eklenecek)
+    .select('id')
+
+  if (insertErr) return { eklendi: 0, hata: insertErr.message }
+
+  revalidatePath(SAYFA)
+  return { eklendi: inserted?.length ?? eklenecek.length }
 }

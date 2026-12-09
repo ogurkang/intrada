@@ -209,7 +209,6 @@ function TatilClientIc({ data, auditLoglarByRefId = {}, tatilTurSecenekleri, onA
           <Th hiza="center" className="w-20">
             Süre
           </Th>
-          <Th className="w-32">Tatil Yapısı</Th>
           <SiralanabilirTh
             hiza="center"
             className="w-24"

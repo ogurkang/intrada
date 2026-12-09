@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
 import TatilClient from '@/components/tanimlar/TatilClient'
-import { tatilEkle, tatilGuncelle, tatilToggleDurum } from './actions'
+import { ensureSabitTatillerForYillar, tatilEkle, tatilGuncelle, tatilToggleDurum } from './actions'
 import type { Tables } from '@/types/database'
 
 type Tatil = Tables<'tanim_izin_tatil'>
@@ -31,6 +31,9 @@ function tatilTurSecenekleriOlustur(tatiller: Tatil[], turKayitlari: TatilTur[])
 
 export default async function TatilPage() {
   const supabase = await createClient()
+  const buYil = new Date().getFullYear()
+  const ensure = await ensureSabitTatillerForYillar([buYil - 1, buYil, buYil + 1])
+
   const [{ data, error }, { data: turData, error: turErr }] = await Promise.all([
     supabase.from('tanim_izin_tatil').select('*').order('tatil_baslangici', { ascending: false }),
     supabase.from('tanim_izin_tatil_tur').select('*'),
@@ -44,6 +47,11 @@ export default async function TatilPage() {
   return (
     <>
       {error && <div className="mb-4 bg-red-50 border border-red-200 text-red-700 rounded-lg p-4 text-sm">Veri yüklenirken hata: {error.message}</div>}
+      {ensure.hata && (
+        <div className="mb-4 bg-amber-50 border border-amber-200 text-amber-900 rounded-lg p-4 text-sm">
+          Sabit tatiller yeni yıla kopyalanırken uyarı: {ensure.hata}
+        </div>
+      )}
       {turErr && (
         <div className="mb-4 bg-amber-50 border border-amber-200 text-amber-900 rounded-lg p-4 text-sm">
           Tatil türleri yüklenirken uyarı: {turErr.message}. Tür listesi boş olabilir;{' '}
