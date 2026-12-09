@@ -149,7 +149,7 @@ export default function YetkilendirmeClient({
     const o: Record<string, Draft> = {}
     for (const s of satirlar) o[s.sicil_no] = baslangicDraft(s.profil)
     return o
-  }, [veriImza, satirlar])
+  }, [satirlar])
 
   const [draftOverrides, setDraftOverrides] = useState<Record<string, Draft>>({})
   const [sonVeriImza, setSonVeriImza] = useState(veriImza)
@@ -304,7 +304,7 @@ export default function YetkilendirmeClient({
       else profilsiz.push(s.sicil_no)
     }
     return { kaydedilebilir, profilsiz }
-  }, [satirlar, draft, sonVeriImza])
+  }, [satirlar, draft])
 
   const degisenSiciller = useMemo(
     () => new Set(degisenler.kaydedilebilir.map(x => x.sicil).concat(degisenler.profilsiz)),

@@ -275,7 +275,6 @@ export async function appProfilOlustur(_prev: unknown, formData: FormData): Prom
   if (rol !== 'admin' && rol !== 'kullanici' && rol !== 'adabel_yonetici') return { hata: 'Geçersiz rol.' }
 
   let authUserId: string | null = null
-  let calisanVarMi = false
   let calisanTemel:
     | {
         ad_soyad: string
@@ -307,7 +306,6 @@ export async function appProfilOlustur(_prev: unknown, formData: FormData): Prom
 
     if (calErr) return { hata: calErr.message }
     if (firmaErr) return { hata: firmaErr.message }
-    calisanVarMi = Boolean(cal)
     calisanTemel = cal
       ? {
           ad_soyad: cal.ad_soyad,
