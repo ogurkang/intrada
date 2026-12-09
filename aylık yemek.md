@@ -124,8 +124,20 @@ Ayrıntılı kurallar için → **`statu-bazli-ayy.md`**
 | Statü | Kural özeti |
 |-------|-------------|
 | `Aylıksız İzin` | Dönemle örtüşen çalışma günü = IZ; K = YG − IZ |
-| `Yarı Zamanlı` | base_IZ = ⌈YG/2⌉; extra_IZ izin hareketlerinden; K = YG − total_IZ |
+| `Yarı Zamanlı` (Ekim 2026+) | `YG_eff = ⌈örtüşen_gün/2⌉`; `K = max(0, YG_eff − IZ − OD)`; aşım `max(0, IZ − YG_eff)` sicil OD → sonraki dönem; dönem `SD = max(0, IZ+OD−YG_eff)` |
+| `Yarı Zamanlı` (Ekim 2026 öncesi) | `base_IZ = ⌈YG/2⌉` (açıkta küsürat); extra_IZ izinlerden; `K = YG − total_IZ` |
 | `Geçici Görevlendirme` (yemek hakkı hayır) | GG süresi K'ya katkı sağlamaz; K = max(0, YG − GG_gun − IZ) |
+
+### Yarı zamanlı YG_eff (Ekim 2026 dönemi ve sonrası; dönem başı ≥ 2026-09-15)
+
+- Geçerlilik: dönem `baslangic_tarihi >= 2026-09-15` (Ekim 2026 dönem başı; açık/kapalı fark etmez).
+- Amaç: yarı zamanlı (20/40 saat) personelde yemekli gün hakkını yarım almak.
+- Formül: `YG_eff = ⌈dönemle_örtüşen_çalışma_günü / 2⌉` (ör. 22 → 11, 21 → 11).
+- İzin hareketleri tam gün olarak `YG_eff` kapasitesine yazılır; sentetik `base_IZ` satırı **üretilmez**.
+- Kapasite aşımı `max(0, IZ − YG_eff)` **sicil** `prevYariZamanliOd` ile sonraki döneme `OD` olur (izin satırına yazılmaz; aksi IZ şişer).
+- Sonraki dönemde `K = max(0, YG_eff − IZ − OD)`, `SD = max(0, IZ + OD − YG_eff)` (Fatma: Ekim 15→11+SD4; Kasım OD4+10=14→SD3).
+- Eşik: dönem başı ≥ `2026-09-15` (Intrada Ekim dönemi 15 Eylül’de başlar).
+- Kod: `ayy-hesap.ts` → `AYY_YARI_ZAMANLI_YG_EFF_BASLANGIC`, `ayyYariZamanliYgEff`.
 
 ---
 

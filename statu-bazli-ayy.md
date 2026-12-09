@@ -41,26 +41,42 @@ Bu belgede bu personelin hesap kuralları tanımlanmıştır.
 ### Koşul
 `calisan.gorev_turu = 'Yarı Zamanlı'`
 
-### Hesap kuralı
+### Ekim 2026+ (`baslangic_tarihi >= 2026-09-15`, açık/kapalı fark etmez)
+
 | Adım | Formül |
 |------|--------|
-| Taban kesinti | `base_IZ = ⌈YG / 2⌉` (küsürat her zaman yukarı yuvarlanır) |
-| İzin hareketi | `extra_IZ = izin_hareketleri`'nden normal AYY kuralıyla hesaplanan gün |
+| Yemekli gün | `YG_eff = ⌈örtüşen_çalışma_günü / 2⌉` |
+| İzin | `IZ = izin_hareketleri` (tam gün; sentetik base yok) |
+| Yemek alacağı | `K = max(0, YG_eff − IZ − OD)` |
+| Aşım | `max(0, IZ − YG_eff)` → sicil OD haritası → sonraki «Önceki Dönemden»; dönem içinde `SD = max(0, IZ + OD − YG_eff)` |
+
+#### Örnekler (Ekim 2026+)
+| Dönem YG | YG_eff | İzin | K | SD (aşım) |
+|----------|--------|------|---|-----------|
+| 22 | 11 | 0 | 11 | 0 |
+| 21 | 11 | 0 | 11 | 0 |
+| 22 | 11 | 15 | 0 | 4 |
+| 11 (OD=4 + izin 10) | 11 | 14 | 0 | 3 |
+
+### Ekim 2026 öncesi (eski kural)
+
+| Adım | Formül |
+|------|--------|
+| Taban kesinti | `base_IZ = ⌈YG / 2⌉` (açık dönemde küsüratlı `/2`) |
+| İzin hareketi | `extra_IZ = izin_hareketleri` |
 | Toplam kesinti | `total_IZ = base_IZ + extra_IZ` |
 | Yemek alacağı | `K = max(0, YG − total_IZ)` |
 
-### Örnekler
+#### Örnekler (eski)
 | YG | Ek izin | base_IZ | total_IZ | K |
 |----|---------|---------|----------|---|
 | 22 | 0 | 11 | 11 | 11 |
 | 21 | 0 | 11 | 11 | 10 |
-| 21 | 3 | 11 | 14 | 7 |
-| 20 | 5 | 10 | 15 | 5 |
 
 ### Notlar
-- `gorev_turu_bitis_tarihi` dönem içindeyse: bitiş tarihine kadar YZY kuralı, sonrasında normal kural.
+- `gorev_turu_bitis_tarihi` dönem içindeyse örtüşen gün kısmi alınır; `YG_eff` buna göre hesaplanır.
 - İzin hareketleri (rapor, yıllık vb.) ayrıca işlenmeye devam eder.
-- `base_IZ` sira_no'su: `SYN_YZM_{sicil_no}` (sentetik, havuz filtrelerine tabi değil).
+- Eski kuralda `base_IZ` sira_no: `SYN_YZM_{sicil_no}`. Yeni kuralda izinsiz yarı zamanlı için aynı sira ile `IZ=0, K=YG_eff` satırı üretilebilir.
 
 ---
 
