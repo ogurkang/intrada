@@ -1,13 +1,23 @@
 'use client'
 
 import Image from 'next/image'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 
 const STORAGE_KEY = 'intrada.login.duyuru.dismissed'
 const IMAGE_SRC = '/branding/lansman-duyuru.png'
+const DUYURU_EVENT = 'intrada-login-duyuru-degisti'
 
-function baslangicAcikMi(): boolean {
-  if (typeof window === 'undefined') return false
+function aboneOl(onStoreChange: () => void) {
+  if (typeof window === 'undefined') return () => {}
+  window.addEventListener('storage', onStoreChange)
+  window.addEventListener(DUYURU_EVENT, onStoreChange)
+  return () => {
+    window.removeEventListener('storage', onStoreChange)
+    window.removeEventListener(DUYURU_EVENT, onStoreChange)
+  }
+}
+
+function storageAcikMi(): boolean {
   try {
     return localStorage.getItem(STORAGE_KEY) !== '1'
   } catch {
@@ -16,18 +26,22 @@ function baslangicAcikMi(): boolean {
 }
 
 export function LoginDuyuruModal() {
-  const [open, setOpen] = useState(baslangicAcikMi)
+  // Sunucu ve ilk hidrasyon: kapalı. Tarayıcıda localStorage okununca açılabilir.
+  const storageAcik = useSyncExternalStore(aboneOl, storageAcikMi, () => false)
+  const [oturumdaKapandi, setOturumdaKapandi] = useState(false)
   const [dontShowAgain, setDontShowAgain] = useState(false)
+  const open = storageAcik && !oturumdaKapandi
 
   const close = useCallback(() => {
-    if (dontShowAgain && typeof window !== 'undefined') {
+    if (dontShowAgain) {
       try {
         localStorage.setItem(STORAGE_KEY, '1')
       } catch {
         /* ignore */
       }
+      window.dispatchEvent(new Event(DUYURU_EVENT))
     }
-    setOpen(false)
+    setOturumdaKapandi(true)
   }, [dontShowAgain])
 
   useEffect(() => {
@@ -88,7 +102,7 @@ export function LoginDuyuruModal() {
           <input
             type="checkbox"
             checked={dontShowAgain}
-            onChange={(e) => setDontShowAgain(e.target.checked)}
+            onChange={e => setDontShowAgain(e.target.checked)}
             className="h-4 w-4 rounded border-slate-400 text-slate-800 focus:ring-slate-700"
           />
           Bir daha gösterme
