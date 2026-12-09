@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import {
   AramaKutusu,
   BosListeCta,
@@ -27,12 +28,16 @@ import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import { personelDetayHref } from '@/lib/personel-link'
 import { trNormalize } from '@/lib/turkce-search'
 import {
+  askerlikAuditDegerGoster,
+  askerlikAuditDiffSatirlari,
+  askerlikListeOzet,
   askerlikSecenekleriCinsiyet,
   askerlikSuresiMetni,
   askerlikTarihGoster,
 } from '@/lib/askerlik-suresi'
 import type { AskerlikSureSatir } from '@/lib/askerlik-sureleri-data'
 import type { AskerlikSureKayit } from '@/app/(dashboard)/personel/askerlik-sureleri/actions'
+import type { Tables } from '@/types/database'
 
 type FormDeger = {
   askerlik_durumu: string
@@ -42,6 +47,7 @@ type FormDeger = {
 
 interface Props {
   data: AskerlikSureSatir[]
+  auditLoglarByRefId?: Record<string, Tables<'personel_audit_log'>[]>
   onSatirKaydet: (sicil_no: string, fd: FormData) => Promise<{ hata?: string }>
   onTopluKaydet: (satirlar: AskerlikSureKayit[]) => Promise<{ hata?: string; kaydedilen?: number }>
 }
@@ -116,9 +122,8 @@ function AskerlikAlanlar({
           <label className="text-xs text-slate-600 min-w-[12rem]">
             Başlama Tarihi
             <input
-              key={`${p.sicil_no}-bt-${v.askerlik_durumu}`}
               type="date"
-              defaultValue={v.askerlik_baslama_tarihi || ''}
+              value={v.askerlik_baslama_tarihi || ''}
               disabled={disabled}
               onChange={e => onPatch({ askerlik_baslama_tarihi: e.target.value })}
               className={`mt-1 ${tarihInputCls}`}
@@ -127,9 +132,8 @@ function AskerlikAlanlar({
           <label className="text-xs text-slate-600 min-w-[12rem]">
             Terhis Tarihi
             <input
-              key={`${p.sicil_no}-tt-${v.askerlik_durumu}`}
               type="date"
-              defaultValue={v.askerlik_terhis_tarihi || ''}
+              value={v.askerlik_terhis_tarihi || ''}
               disabled={disabled}
               onChange={e => onPatch({ askerlik_terhis_tarihi: e.target.value })}
               className={`mt-1 ${tarihInputCls}`}
@@ -142,7 +146,12 @@ function AskerlikAlanlar({
   )
 }
 
-export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKaydet }: Props) {
+export default function AskerlikSureleriClient({
+  data,
+  auditLoglarByRefId = {},
+  onSatirKaydet,
+  onTopluKaydet,
+}: Props) {
   const router = useRouter()
   const [sekme, setSekme] = useState<'liste' | 'toplu'>('liste')
   const [arama, setArama] = useState('')
@@ -157,6 +166,8 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
   const [yon, setYon] = useState<SiralamaYon>('asc')
   const [sayfa, setSayfa] = useState(1)
   const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
+  const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
+  const gecmisLoglar = gecmisRefId ? auditLoglarByRefId[gecmisRefId] ?? [] : []
 
   useListeOtomatikYenile(router, { duraklat: duzenlenenSicil != null })
 
@@ -199,8 +210,15 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
   function excelIndir() {
     listeCsvIndir(
       'askerlik-sureleri',
-      ['Sicil', 'Ad Soyad', 'TCKN', 'Askerlik Durumu'],
-      sirali.map(p => [p.sicil_no, p.ad_soyad, String(p.tckn ?? ''), p.askerlik_durumu ?? '']),
+      ['Sicil', 'Ad Soyad', 'TCKN', 'Askerlik', 'Başlama', 'Terhis'],
+      sirali.map(p => [
+        p.sicil_no,
+        p.ad_soyad,
+        String(p.tckn ?? ''),
+        p.askerlik_durumu ?? '',
+        (p.askerlik_baslama_tarihi ?? '').toString().slice(0, 10),
+        (p.askerlik_terhis_tarihi ?? '').toString().slice(0, 10),
+      ]),
     )
   }
 
@@ -306,7 +324,7 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
     <div className="space-y-4">
       <SayfaBasligi
         baslik="Askerlik Süreleri"
-        aciklama="Aktif memur personel — geçici veri girişi ekranı. Toplam kayıt sayısı listelenir."
+        aciklama="Askerlik bilgisi eksik aktif memurlar — kaydedilenler listeden düşer; liste bitince menü kaybolur."
       >
         <GeriDugmesi hedef="Çalışanlar" href="/personel" />
         <ExcelDugmesi onClick={excelIndir} />
@@ -388,12 +406,21 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
                             onPatch={patch => setDeger(p.sicil_no, 'inline', patch)}
                           />
                         ) : (
-                          <span className="text-slate-600">
-                            {p.askerlik_durumu || '—'}
-                            {askerlikTarihGoster(p.askerlik_durumu) && (
-                              <span className="text-slate-400 text-xs ml-2">Başlama/Terhis tarihi eksik</span>
-                            )}
-                          </span>
+                          (() => {
+                            const ozet = askerlikListeOzet(
+                              p.askerlik_durumu,
+                              p.askerlik_baslama_tarihi,
+                              p.askerlik_terhis_tarihi,
+                            )
+                            return (
+                              <span className="text-slate-600">
+                                {ozet.metin}
+                                {ozet.eksik && ozet.metin !== '—' ? (
+                                  <span className="text-amber-700 text-xs ml-2">Başlama/Terhis tarihi eksik</span>
+                                ) : null}
+                              </span>
+                            )
+                          })()
                         )}
                       </td>
                       {duz ? (
@@ -425,7 +452,11 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
                         </td>
                       ) : (
                         <IslemlerHucresi
-                          gecmis={{ sayi: 0, onClick: () => undefined }}
+                          gecmis={{
+                            sayi: (auditLoglarByRefId[p.sicil_no] ?? []).length,
+                            onClick: () => setGecmisRefId(p.sicil_no),
+                            title: 'İşlem geçmişi',
+                          }}
                           duzenle={{
                             onClick: () => {
                               setHata(null)
@@ -507,6 +538,16 @@ export default function AskerlikSureleriClient({ data, onSatirKaydet, onTopluKay
           </div>
         </div>
       )}
+
+      <AuditGecmisPanel
+        acik={gecmisRefId != null}
+        onKapat={() => setGecmisRefId(null)}
+        auditLoglar={gecmisLoglar}
+        baslik="Askerlik Değişiklik Geçmişi"
+        aciklama="Bu ekrandan veya personel kartından yapılan askerlik alanı değişiklikleri."
+        diffSatirlari={askerlikAuditDiffSatirlari}
+        degerGoster={askerlikAuditDegerGoster}
+      />
     </div>
   )
 }

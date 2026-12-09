@@ -3,12 +3,20 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import AskerlikSureleriClient from '@/components/personel/AskerlikSureleriClient'
 import { yukleAskerlikSureleriBekleyenler } from '@/lib/askerlik-sureleri-data'
+import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
 import { askerlikSureleriSatirKaydet, askerlikSureleriTopluKaydet } from './actions'
 
 export default async function AskerlikSureleriPage() {
   const supabase = await createClient()
   const data = await yukleAskerlikSureleriBekleyenler(supabase)
   if (!data.length) redirect('/personel')
+
+  const auditLoglarByRefId = await loadAuditLoglarGroupedByRefId(
+    supabase,
+    'calisan',
+    data.map(r => r.sicil_no),
+    'kişisel bilgiler',
+  )
 
   return (
     <div>
@@ -22,6 +30,7 @@ export default async function AskerlikSureleriPage() {
 
       <AskerlikSureleriClient
         data={data}
+        auditLoglarByRefId={auditLoglarByRefId}
         onSatirKaydet={askerlikSureleriSatirKaydet}
         onTopluKaydet={askerlikSureleriTopluKaydet}
       />

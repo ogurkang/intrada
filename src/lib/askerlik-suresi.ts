@@ -83,6 +83,54 @@ function tarihKisa(s: string | null | undefined): string {
  * Varsayılan: «Başlama Tarihi / Terhis Tarihi».
  * `kisaltma: true` → yalnızca Personel Hareketleri Excel’inde «BT: / TT:».
  */
+/** Liste hücresi: durum + tarihler/süre veya gerçekten eksikse uyarı. */
+export function askerlikListeOzet(
+  durum: string | null | undefined,
+  baslama?: string | null,
+  terhis?: string | null,
+): { metin: string; eksik: boolean } {
+  const d = String(durum ?? '').trim()
+  if (!d || d === '—') return { metin: '—', eksik: true }
+  if (!askerlikTarihGoster(d)) return { metin: d, eksik: false }
+  const bas = String(baslama ?? '').trim().slice(0, 10)
+  const ter = String(terhis ?? '').trim().slice(0, 10)
+  if (!bas || !ter) return { metin: d, eksik: true }
+  return {
+    metin: askerlikDurumuGoster(d, bas, ter, { sureParantez: true }),
+    eksik: false,
+  }
+}
+
+const ASKERLIK_AUDIT_ETIKET: Record<string, string> = {
+  askerlik_durumu: 'Askerlik durumu',
+  askerlik_baslama_tarihi: 'Askerlik başlama',
+  askerlik_terhis_tarihi: 'Askerlik terhis',
+}
+
+export function askerlikAuditDiffSatirlari(onceki: unknown, sonraki: unknown) {
+  const o = (onceki && typeof onceki === 'object' ? onceki : {}) as Record<string, unknown>
+  const s = (sonraki && typeof sonraki === 'object' ? sonraki : {}) as Record<string, unknown>
+  const alanlar = new Set([...Object.keys(o), ...Object.keys(s)])
+  const out: { alan: string; etiket: string; onceki: unknown; sonraki: unknown }[] = []
+  for (const alan of alanlar) {
+    const etiket = ASKERLIK_AUDIT_ETIKET[alan] ?? alan
+    const eski = o[alan] ?? null
+    const yeni = s[alan] ?? null
+    const norm = (v: unknown) => (v == null ? '' : String(v).trim())
+    if (norm(eski) === norm(yeni)) continue
+    out.push({ alan, etiket, onceki: eski, sonraki: yeni })
+  }
+  return out.sort((a, b) => a.etiket.localeCompare(b.etiket, 'tr'))
+}
+
+export function askerlikAuditDegerGoster(_alan: string, deger: unknown): string {
+  if (deger == null || deger === '') return '—'
+  const t = String(deger).trim()
+  const m = t.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (m) return `${m[3]}.${m[2]}.${m[1]}`
+  return t
+}
+
 export function askerlikDurumuGoster(
   durum: string | null | undefined,
   baslama?: string | null,

@@ -23,8 +23,8 @@ export type AskerlikSureSatir = {
 }
 
 /**
- * Eski «yalnızca eksik» kuralı (başka yerler için).
- * Bu geçici ekranın listesi artık tüm aktif memurları gösterir (tarihi dolu olanlar dahil).
+ * Listeye alınacak mı? Durum yoksa veya tarih gereken durumlarda BT/TT eksikse bekler.
+ * Muaf (tarih gerekmez) ve BT+TT dolu kayıtlar listeden düşer.
  */
 export function askerlikSureBekliyor(p: {
   cinsiyet?: string | null
@@ -54,7 +54,7 @@ function memurMu(rawStatu: string | null | undefined, etiket: string): boolean {
   return etiket.trim().toLocaleLowerCase('tr-TR') === 'memur'
 }
 
-/** Aktif memur kadrolu personelin tamamı (askerlik tarihi işlenmiş olanlar dahil). */
+/** Aktif memur kadrolu personelden askerlik bilgisi eksik olanlar (bekleyen backlog). */
 export async function yukleAskerlikSureleriBekleyenler(
   supabase: SupabaseClient<Database>,
 ): Promise<AskerlikSureSatir[]> {
@@ -128,6 +128,7 @@ export async function yukleAskerlikSureleriBekleyenler(
       }
     })
     .filter((x): x is AskerlikSureSatir => x !== null)
+    .filter(askerlikSureBekliyor)
     .sort((a, b) => a.ad_soyad.localeCompare(b.ad_soyad, 'tr'))
 }
 
