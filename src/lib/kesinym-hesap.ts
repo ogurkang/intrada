@@ -121,10 +121,6 @@ export function buildTatilRangesKm(
     })
 }
 
-function isTatil(ms: number, tatiller: TatilRange[]): boolean {
-  return tatiller.some(t => ms >= t.basMs && ms <= t.bitMs)
-}
-
 // ─── Tarih Yardımcıları ───────────────────────────────────────────────────────
 
 function sod(d: Date): number {
@@ -145,32 +141,11 @@ function takvimDahil(basMs: number, bitMs: number): number {
   return Math.floor((bitMs - basMs) / 86_400_000) + 1
 }
 
-/** Tatil dışı hafta içi gün sayısı [basMs, bitMs] dahil */
-function tatilDisiHaftaIci(basMs: number, bitMs: number, tatiller: TatilRange[]): number {
-  if (bitMs < basMs) return 0
-  let cnt = 0
-  const cur = new Date(basMs)
-  while (cur.getTime() <= bitMs) {
-    const day = cur.getDay()
-    const ms  = cur.getTime()
-    if (day !== 0 && day !== 6 && !isTatil(ms, tatiller)) cnt++
-    cur.setDate(cur.getDate() + 1)
-  }
-  return cnt
-}
-
 /** Overlap [a,b] ∩ [c,d] takvim günü */
 function takvimOverlap(aBas: number, aBit: number, bBas: number, bBit: number): number {
   const s = Math.max(aBas, bBas)
   const e = Math.min(aBit, bBit)
   return takvimDahil(s, e)
-}
-
-/** Overlap [a,b] ∩ [c,d] tatil dışı hafta içi */
-function tatilDisiOverlap(aBas: number, aBit: number, bBas: number, bBit: number, tatiller: TatilRange[]): number {
-  const s = Math.max(aBas, bBas)
-  const e = Math.min(aBit, bBit)
-  return tatilDisiHaftaIci(s, e, tatiller)
 }
 
 // ─── İzin Toplam & Kesişim Gün ───────────────────────────────────────────────
@@ -183,18 +158,18 @@ interface GunFns {
 
 const GUN_FNS: Record<KesintimModul, GunFns> = {
   rmy: {
-    toplam:   (s, l, g, _) => g > 0 ? g : takvimDahil(s, l),
-    overlap:  (s, l, pB, pBi, _) => takvimOverlap(s, l, pB, pBi),
+    toplam:   (s, l, g) => g > 0 ? g : takvimDahil(s, l),
+    overlap:  (s, l, pB, pBi) => takvimOverlap(s, l, pB, pBi),
     kapasite: (tg) => Math.min(tg, 30),
   },
   ivy: {
-    toplam:   (s, l, g, _) => g > 0 ? g : takvimDahil(s, l),
-    overlap:  (s, l, pB, pBi, _) => takvimOverlap(s, l, pB, pBi),
+    toplam:   (s, l, g) => g > 0 ? g : takvimDahil(s, l),
+    overlap:  (s, l, pB, pBi) => takvimOverlap(s, l, pB, pBi),
     kapasite: (tg) => Math.min(tg, 30),
   },
   izy: {
-    toplam:   (s, l, g, _) => g > 0 ? g : takvimDahil(s, l),
-    overlap:  (s, l, pB, pBi, _) => takvimOverlap(s, l, pB, pBi),
+    toplam:   (s, l, g) => g > 0 ? g : takvimDahil(s, l),
+    overlap:  (s, l, pB, pBi) => takvimOverlap(s, l, pB, pBi),
     kapasite: (tg) => tg,  // IZY'de 30-gün cap yok
   },
 }
@@ -887,8 +862,6 @@ export function kesintimHesapla(params: KesintimHesapParams): KesintimHesapSonuc
     const isRH = modul === 'izy' && isIzyRhTur(iv.tur)
     const bakiyeBefore  = isRH ? (annualBakiyeBeforeSiraNo.get(siraNo) ?? 0) : 0
     const annualRBValue = isRH ? bakiyeBefore + toplam : 0
-    const deductAmount  = isRH ? 0 : toplam
-
     let prevSD = 0
     let curRow: { OD: number; R: number; RR: number; HR: number; K: number; SD: number; RB: number } | null = null
 
