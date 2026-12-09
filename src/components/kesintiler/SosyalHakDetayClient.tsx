@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useTransition, useMemo } from 'react'
+import { useState, useEffect, useTransition, useMemo, useCallback } from 'react'
 import {
   sosyalHakDetayYukle,
   sosyalHakSecimleriKaydet,
@@ -292,7 +292,7 @@ export default function SosyalHakDetayClient({ donemId }: Props) {
   const [sinirListe, setSinirListe] = useState<YillikIzinSinirSatir[]>([])
   const [sinirAcik, setSinirAcik] = useState(false)
 
-  async function yukle() {
+  const yukle = useCallback(async () => {
     setYukleniyor(true)
     setHata(null)
     const res = await sosyalHakDetayYukle(donemId)
@@ -303,9 +303,9 @@ export default function SosyalHakDetayClient({ donemId }: Props) {
     } else {
       setData(res)
     }
-  }
+  }, [donemId])
 
-  useEffect(() => { yukle() }, [donemId])
+  useEffect(() => { void yukle() }, [yukle])
 
   useEffect(() => {
     let iptal = false
@@ -500,7 +500,6 @@ export default function SosyalHakDetayClient({ donemId }: Props) {
       izyAnnualRhIzinler: undefined,
     })
 
-    const shakBasMs = new Date(shakBasTarihi).setHours(0, 0, 0, 0)
     const shakBitMs = new Date(shakBitTarihi).setHours(23, 59, 59, 999)
     const shakYil   = new Date(shakBasTarihi).getFullYear()
 
