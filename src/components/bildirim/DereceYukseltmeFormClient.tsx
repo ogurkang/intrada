@@ -149,7 +149,7 @@ export default function DereceYukseltmeFormClient({
 
   const onizlemeCtx = secilenSicil ? personelOnizlemeBySicil[secilenSicil] : undefined
   const mudurluk = onizlemeCtx?.mudurluk ?? secilen?.mudurluk ?? null
-  const ogrenimler = onizlemeCtx?.ogrenimler ?? []
+  const ogrenimler = useMemo(() => onizlemeCtx?.ogrenimler ?? [], [onizlemeCtx?.ogrenimler])
 
   const onizleme = useMemo(() => {
     const donemler = satirlar

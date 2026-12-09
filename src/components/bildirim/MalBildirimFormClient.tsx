@@ -696,7 +696,11 @@ export default function MalBildirimFormClient(props: MalBildirimFormClientProps)
 function MalBildirimFormClientInner(props: MalBildirimFormClientProps) {
   const router = useRouter()
   const isCreate = props.mode === 'create'
-  const memurlar = isCreate ? props.memurlar : []
+  const memurlar = useMemo(
+    () => (props.mode === 'create' ? props.memurlar : []),
+    // props.mode create iken liste; edit'te boş dizi sabit referansla tutulur
+    [props],
+  )
   const baslangic = malFormBaslangic(props)
 
   const [sicil, setSicil] = useState(() => {

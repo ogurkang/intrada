@@ -92,7 +92,7 @@ export default function PasaportFormClient({
     [personeller, seciliSicil],
   )
 
-  const kadrolar = secili?.kadrolar ?? []
+  const kadrolar = useMemo(() => secili?.kadrolar ?? [], [secili?.kadrolar])
   const seciliKadro = useMemo(
     () => kadrolar.find(k => k.kadro_id === seciliKadroId) ?? null,
     [kadrolar, seciliKadroId],
