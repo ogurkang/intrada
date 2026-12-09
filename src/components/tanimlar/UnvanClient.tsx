@@ -295,8 +295,6 @@ function UnvanClientIc({ data, auditLoglarByRefId = {}, onAdd, onUpdate, onToggl
       {topluMesaj ? <DurumBandi tur="basari">{topluMesaj}</DurumBandi> : null}
 
       <ListeKarti>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
             <ListeBaslikSatiri>
               <SiraNoTh />
               <Th className="w-20">Kod</Th>
@@ -525,15 +523,13 @@ function UnvanClientIc({ data, auditLoglarByRefId = {}, onAdd, onUpdate, onToggl
                 )
               })}
             </tbody>
-          </table>
-        </div>
-
-        {data.length > 0 && (
-          <div className="px-4 py-3 border-t border-slate-100 text-xs text-slate-400">
-            {arama.trim() ? `${filtreli.length} / ${data.length} kayıt` : `Toplam ${data.length} kayıt`}
-          </div>
-        )}
       </ListeKarti>
+
+      {data.length > 0 ? (
+        <p className="mt-3 text-xs text-slate-400">
+          {arama.trim() ? `${filtreli.length} / ${data.length} kayıt` : `Toplam ${data.length} kayıt`}
+        </p>
+      ) : null}
 
       <Modal
         open={modalAcik}
