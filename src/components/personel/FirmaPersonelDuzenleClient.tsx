@@ -39,7 +39,6 @@ export default function FirmaPersonelDuzenleClient({
   mudurluler,
   gorevTanimlari,
   ogrenimler,
-  ayrilisNedenleri,
   yerleskeHarita,
   sirketYerleskeHarita,
   seciliYerleskeId,

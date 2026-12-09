@@ -10,10 +10,7 @@ import type {
 import { kadroBaslangic, kadroSatirAktifMi } from '@/lib/rapor-statuye-gore-cinsiyet'
 import type { PersonelKonumCtx } from '@/lib/personel-gorev-konum'
 import { personelKonumTipi } from '@/lib/personel-gorev-konum'
-import {
-  mudurlukKonumHaritasi,
-  type MudurlukKonumTanimRow,
-} from '@/lib/mudurluk-konum'
+import { mudurlukKonumHaritasi } from '@/lib/mudurluk-konum'
 import { etkinYerleskeId } from '@/lib/yerleske-adresi'
 import { gorevlendirmeTuruMu } from '@/lib/gorev-bilgileri'
 

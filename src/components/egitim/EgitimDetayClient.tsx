@@ -46,7 +46,6 @@ interface Props {
 }
 
 const KURUMLAR = ['Yüz Yüze', 'Online', 'Hibrit', 'Uzaktan', 'Diğer']
-const TURLER = ['Program', 'Diğer']
 
 function sureFmt(dk: number) {
   if (!dk) return '—'
@@ -58,7 +57,7 @@ function sureFmt(dk: number) {
 // ─── Katılımcı Modal ──────────────────────────────────────────────────────────
 
 function KatilimciModal({
-  egitim, tumPersonel, mevcutSiciller, mudurlukMap,
+  egitim, tumPersonel, mevcutSiciller,
   onKaydet, onKapat,
 }: {
   egitim:        EgitimKaydi

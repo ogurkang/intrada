@@ -29,7 +29,7 @@ async function baglam(): Promise<{ hata: string } | { db: IckDb; yetki: IckYetki
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum bulunamadı. Tekrar giriş yapın.' }
-  const { yetki, hata } = await ickYetkiYukle(supabase, user.id, user.email)
+  const { yetki, hata } = await ickYetkiYukle(supabase, user.id)
   if (hata) return { hata }
   if (!yetki.okuyabilir) return { hata: 'İç kontrol rolünüz tanımlı değil.' }
   return { db: supabase as IckDb, yetki }

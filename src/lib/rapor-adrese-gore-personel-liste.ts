@@ -38,13 +38,6 @@ export interface AdreseGorePersonelListeSatir {
   _statu_siralama: string
 }
 
-function gorevUnvaniGrubu(unvan: string): number {
-  const u = unvan.trim().toLocaleLowerCase('tr-TR')
-  if (u === 'belediye başkanı' || u === 'belediye baskani') return 0
-  if (u.includes('başkan yardımcısı') || u.includes('baskan yardimcisi')) return 1
-  return 2
-}
-
 /** Ekranda tek satırda: açık adres, mahalle, ilçe, il */
 export function adresGosterimMetni(b: PersonelAdresBilgi): string {
   const parcalar: string[] = []

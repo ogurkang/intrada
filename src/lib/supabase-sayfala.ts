@@ -9,7 +9,6 @@ type SorguSonuc<T> = { data: T[] | null; error: { message: string } | null }
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /** Ek filtre / in / is zinciri; `order` ve `range` yardımcının işi. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type SayfalaApply = (q: any) => any
 
 /**

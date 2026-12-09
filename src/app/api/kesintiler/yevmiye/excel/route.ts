@@ -423,7 +423,7 @@ export async function GET(request: NextRequest) {
     if (imzaNamesR != null) merges.push(...imzaMergelerSecili(imzaNamesR, colCount, imzaRoller.length))
 
     let personRowIdx = 7
-    for (const _p of personeller) {
+    for (let i = 0; i < personeller.length; i++) {
       const kodR = personRowIdx
       personRowIdx++
       if (isIscı) {

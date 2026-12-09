@@ -126,11 +126,8 @@ export default async function StratejikPlanVeriGirisPage({
     if (aciklama) qAciklamaMap.set(`${gid}:${q}`, aciklama)
   }
 
-  const altMudMap = new Map<number, string>((altRows ?? []).map(a => [Number((a as { id: number }).id), String((a as { mudurluk?: string }).mudurluk ?? '')]))
-
   const satirlar: StratejikVeriRow[] = (gRows ?? []).map(g => {
     const gid = Number((g as { id: number }).id)
-    const altId = Number((g as { alt_hedef_id: number }).alt_hedef_id)
     const q1 = qMap.get(`${gid}:1`) ?? 0
     const q2 = qMap.get(`${gid}:2`) ?? 0
     const q3 = qMap.get(`${gid}:3`) ?? 0

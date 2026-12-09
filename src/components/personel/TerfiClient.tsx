@@ -168,7 +168,6 @@ export default function TerfiClient({
   kadroSecenekleriBySicil = {},
   onEkle,
   onGuncelle,
-  onSil,
   onTopluKaydet,
   onKadroyaBagla,
   onKapsamDisiYap,
@@ -330,7 +329,6 @@ export default function TerfiClient({
     }))
   }, [sabitSicil, filtreli, memurlar, arama, tasinirGoreviBySicil])
 
-  function yeniAc()        { setSecili(null); setHata(null); setFormAcik(true) }
   const [yeniSicilNo, setYeniSicilNo] = useState('')
   const [yeniAdSoyad, setYeniAdSoyad] = useState('')
   function duzenleAc(r: TH | null, row?: ListRow, idx?: number) {
@@ -466,11 +464,6 @@ export default function TerfiClient({
       if (res.hata) setHata(res.hata)
       else { kapat(); router.refresh() }
     })
-  }
-
-  function handleSil(r: TH) {
-    if (!confirm('Bu terfi kaydı silinecek. Onaylıyor musunuz?')) return
-    startTransition(async () => { const res = await onSil(r.id, r.sicil_no); if (res.hata) alert(res.hata) })
   }
 
   function handleTopluKaydet() {

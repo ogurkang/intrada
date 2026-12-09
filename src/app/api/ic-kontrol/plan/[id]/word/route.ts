@@ -14,7 +14,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ hata: 'Oturum yok.' }, { status: 401 })
   const db = supabase as IckDb
-  const { yetki } = await ickYetkiYukle(db, user.id, user.email)
+  const { yetki } = await ickYetkiYukle(db, user.id)
   if (!yetki.okuyabilir) return NextResponse.json({ hata: 'Yetki yok.' }, { status: 403 })
 
   const sonuc = await ickPlanWordUret(db, planId)

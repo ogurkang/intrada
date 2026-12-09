@@ -232,7 +232,6 @@ export default function YerelBilgiTanimListeClient({
                     ? `${satirDetayBase.replace(/\/$/, '')}/${r.id}`
                     : satirHref?.(r) ?? null
                 const draft = topluMod ? topluDraft.find(d => d.id === r.id) : null
-                const goster = draft ?? r
                 return (
                   <tr
                     key={r.id}

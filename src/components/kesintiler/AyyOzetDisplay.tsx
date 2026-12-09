@@ -179,7 +179,7 @@ function PersonelTablosu({ satirlar, etiket, kaynaklar }: { satirlar: AyyPersone
   )
 }
 
-export default function AyyOzetDisplay({ donem, sonuc, tatilSayisi, statuBazliPersonel }: Props) {
+export default function AyyOzetDisplay({ sonuc, tatilSayisi, statuBazliPersonel }: Props) {
   const [sekme, setSekme] = useState<Sekme>('ozet')
   const [arama, setArama] = useState('')
 

@@ -32,11 +32,6 @@ export interface TehlikeMudurlukSatir {
 
 const TEHLIKE_DEFAULT: TehlikeSinifi = 'Az Tehlikeli'
 
-function asTehlike(v: string | null | undefined): TehlikeSinifi {
-  if (v === 'Tehlikeli' || v === 'Çok Tehlikeli') return v
-  return TEHLIKE_DEFAULT
-}
-
 export function aktifPersonelTehlikeSatirlari(input: {
   D: string
   kadro: KadroRaporRow[]

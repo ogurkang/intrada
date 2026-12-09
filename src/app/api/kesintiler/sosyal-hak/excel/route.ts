@@ -7,7 +7,6 @@ import {
   applyShakIzyKsdToSonuc,
   buildShakWindowsForYear,
   isIzyRhTur,
-  izyRhToplamGun,
   pickGlobalCurDonemForShak,
   type KesintimDonemRow,
   type KesintimIzinRow,
@@ -123,7 +122,6 @@ async function hesaplaModul(
   })
 
   /* ── globalCurId: Sosyal Hak dönemiyle en fazla örtüşen modül dönemi ── */
-  const shakBasMs = new Date(shakBasTarihi).setHours(0, 0, 0, 0)
   const shakBitMs = new Date(shakBitTarihi).setHours(23, 59, 59, 999)
   const { globalCurDonem, donemler: tumDonemlerResolved } = pickGlobalCurDonemForShak(
     tumDonemler,
@@ -298,8 +296,6 @@ async function hesaplaModul(
 
     const toplam = iv.gun > 0 ? iv.gun : Math.floor((lastMs - startMs) / 86_400_000) + 1
     if (toplam <= 0) continue
-
-    const kapasite = globalCurDonem.kapasite
 
     const isRH = modul === 'izy' && isIzyRhTur(iv.tur)
     const annualMap = isRH && izyAnnualRhIzinler

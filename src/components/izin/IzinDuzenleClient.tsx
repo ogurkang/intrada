@@ -30,7 +30,7 @@ function hesaplaGunBasit(ayrilis: string, baslama: string): number {
 const DURUMLAR: Durum[] = ['Taslak', 'Onaylandı', 'Değiştirildi', 'İptal Edildi']
 
 export default function IzinDuzenleClient({
-  izin, adSoyad, izinTurleri, onGuncelle, onDurumDegistir,
+  izin, adSoyad, izinTurleri, onGuncelle,
 }: Props) {
   const router = useRouter()
   const [hata, setHata]               = useState<string | null>(null)
@@ -101,15 +101,6 @@ export default function IzinDuzenleClient({
     }
     startTransition(async () => {
       const res = await onGuncelle(izin.id, fd)
-      if (res.hata) { gosterHata(res.hata); return }
-      router.push(`/izin?yil=${izin.yil ?? new Date().getFullYear()}`)
-    })
-  }
-
-  function handleDurumDegistir(yeniDurum: Durum) {
-    if (!confirm(`Durum "${yeniDurum}" olarak değiştirilecek. Onaylıyor musunuz?`)) return
-    startTransition(async () => {
-      const res = await onDurumDegistir(izin.id, yeniDurum)
       if (res.hata) { gosterHata(res.hata); return }
       router.push(`/izin?yil=${izin.yil ?? new Date().getFullYear()}`)
     })

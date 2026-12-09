@@ -20,7 +20,6 @@ import {
   type KadroUnvanSatir,
 } from '@/lib/organizasyon-birim'
 import {
-  kadroGorevUnvani,
   performansMudurUnvaniMi,
 } from '@/lib/performans-unvan'
 import { trNormalize } from '@/lib/turkce-search'

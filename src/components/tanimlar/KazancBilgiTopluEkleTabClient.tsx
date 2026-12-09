@@ -1,8 +1,7 @@
 'use client'
 
-import Link from 'next/link'
 import TanimEkleListeGeriLink from '@/components/tanimlar/TanimEkleListeGeriLink'
-import { useMemo, useState, useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import type { KazancGrupAyar } from '@/app/(dashboard)/tanimlar/kazanc-bilgi/actions'
 import { kazancBilgiGruplariEkle } from '@/app/(dashboard)/tanimlar/kazanc-bilgi/actions'
 import { broadcastIntradaRefresh } from '@/lib/intrada-tab-sync'

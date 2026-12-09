@@ -5,7 +5,6 @@ import { getAppAccess, isAdminLike } from '@/lib/app-access'
 import { performansActionAdminBypass, performansActionSicil } from '@/lib/performans-oturum'
 import { revalidatePath } from 'next/cache'
 import {
-  performansKriterKodlari,
   performansOrtalamaYuvarla,
   type PerformansFormTipi,
 } from '@/lib/performans'
@@ -18,7 +17,6 @@ import {
 } from '@/lib/performans-degerlendirme-amir-canli'
 import {
   mudurlukByNormHaritasi,
-  performansKadroMudurlukEslesir,
   performansMudurlukKayitEslesir,
   performansKadroSatirlariIndeksi,
   performansKadroSatirSec,
@@ -305,7 +303,6 @@ export async function performansAmir2Kaydet(params: {
     return { hata: 'Değerlendirme tamamlanmış; sıfırlama olmadan düzenlenemez.' }
   }
 
-  const access = await getAppAccess(supabase, (await supabase.auth.getUser()).data.user!.id)
   const isAdmin = await performansActionAdminBypass(supabase)
   if (!isAdmin) {
     const baglam = await performansOrgBaglamiYukle(supabase)

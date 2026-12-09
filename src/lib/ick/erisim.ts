@@ -66,7 +66,7 @@ type YetkimRpc = {
  * izleyici başkan ve başkan yardımcılarıdır.
  * Profili olmayan oturum (mode 'full') İKEP'te yetkili sayılmaz.
  */
-export async function ickYetkiYukle(db: IckDb, userId: string, _email?: string | null): Promise<{ yetki: IckYetki; hata?: string }> {
+export async function ickYetkiYukle(db: IckDb, userId: string): Promise<{ yetki: IckYetki; hata?: string }> {
   const access = await getAppAccess(db, userId)
   const admin = access.mode === 'admin'
   const profilVar = access.mode !== 'full' && access.mode !== 'blocked'
@@ -177,7 +177,7 @@ export async function ickSayfa(): Promise<{ db: IckDb; yetki: IckYetki; hata?: s
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect('/login')
-  const { yetki, hata } = await ickYetkiYukle(supabase, user.id, user.email)
+  const { yetki, hata } = await ickYetkiYukle(supabase, user.id)
   return { db: supabase as IckDb, yetki, hata }
 }
 

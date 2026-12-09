@@ -3,7 +3,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  AramaKutusu,
   ExcelDugmesi,
   GeriDugmesi,
   PdfDugmesi,

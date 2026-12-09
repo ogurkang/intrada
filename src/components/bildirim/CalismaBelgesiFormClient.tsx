@@ -10,7 +10,6 @@ import {
   CALISMA_BELGESI_BIRIM,
   CALISMA_BELGESI_MAKAM,
   calismaBelgesiBelgeAlanlari,
-  calismaBelgesiMetinOlustur,
   calismaBelgesiTarihFormat,
 } from '@/lib/calisma-belgesi-belge'
 

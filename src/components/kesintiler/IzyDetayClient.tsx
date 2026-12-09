@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useEffect, useTransition, useMemo } from 'react'
-import Link from 'next/link'
 import {
   izyDetayYukle,
   izySecimleriKaydet,
@@ -98,7 +97,6 @@ function IzinTablo({
   onSolaAl,
   yon,
   sortable,
-  tip,
 }: {
   izinler: IzyDetayIzin[]
   onSagaAl?: (sira_no: string) => void

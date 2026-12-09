@@ -24,7 +24,7 @@ function tarih(t: string | null) {
 }
 
 export default function PersonelHareketiSection({
-  sicil_no, hareketler, unvanlar, mudurluler, onEkle, onGuncelle,
+  sicil_no, hareketler, unvanlar, onEkle, onGuncelle,
 }: Props) {
   const [modalAcik, setModalAcik]   = useState(false)
   const [secili, setSecili]         = useState<PH | null>(null)

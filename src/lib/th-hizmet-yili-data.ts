@@ -76,9 +76,7 @@ import { unstable_cache } from 'next/cache'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
 
 /** Menü noktası için: bekleyen var mı? (tam listeyi her nav’da çekmez; 15 dk önbellek) */
-export async function thHizmetYiliMenuAcikMi(
-  _supabase?: SupabaseClient<Database>,
-): Promise<boolean> {
+export async function thHizmetYiliMenuAcikMi(): Promise<boolean> {
   return unstable_cache(
     async () => {
       const liste = await yukleThHizmetYiliBekleyenler(

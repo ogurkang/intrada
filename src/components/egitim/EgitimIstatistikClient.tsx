@@ -49,13 +49,6 @@ interface Props {
   onKatilimKaydet?: (egitim_id: number, donem_id: number, sicilNolar: string[], mudurlukMap: Record<string, string>) => Promise<{ hata?: string }>
 }
 
-function sureFmt(dk: number) {
-  if (!dk) return '—'
-  const s = Math.floor(dk / 60)
-  const d = dk % 60
-  return s > 0 ? `${s}s ${d > 0 ? d + 'dk' : ''}`.trim() : `${d}dk`
-}
-
 const TUR_PROGRAM = 'Program'
 const TUR_DIGER = 'Diğer'
 

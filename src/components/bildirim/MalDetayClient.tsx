@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { formatTrMoneyDisplay, parseTrMoneyDisplay } from '@/lib/tr-money-format'
-import { malBildirimDetayHref, malBildirimUrlSegment } from '@/lib/mal-bildirim-route'
+import { malBildirimUrlSegment } from '@/lib/mal-bildirim-route'
 
 /** Content-Disposition başlığından dosya adı (API UTF-8 filename* kullanıyor). */
 function parseFilenameFromContentDisposition(header: string | null): string | null {

@@ -128,13 +128,13 @@ function KpiKart({ baslik, deger, alt, renk, href }: {
 // ─── Ana Bileşen ─────────────────────────────────────────────────────────────
 
 export default function DashboardClient({
-  statuSayilari, adabelSayisi, izinIstatistik,
-  bekleyenIzinler, yaklaşanTatiller, izindekiler, izinArtisAdaylari,
+  statuSayilari, adabelSayisi,
+  bekleyenIzinler, yaklaşanTatiller, izinArtisAdaylari,
   gorevHatirlaticilar,
   mihenkTasiSayisi,
   buYil, canEditIzinHak, onDurumDegistir,
 }: Props) {
-  const [isPending, startTransition] = useTransition()
+  const [, startTransition] = useTransition()
   const [islemIdler, setIslemIdler]  = useState<Set<number>>(new Set())
   const [hatalar, setHatalar]        = useState<Record<number, string>>({})
   const [uyariPopup, setUyariPopup]  = useState<string | null>(null)
