@@ -102,7 +102,10 @@ export async function fetchMalBildirimFormInitial(
 export function malBildirimKopyalaInitial(
   kayit: MalDuzenleInitial,
 ): MalKopyalaInitial {
-  const { id: _id, public_id: _pid, onay_tarihi: _onay, ...rest } = kayit
+  const { id, public_id, onay_tarihi, ...rest } = kayit
+  void id
+  void public_id
+  void onay_tarihi
   return { ...rest, onay_tarihi: null }
 }
 
