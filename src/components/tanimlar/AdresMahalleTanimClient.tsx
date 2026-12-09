@@ -293,62 +293,58 @@ function AdresMahalleTanimClientIc({
       <AramaKutusu value={arama} onChange={setArama} placeholder="İl, ilçe veya mahalle ara…" />
 
       <ListeKarti>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[720px]">
-            <ListeBaslikSatiri>
-              <SiraNoTh />
-              <Th>İl</Th>
-              <Th>İlçe</Th>
-              <SiralanabilirTh aktif={siralama === 'mahalle_adi'} yon={yon} onClick={() => siralamaDegistir('mahalle_adi')}>
-                Mahalle
-              </SiralanabilirTh>
-              <SiralanabilirTh
-                hiza="center"
-                className="w-24"
-                aktif={siralama === 'durum'}
-                yon={yon}
-                onClick={() => siralamaDegistir('durum')}
-              >
-                Durum
-              </SiralanabilirTh>
-              <IslemlerTh />
-            </ListeBaslikSatiri>
-            <tbody className="divide-y divide-slate-100">
-              {satirlar.length === 0 ? (
-                <BosListeCta colSpan={6} metin="Kayıt bulunamadı." />
-              ) : (
-                satirlar.map((row, i) => (
-                  <tr key={row.id} className={!row.aktif ? 'bg-slate-50/80' : 'hover:bg-slate-50'}>
-                    <td className="px-4 py-3 text-slate-500 tabular-nums">{i + 1}</td>
-                    <td className="px-4 py-3 text-slate-800">{row.il}</td>
-                    <td className="px-4 py-3 text-slate-700">{row.ilce}</td>
-                    <td className="px-4 py-3 font-medium text-slate-800">{row.mahalle_adi}</td>
-                    <td className="px-4 py-3 text-center">
-                      <span
-                        className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${
-                          row.aktif ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
-                        }`}
-                      >
-                        {row.aktif ? 'Aktif' : 'Pasif'}
-                      </span>
-                    </td>
-                    <IslemlerHucresi
-                      gecmis={{
-                        sayi: (auditLoglarByRefId[String(row.id)] ?? []).length,
-                        onClick: () => setGecmisRefId(String(row.id)),
-                      }}
-                      duzenle={
-                        saltOkunur
-                          ? undefined
-                          : { href: `${pathname}?duzenle=${row.id}`, title: 'Düzenle', yeniSekme: true }
-                      }
-                    />
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <ListeBaslikSatiri>
+          <SiraNoTh />
+          <Th>İl</Th>
+          <Th>İlçe</Th>
+          <SiralanabilirTh aktif={siralama === 'mahalle_adi'} yon={yon} onClick={() => siralamaDegistir('mahalle_adi')}>
+            Mahalle
+          </SiralanabilirTh>
+          <SiralanabilirTh
+            hiza="center"
+            className="w-24"
+            aktif={siralama === 'durum'}
+            yon={yon}
+            onClick={() => siralamaDegistir('durum')}
+          >
+            Durum
+          </SiralanabilirTh>
+          <IslemlerTh />
+        </ListeBaslikSatiri>
+        <tbody className="divide-y divide-slate-100">
+          {satirlar.length === 0 ? (
+            <BosListeCta colSpan={6} metin="Kayıt bulunamadı." />
+          ) : (
+            satirlar.map((row, i) => (
+              <tr key={row.id} className={!row.aktif ? 'bg-slate-50/80' : 'hover:bg-slate-50'}>
+                <td className="px-4 py-3 text-slate-500 tabular-nums">{i + 1}</td>
+                <td className="px-4 py-3 text-slate-800">{row.il}</td>
+                <td className="px-4 py-3 text-slate-700">{row.ilce}</td>
+                <td className="px-4 py-3 font-medium text-slate-800">{row.mahalle_adi}</td>
+                <td className="px-4 py-3 text-center">
+                  <span
+                    className={`inline-flex px-2 py-0.5 rounded text-xs font-medium ${
+                      row.aktif ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {row.aktif ? 'Aktif' : 'Pasif'}
+                  </span>
+                </td>
+                <IslemlerHucresi
+                  gecmis={{
+                    sayi: (auditLoglarByRefId[String(row.id)] ?? []).length,
+                    onClick: () => setGecmisRefId(String(row.id)),
+                  }}
+                  duzenle={
+                    saltOkunur
+                      ? undefined
+                      : { href: `${pathname}?duzenle=${row.id}`, title: 'Düzenle', yeniSekme: true }
+                  }
+                />
+              </tr>
+            ))
+          )}
+        </tbody>
       </ListeKarti>
 
       <Modal open={yeniMod} onClose={ekleKapat} title="Mahalle Tanımı Ekle">
