@@ -47,6 +47,8 @@ interface Props {
   tatilGunler:  string[]           // ISO tarih stringleri
   markedSet:    Set<string>        // "sicil_no:YYYY-MM-DD"
   mudurlukPersonelMap: Record<string, MudurlukPersonel[]>
+  /** Seçili müdürlüğün kadrodaki müdürü (Excel imza «Müdür» varsayılanı) */
+  mudurlukMudurMap?: Record<string, MudurlukPersonel>
   /** İşçi veya sözleşmeli arazi personeli olan müdürlükler + mevcut personel müdürlükleri (dropdown) */
   mudurlukDropdown?: string[]
   /** Kullanıcı rolü: kadrodan gelen görev müdürlükleri; verilmezse personellerden türetilir */
@@ -109,6 +111,7 @@ export default function AraziPuantajClient({
   tatilGunler,
   markedSet: initialMarked,
   mudurlukPersonelMap = {},
+  mudurlukMudurMap = {},
   mudurlukDropdown,
   mudurlukSecenekleri,
   mudurlukSaltOkunur,
@@ -160,10 +163,33 @@ export default function AraziPuantajClient({
 
   const aktifMud = seciliMudurluk || (filteredForRole[0] ?? '')
   const aktifMudNorm = normMud(aktifMud)
-  const imzaPersonel =
-    mudurlukPersonelMap[aktifMud] ??
-    Object.entries(mudurlukPersonelMap).find(([k]) => normMud(k) === aktifMudNorm)?.[1] ??
-    []
+  const imzaPersonel = useMemo(() => {
+    const dogrudan = mudurlukPersonelMap[aktifMud]
+    if (dogrudan?.length) return dogrudan
+    return (
+      Object.entries(mudurlukPersonelMap).find(([k]) => normMud(k) === aktifMudNorm)?.[1] ?? []
+    )
+  }, [mudurlukPersonelMap, aktifMud, aktifMudNorm])
+  const varsayilanMudur = useMemo(() => {
+    const dogrudan = mudurlukMudurMap[aktifMud]
+    if (dogrudan?.sicil_no) return dogrudan
+    return Object.entries(mudurlukMudurMap).find(([k]) => normMud(k) === aktifMudNorm)?.[1] ?? null
+  }, [mudurlukMudurMap, aktifMud, aktifMudNorm])
+  const imzaSecenekleri = useMemo(() => {
+    const list = [...imzaPersonel]
+    if (
+      varsayilanMudur &&
+      !list.some(p => p.sicil_no === varsayilanMudur.sicil_no)
+    ) {
+      list.unshift(varsayilanMudur)
+    }
+    return list
+  }, [imzaPersonel, varsayilanMudur])
+
+  useEffect(() => {
+    setMudur(varsayilanMudur?.sicil_no ?? '')
+  }, [aktifMud, varsayilanMudur?.sicil_no])
+
   const filtrelenmisPersonel = aktifMud
     ? personeller.filter(p => normMud(p.mudurluk) === aktifMudNorm)
     : personeller
@@ -172,7 +198,7 @@ export default function AraziPuantajClient({
   const tatilSet = new Set(tatilGunler)
   const readonly = donem.durum === 'Kapalı'
 
-  function sayiGetir(sicil_no: string): number {
+  const sayiGetir = useCallback((sicil_no: string): number => {
     let say = 0
     aylar.forEach(ay => {
       for (let g = 1; g <= 31; g++) {
@@ -183,7 +209,7 @@ export default function AraziPuantajClient({
       }
     })
     return say
-  }
+  }, [aylar, donem.baslangic_tarihi, donem.bitis_tarihi, marked])
 
   function aylikSayiGetir(sicil_no: string, ay: { yil: number; ay: number }): number {
     let say = 0
@@ -247,7 +273,7 @@ export default function AraziPuantajClient({
       return next
     })
     setHatalar(prev => { const n = { ...prev }; delete n[sicil_no]; return n })
-  }, [readonly, gunleriIsaretleModu, marked, izinKodlariBySicilGun])
+  }, [readonly, gunleriIsaretleModu, marked, izinKodlariBySicilGun, sayiGetir])
 
   async function excelIndir() {
     try {
@@ -302,7 +328,7 @@ export default function AraziPuantajClient({
       setGunleriIsaretleModu(false)
       router.refresh()
     }
-  }, [readonly, gunleriIsaretleModu, marked, donem.id, filtrelenmisPersonel, onKaydetToplu, aktifMud])
+  }, [readonly, gunleriIsaretleModu, marked, donem.id, filtrelenmisPersonel, onKaydetToplu, aktifMud, router])
 
   return (
     <div className="space-y-4">
@@ -595,13 +621,13 @@ export default function AraziPuantajClient({
         </div>
       )}
 
-      {(mudurlukPersonelMap[aktifMud]?.length ?? 0) > 0 && (
+      {(imzaSecenekleri.length > 0 || varsayilanMudur) && (
         <div className="flex flex-wrap items-end gap-4 pt-4 border-t border-slate-200">
           <div>
             <label className="block text-xs font-medium text-slate-500 mb-1">Puantör</label>
             <select value={puantor} onChange={e => setPuantor(e.target.value)} className="px-3 py-2 border border-slate-300 rounded text-sm min-w-[180px]">
               <option value="">Seçiniz</option>
-              {mudurlukPersonelMap[aktifMud]?.map(pr => (
+              {imzaSecenekleri.map(pr => (
                 <option key={pr.sicil_no} value={pr.sicil_no}>{pr.ad_soyad} ({pr.sicil_no})</option>
               ))}
             </select>
@@ -610,7 +636,7 @@ export default function AraziPuantajClient({
             <label className="block text-xs font-medium text-slate-500 mb-1">Birim Amiri</label>
             <select value={birimAmiri} onChange={e => setBirimAmiri(e.target.value)} className="px-3 py-2 border border-slate-300 rounded text-sm min-w-[180px]">
               <option value="">Seçiniz</option>
-              {mudurlukPersonelMap[aktifMud]?.map(pr => (
+              {imzaSecenekleri.map(pr => (
                 <option key={pr.sicil_no} value={pr.sicil_no}>{pr.ad_soyad} ({pr.sicil_no})</option>
               ))}
             </select>
@@ -619,10 +645,18 @@ export default function AraziPuantajClient({
             <label className="block text-xs font-medium text-slate-500 mb-1">Müdür</label>
             <select value={mudur} onChange={e => setMudur(e.target.value)} className="px-3 py-2 border border-slate-300 rounded text-sm min-w-[180px]">
               <option value="">Seçiniz</option>
-              {mudurlukPersonelMap[aktifMud]?.map(pr => (
-                <option key={pr.sicil_no} value={pr.sicil_no}>{pr.ad_soyad} ({pr.sicil_no})</option>
+              {imzaSecenekleri.map(pr => (
+                <option key={pr.sicil_no} value={pr.sicil_no}>
+                  {pr.ad_soyad} ({pr.sicil_no})
+                  {varsayilanMudur?.sicil_no === pr.sicil_no ? ' — müdür' : ''}
+                </option>
               ))}
             </select>
+            {varsayilanMudur ? (
+              <p className="mt-1 text-[11px] text-slate-500">
+                Seçili müdürlüğün müdürü: {varsayilanMudur.ad_soyad}
+              </p>
+            ) : null}
           </div>
         </div>
       )}

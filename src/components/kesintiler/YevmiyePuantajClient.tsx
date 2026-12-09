@@ -1,11 +1,10 @@
 'use client'
 
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useCallback, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import DashboardAnaSayfaLink from '@/components/ui/DashboardAnaSayfaLink'
 import type {
   YevmiyePuantajYukleResult,
-  YevmiyeMudurlukData,
   YevmiyePersonel,
   YevmiyeGun,
 } from '@/app/(dashboard)/kesintiler/yevmiye/[donem_id]/actions'
@@ -20,7 +19,15 @@ interface Props {
 }
 
 export default function YevmiyePuantajClient({ data, donemId, showAnaSayfaLink = false }: Props) {
-  const { donem, mudurlukler, statuSekmeleri, kayitOzeti, mudurlukPersonelMap, mudurlukSaltOkunur } = data
+  const {
+    donem,
+    mudurlukler,
+    statuSekmeleri,
+    kayitOzeti,
+    mudurlukPersonelMap,
+    mudurlukMudurMap = {},
+    mudurlukSaltOkunur,
+  } = data
   /** Sözleşmeli veya işçi personeli olan tüm müdürlükler (sekme seçiminden bağımsız) */
   const mudurlukListesiBirlesik = useMemo(() => {
     const s = new Set<string>()
@@ -54,10 +61,10 @@ export default function YevmiyePuantajClient({ data, donemId, showAnaSayfaLink =
 
   // Seçili müdürlük için bu statüdeki veriyi al; müdürlük değişmez (personel yok mesajı gösterilir)
   const mudData = statuSekme?.mudurlukler.find(m => m.mudurlukAdi === seciliMudurluk)
-  const personeller = mudData?.personeller ?? []
-  const gunler = mudData?.gunler ?? []
-  const grid = mudData?.grid ?? {}
-  const fazlaMesaiGrid = mudData?.fazlaMesaiGrid ?? {}
+  const personeller = useMemo(() => mudData?.personeller ?? [], [mudData?.personeller])
+  const gunler = useMemo(() => mudData?.gunler ?? [], [mudData?.gunler])
+  const grid = useMemo(() => mudData?.grid ?? {}, [mudData?.grid])
+  const fazlaMesaiGrid = useMemo(() => mudData?.fazlaMesaiGrid ?? {}, [mudData?.fazlaMesaiGrid])
   const readonly = donem.durum === 'Kapalı'
 
   const fmGetir = useCallback((sicil: string, tarih: string): number => {
@@ -106,6 +113,14 @@ export default function YevmiyePuantajClient({ data, donemId, showAnaSayfaLink =
   const tarihFormat = (t: string) => new Date(t).toLocaleDateString('tr-TR')
 
   const imzaPersonel = (mudurlukPersonelMap ?? {})[seciliMudurluk] ?? []
+  const varsayilanMudur = mudurlukMudurMap[seciliMudurluk] ?? null
+  const imzaSecenekleri = useMemo(() => {
+    const list = [...imzaPersonel]
+    if (varsayilanMudur && !list.some(p => p.sicil_no === varsayilanMudur.sicil_no)) {
+      list.unshift(varsayilanMudur)
+    }
+    return list
+  }, [imzaPersonel, varsayilanMudur])
 
   const imzaAlanKey = `${seciliMudurluk}:${seciliStatu}`
   const [sonImzaAlanKey, setSonImzaAlanKey] = useState(imzaAlanKey)
@@ -113,8 +128,11 @@ export default function YevmiyePuantajClient({ data, donemId, showAnaSayfaLink =
     setSonImzaAlanKey(imzaAlanKey)
     setPuantor('')
     setBirimAmiri('')
-    setMudur('')
   }
+
+  useEffect(() => {
+    setMudur(varsayilanMudur?.sicil_no ?? '')
+  }, [seciliMudurluk, varsayilanMudur?.sicil_no])
 
   async function excelIndir() {
     try {
@@ -335,7 +353,7 @@ export default function YevmiyePuantajClient({ data, donemId, showAnaSayfaLink =
             className="px-3 py-2 border border-slate-300 rounded text-sm min-w-[180px]"
           >
             <option value="">Seçiniz</option>
-            {imzaPersonel.map(pr => (
+            {imzaSecenekleri.map(pr => (
               <option key={pr.sicil_no} value={pr.sicil_no}>{pr.ad_soyad} ({pr.sicil_no})</option>
             ))}
           </select>
@@ -348,7 +366,7 @@ export default function YevmiyePuantajClient({ data, donemId, showAnaSayfaLink =
             className="px-3 py-2 border border-slate-300 rounded text-sm min-w-[180px]"
           >
             <option value="">Seçiniz</option>
-            {imzaPersonel.map(pr => (
+            {imzaSecenekleri.map(pr => (
               <option key={pr.sicil_no} value={pr.sicil_no}>{pr.ad_soyad} ({pr.sicil_no})</option>
             ))}
           </select>
@@ -361,10 +379,18 @@ export default function YevmiyePuantajClient({ data, donemId, showAnaSayfaLink =
             className="px-3 py-2 border border-slate-300 rounded text-sm min-w-[180px]"
           >
             <option value="">Seçiniz</option>
-            {imzaPersonel.map(pr => (
-              <option key={pr.sicil_no} value={pr.sicil_no}>{pr.ad_soyad} ({pr.sicil_no})</option>
+            {imzaSecenekleri.map(pr => (
+              <option key={pr.sicil_no} value={pr.sicil_no}>
+                {pr.ad_soyad} ({pr.sicil_no})
+                {varsayilanMudur?.sicil_no === pr.sicil_no ? ' — müdür' : ''}
+              </option>
             ))}
           </select>
+          {varsayilanMudur ? (
+            <p className="mt-1 text-[11px] text-slate-500">
+              Seçili müdürlüğün müdürü: {varsayilanMudur.ad_soyad}
+            </p>
+          ) : null}
         </div>
       </div>
     </div>

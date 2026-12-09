@@ -8,6 +8,7 @@ import { getAppAccess } from '@/lib/app-access'
 import { buildTurAdiToKodMap } from '@/lib/izin-puantaj-kodu'
 import { izinKodlariBySicilGunFromHareketler } from '@/lib/arazi-izin-gunleri'
 import { haftaSonuIzinHucreKodu } from '@/lib/puantaj-hafta-sonu-izin'
+import { mudurlukMudurHaritasi } from '@/lib/mudurluk-mudur'
 
 const GUNLER_TR = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt']
 
@@ -126,6 +127,8 @@ export interface YevmiyePuantajYukleResult {
   statuSekmeleri: YevmiyeStatuSekme[]
   kayitOzeti: string
   mudurlukPersonelMap: Record<string, YevmiyeMudurlukPersonel[]>
+  /** Seçili müdürlüğün kadrodaki müdürü (Excel imza «Müdür» varsayılanı) */
+  mudurlukMudurMap?: Record<string, YevmiyeMudurlukPersonel>
   /** Kullanıcı rolü: tek görev müdürlüğü → müdürlük seçimi salt okunur */
   mudurlukSaltOkunur?: boolean
 }
@@ -399,11 +402,19 @@ export async function yevmiyePuantajYukle(
   const { data: ozetTumRaw } = await supabase
     .from('personel_kadro_ozet')
     .select('sicil_no, ad_soyad, gorev_mudurlugu')
-  const { data: kadroTumRaw } = await fetchAllKadroHareketleri(supabase, 'asil, vekil, gorev_mudurlugu, kadro_mudurlugu', q => q.is('ayrilis_tarihi', null))
+  const { data: kadroTumRaw } = await fetchAllKadroHareketleri(
+    supabase,
+    'asil, vekil, gorev_mudurlugu, kadro_mudurlugu, kadro_unvani, gorev_unvani',
+    q => q.is('ayrilis_tarihi', null),
+  )
+  const adMapGlobal: Record<string, string> = {}
+  for (const o of ozetTumRaw ?? []) {
+    if (o.sicil_no) adMapGlobal[o.sicil_no] = o.ad_soyad ?? o.sicil_no
+  }
   for (const m of mudurlukler) {
     const hedefMud = normMud(m)
     const siciller = new Set<string>()
-    const adMap: Record<string, string> = {}
+    const adMap: Record<string, string> = { ...adMapGlobal }
     for (const k of kadroTumRaw ?? []) {
       const gorevMud = normMud(k.gorev_mudurlugu)
       const kadroMud = normMud(k.kadro_mudurlugu)
@@ -423,10 +434,23 @@ export async function yevmiyePuantajYukle(
       const { data: cal } = await supabase.from('calisan').select('sicil_no, ad_soyad').in('sicil_no', sicilList)
       ;(cal ?? []).forEach(c => { if (c.sicil_no) adMap[c.sicil_no] = c.ad_soyad ?? c.sicil_no })
     }
+    Object.assign(adMapGlobal, adMap)
     mudurlukPersonelMap[m] = sicilList
       .map(s => ({ sicil_no: s, ad_soyad: adMap[s] ?? s }))
       .sort((a, b) => (a.ad_soyad || '').localeCompare(b.ad_soyad || '', 'tr'))
   }
+
+  const mudurlukMudurMapDraft = mudurlukMudurHaritasi(mudurlukler, kadroTumRaw ?? [], adMapGlobal)
+  const mudurSicilEksik = Object.values(mudurlukMudurMapDraft)
+    .map(m => m.sicil_no)
+    .filter(s => !adMapGlobal[s] || adMapGlobal[s] === s)
+  if (mudurSicilEksik.length > 0) {
+    const { data: calMudur } = await supabase.from('calisan').select('sicil_no, ad_soyad').in('sicil_no', mudurSicilEksik)
+    ;(calMudur ?? []).forEach(c => {
+      if (c.sicil_no) adMapGlobal[c.sicil_no] = c.ad_soyad ?? c.sicil_no
+    })
+  }
+  const mudurlukMudurMap = mudurlukMudurHaritasi(mudurlukler, kadroTumRaw ?? [], adMapGlobal)
 
   const statuSekmeleri: YevmiyeStatuSekme[] = [
     {
@@ -462,6 +486,7 @@ export async function yevmiyePuantajYukle(
       statuSekmeleri,
       kayitOzeti: `${toplamSatir} satır, ${mudurlukler.length} müdürlük`,
       mudurlukPersonelMap,
+      mudurlukMudurMap,
       mudurlukSaltOkunur: Boolean(opts?.sicilNo && kullaniciMudSalt),
     },
   }
