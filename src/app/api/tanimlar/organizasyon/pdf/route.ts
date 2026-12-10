@@ -88,17 +88,32 @@ export async function GET(req: NextRequest) {
     agac: organizasyonAgacKur(birimler),
   })
 
-  const safe = organizasyon.organizasyon_adi
+  const guvenli = organizasyon.organizasyon_adi
     .replace(/[^\w\u00C0-\u024F\- ]+/g, '')
     .trim()
     .replace(/\s+/g, '_')
     .slice(0, 60)
-  const filename = `Organizasyon_Semasi_${safe || id}.pdf`
+  const dosyaAdi = `${guvenli || `Organizasyon_${id}`}.pdf`
+  // HTTP başlığı yalnızca ASCII taşır; Türkçe karakterler filename* ile iletilir.
+  const asciiAd = dosyaAdi
+    .replace(/ı/g, 'i')
+    .replace(/İ/g, 'I')
+    .replace(/ş/g, 's')
+    .replace(/Ş/g, 'S')
+    .replace(/ğ/g, 'g')
+    .replace(/Ğ/g, 'G')
+    .replace(/ü/g, 'u')
+    .replace(/Ü/g, 'U')
+    .replace(/ö/g, 'o')
+    .replace(/Ö/g, 'O')
+    .replace(/ç/g, 'c')
+    .replace(/Ç/g, 'C')
+    .replace(/[^\x20-\x7E]/g, '_')
 
   return new NextResponse(new Uint8Array(pdf), {
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Disposition': `attachment; filename="${asciiAd}"; filename*=UTF-8''${encodeURIComponent(dosyaAdi)}`,
     },
   })
 }
