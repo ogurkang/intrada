@@ -529,6 +529,7 @@ function buildMenuGroups(
       { href: '/ic-kontrol/genel-bakis', label: 'Genel Bakış' },
       { href: '/ic-kontrol/planlar', label: 'Eylem Planları' },
       { href: '/ic-kontrol/raporlar', label: 'Raporlar' },
+      { href: '/ic-kontrol/gonderilecek-sms', label: 'Gönderilecek SMS' },
       { href: '/ic-kontrol/tanimlar', label: 'Tanımlar' },
     ],
   },

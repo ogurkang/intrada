@@ -7,6 +7,14 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-10-ick-gonderilecek-sms',
+    baslik: '10 Aralık 2026 — İç Kontrol: Gönderilecek SMS Tablosu',
+    maddeler: [
+      'İç Kontrol Yönetimi › Gönderilecek SMS menüsü eklendi. Tamamlanma tarihine 10 gün kala hangi eylem için kime, hangi gün SMS gideceği burada önizlenir; bu ekrandan SMS gönderilmez. Telefon numaraları kısmen gizli gösterilir.',
+      'İKEP hatırlatma SMS’i artık ADPZRIBLD başlığıyla gider. Başlık İletişim Yönetimi › Tanımlar’da tanımlı değilse SMS gönderilmez.',
+    ],
+  },
+  {
     id: '2026-12-10-org-sema-pdf-sema-gorunumu',
     baslik: '10 Aralık 2026 — Organizasyon şeması PDF’i şema görünümünde',
     maddeler: [
