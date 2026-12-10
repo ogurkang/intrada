@@ -42,3 +42,21 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Yerel calisma dosyalari (commit edilmez; docs/ikep/DEVIR_NOTU.md kurali)
+/.temp/
+supabase/.temp/
+/docs/akc/
+/docs/incele/
+/docs/perprg/
+/docs/sms/
+/docs/ikep/
+/docs/saglik/
+/docs/görev yeri/
+/docs/iş akışları/
+/scripts/gyl-sira-excelden.mjs
+/scripts/ikep-plan-xlsx.mjs
+/scripts/kys-is-akislari-yukle.mjs
+/scripts/org-sema-by-onar.mjs
+/scripts/org-sema-geriye-donuk.mjs
+/scripts/tr-baslik-yazim-migrate.mjs
