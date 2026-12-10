@@ -134,19 +134,6 @@ export default function PerformansProgramiVeriGirisFaaliyetDetayClient({
     })
   }
 
-  function kaydetVeButce() {
-    setHata(null)
-    setMesaj(null)
-    startTransition(async () => {
-      const res = await onKaydet(faaliyetId, yil, payload)
-      if (res.hata) {
-        setHata(res.hata)
-        return
-      }
-      router.push(`/stratejik-yonetim/performans-programi/islemler/${yil}/veri-giris/${faaliyetId}/butce`)
-    })
-  }
-
   return (
     <div className="space-y-4">
       {hata && <div className="px-3 py-2 text-sm rounded-lg bg-red-50 border border-red-200 text-red-700">{hata}</div>}
@@ -273,14 +260,6 @@ export default function PerformansProgramiVeriGirisFaaliyetDetayClient({
           className="inline-flex items-center rounded-lg bg-slate-800 text-white px-4 py-2 text-sm font-medium hover:bg-slate-700 disabled:opacity-60"
         >
           Kaydet ve Kapat
-        </button>
-        <button
-          type="button"
-          onClick={kaydetVeButce}
-          disabled={isPending}
-          className="inline-flex items-center rounded-lg bg-slate-700 text-white px-4 py-2 text-sm font-medium hover:bg-slate-600 disabled:opacity-60"
-        >
-          Kaydet ve Bütçe
         </button>
       </div>
     </div>
