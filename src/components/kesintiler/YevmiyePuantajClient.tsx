@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useEffect, useMemo } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import DashboardAnaSayfaLink from '@/components/ui/DashboardAnaSayfaLink'
 import type {
@@ -112,15 +112,14 @@ export default function YevmiyePuantajClient({ data, donemId, showAnaSayfaLink =
 
   const tarihFormat = (t: string) => new Date(t).toLocaleDateString('tr-TR')
 
-  const imzaPersonel = (mudurlukPersonelMap ?? {})[seciliMudurluk] ?? []
   const varsayilanMudur = mudurlukMudurMap[seciliMudurluk] ?? null
   const imzaSecenekleri = useMemo(() => {
-    const list = [...imzaPersonel]
+    const list = [...((mudurlukPersonelMap ?? {})[seciliMudurluk] ?? [])]
     if (varsayilanMudur && !list.some(p => p.sicil_no === varsayilanMudur.sicil_no)) {
       list.unshift(varsayilanMudur)
     }
     return list
-  }, [imzaPersonel, varsayilanMudur])
+  }, [mudurlukPersonelMap, seciliMudurluk, varsayilanMudur])
 
   const imzaAlanKey = `${seciliMudurluk}:${seciliStatu}`
   const [sonImzaAlanKey, setSonImzaAlanKey] = useState(imzaAlanKey)
@@ -130,9 +129,13 @@ export default function YevmiyePuantajClient({ data, donemId, showAnaSayfaLink =
     setBirimAmiri('')
   }
 
-  useEffect(() => {
+  // Müdürlük (veya müdürü) değişince imzadaki müdürü varsayılana al (render sırasında türetilir).
+  const mudurAnahtar = `${seciliMudurluk}:${varsayilanMudur?.sicil_no ?? ''}`
+  const [sonMudurAnahtar, setSonMudurAnahtar] = useState<string | null>(null)
+  if (mudurAnahtar !== sonMudurAnahtar) {
+    setSonMudurAnahtar(mudurAnahtar)
     setMudur(varsayilanMudur?.sicil_no ?? '')
-  }, [seciliMudurluk, varsayilanMudur?.sicil_no])
+  }
 
   async function excelIndir() {
     try {
