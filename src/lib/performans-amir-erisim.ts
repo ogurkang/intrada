@@ -16,9 +16,7 @@
 
  */
 
-import { mudurlukEslesmeBaz } from '@/lib/organizasyon-birim'
-
-import { baskanSicilBul, baskanYardimcisiBirimindeMi, mudurSicilForBaz, type OrgBirimSatir } from '@/lib/performans-amir'
+import { baskanSicilBul, baskanYardimcisiBirimindeMi, mudurlukMudurSicil, type OrgBirimSatir } from '@/lib/performans-amir'
 
 import { performansKadroMudurlukEslesir, performansSicilEsit } from '@/lib/performans-kadro'
 
@@ -253,7 +251,7 @@ export function performansOrgMudurlukleri(
 
     if (!adi) continue
 
-    const mudurSicil = mudurSicilForBaz(mudurlukEslesmeBaz(adi), kadroRows)
+    const mudurSicil = mudurlukMudurSicil(adi, birimler, kadroRows)
 
     if (mudurSicil === hedef) amir1.add(adi)
 
