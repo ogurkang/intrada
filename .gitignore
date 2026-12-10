@@ -55,8 +55,5 @@ supabase/.temp/
 /docs/görev yeri/
 /docs/iş akışları/
 /scripts/gyl-sira-excelden.mjs
-/scripts/ikep-plan-xlsx.mjs
-/scripts/kys-is-akislari-yukle.mjs
 /scripts/org-sema-by-onar.mjs
-/scripts/org-sema-geriye-donuk.mjs
 /scripts/tr-baslik-yazim-migrate.mjs
