@@ -7,6 +7,14 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-10-org-sema-by-surum-onarim',
+    baslik: '10 Aralık 2026 — Organizasyon şeması sürümlerinde Başkan Yardımcısı onarımı',
+    maddeler: [
+      'Organizasyon Şeması - 2026/2, 2026/3 ve 2026/4 sürümlerinde boş kalan Başkan Yardımcısı kayıtları 2026/1’deki kişilerle dolduruldu.',
+      'Geriye dönük sürüm oluşturulurken Başkan Yardımcısı atamaları artık yeni sürüme taşınır.',
+    ],
+  },
+  {
     id: '2026-12-10-org-sema-by-pdf-derece-askerlik',
     baslik: '10 Aralık 2026 — Organizasyon BY adı, şema PDF, derece askerlik',
     maddeler: [

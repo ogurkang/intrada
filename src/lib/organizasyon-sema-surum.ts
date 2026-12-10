@@ -547,7 +547,8 @@ export async function organizasyonSemaGeriyeDonukOlustur(
             organizasyon_id: yeniOrg.id,
             mudurluk_id: b.mudurluk_id,
             birim_turu: b.birim_turu,
-            personel_sicil_no: null,
+            // Başkan Yardımcısı atanmış kişidir; müdür/başkan ise snapshot ile yeniden yazılır.
+            personel_sicil_no: b.birim_turu === 'baskan_yardimcisi' ? b.personel_sicil_no : null,
             ust_birim_id: ustYeni,
             sira_no: b.sira_no,
           })
