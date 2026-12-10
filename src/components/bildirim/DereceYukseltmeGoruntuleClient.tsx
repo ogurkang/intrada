@@ -61,7 +61,7 @@ export default function DereceYukseltmeGoruntuleClient({
       ? yagMetin(sonuc.askerlikGun)
       : askerlikSuresiMetni(askerlik_baslama, askerlik_terhis) || '—'
   const hedefTablo = hedefSartSatirlari(sonuc, askerlikEtiket, ogrenimler)
-  const degerTablo = degerlendirmeSatirlari(sonuc)
+  const degerTablo = degerlendirmeSatirlari(sonuc, askerlikEtiket)
   const kidemMetin = `${kidemYil} yıl ${kidemAy} ay ${kidemGun} gün`
   const merdiven = mevcutOgrenimMerdiveni(ogrenimler)
 

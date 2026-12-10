@@ -1,11 +1,11 @@
 'use client'
 
 import { useMemo, useState, useTransition } from 'react'
-import Link from 'next/link'
 import Modal from '@/components/ui/Modal'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import { SaatGecmisDugmesi } from '@/components/ui/TabloIslemIkonlari'
 import { useTanimlarSaltOkunur } from '@/components/tanimlar/TanimlarSaltOkunurContext'
+import { GeriDugmesi, PdfDugmesi, SayfaBasligi } from '@/components/ui/ListeSayfasi'
 import { organizasyonAuditDegerGoster, organizasyonAuditDiffSatirlari } from '@/lib/organizasyon-audit'
 import { organizasyonAgacKur, type OrganizasyonBirimSatir, type PersonelAday } from '@/lib/organizasyon-birim'
 import type { Tables } from '@/types/database'
@@ -136,8 +136,14 @@ export default function OrganizasyonDetayClient({
     })
   }
 
-  function dugumRender(dugum: AgacDugum, seviye: number): React.ReactNode {
+  function dugumRender(dugum: AgacDugum, seviye: number, ust?: AgacDugum): React.ReactNode {
     const ozel = dugum.birim_turu !== 'mudurluk'
+    const bagliByAdi =
+      dugum.birim_turu === 'mudurluk' &&
+      ust?.birim_turu === 'baskan_yardimcisi' &&
+      String(ust.personel_adi ?? '').trim()
+        ? String(ust.personel_adi).trim()
+        : ''
     return (
       <div key={dugum.id}>
         <div
@@ -160,6 +166,9 @@ export default function OrganizasyonDetayClient({
               ) : (
                 <div className="text-xs text-slate-300 mt-0.5 italic">İlişkili personel bulunamadı</div>
               )}
+              {bagliByAdi ? (
+                <div className="text-[11px] text-sky-700 mt-0.5 truncate">Bağlı BY: {bagliByAdi}</div>
+              ) : null}
             </div>
           </div>
           {!saltOkunur && (
@@ -175,50 +184,33 @@ export default function OrganizasyonDetayClient({
             </button>
           )}
         </div>
-        {dugum.cocuklar.map(c => dugumRender(c, seviye + 1))}
+        {dugum.cocuklar.map(c => dugumRender(c, seviye + 1, dugum))}
       </div>
     )
   }
 
   return (
     <div>
-      <div className="mb-6">
-        <Link href="/tanimlar/organizasyon" className="text-sm text-slate-500 hover:text-slate-800 inline-flex items-center gap-1">
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-          </svg>
-          Organizasyon Listesi
-        </Link>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold text-slate-800">{organizasyonAdi}</h1>
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${
-              aktif ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'
-            }`}
+      <SayfaBasligi
+        baslik={organizasyonAdi}
+        aciklama={aktif ? 'Aktif organizasyon şeması' : 'Pasif organizasyon şeması'}
+      >
+        <GeriDugmesi hedef="Organizasyon Listesi" href="/tanimlar/organizasyon" />
+        <PdfDugmesi href={`/api/tanimlar/organizasyon/pdf?id=${organizasyonId}`} />
+        <SaatGecmisDugmesi sayi={auditLoglar.length} onClick={() => setGecmisAcik(true)} />
+        {!saltOkunur && (
+          <button
+            type="button"
+            onClick={ekleAc}
+            className="inline-flex items-center gap-2 bg-slate-800 text-white text-sm px-4 py-2 rounded-lg hover:bg-slate-700 transition-colors font-medium"
           >
-            <span className={`w-1.5 h-1.5 rounded-full ${aktif ? 'bg-green-500' : 'bg-slate-400'}`} />
-            {aktif ? 'Aktif' : 'Pasif'}
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <SaatGecmisDugmesi sayi={auditLoglar.length} onClick={() => setGecmisAcik(true)} />
-          {!saltOkunur && (
-            <button
-              type="button"
-              onClick={ekleAc}
-              className="flex items-center gap-2 bg-slate-800 text-white text-sm px-4 py-2 rounded-lg hover:bg-slate-700 transition-colors font-medium"
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-              </svg>
-              Ekle
-            </button>
-          )}
-        </div>
-      </div>
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            Ekle
+          </button>
+        )}
+      </SayfaBasligi>
 
       {sunuciHata && !modalAcik && (
         <div className="mb-4 bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">{sunuciHata}</div>

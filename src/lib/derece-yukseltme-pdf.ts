@@ -253,7 +253,9 @@ export async function dereceYukseltmePdf(girdi: {
     ]),
   )
 
-  const deger = degerlendirmeSatirlari(girdi.sonuc)
+  const askerlikEtiket =
+    girdi.sonuc.askerlikGun > 0 ? yagMetin(girdi.sonuc.askerlikGun) : girdi.askerlikSure || '—'
+  const deger = degerlendirmeSatirlari(girdi.sonuc, askerlikEtiket)
   y = bolumBaslik(doc, y, 'Değerlendirme Bilgileri', icW)
   y = veriTablo(
     doc,
@@ -264,8 +266,6 @@ export async function dereceYukseltmePdf(girdi: {
     { boldLast: true },
   )
 
-  const askerlikEtiket =
-    girdi.sonuc.askerlikGun > 0 ? yagMetin(girdi.sonuc.askerlikGun) : girdi.askerlikSure || '—'
   const hedef = hedefSartSatirlari(girdi.sonuc, askerlikEtiket, ogrenimler)
   y = bolumBaslik(doc, y, 'Hedef kadro (68/B şartı)', icW)
   y = veriTablo(

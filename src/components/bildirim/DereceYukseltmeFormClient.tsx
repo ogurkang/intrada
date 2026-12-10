@@ -19,6 +19,7 @@ import { askerlikDurumuGoster, askerlikSuresiMetni } from '@/lib/askerlik-suresi
 import { broadcastIntradaRefresh } from '@/lib/intrada-tab-sync'
 import { ggAayyyyToIso } from '@/lib/tarih'
 import {
+  degerlendirmeSatirlari,
   hedefSartSatirlari,
   yagMetin,
 } from '@/lib/derece-yukseltme-gorunum'
@@ -173,14 +174,22 @@ export default function DereceYukseltmeFormClient({
     })
   }, [satirlar, kayitHedef, onizlemeCtx, ogrenimler])
 
+  const askerlikEtiket = useMemo(() => {
+    if (!onizleme) return '—'
+    return onizleme.askerlikGun > 0
+      ? yagMetin(onizleme.askerlikGun)
+      : askerlikSuresiMetni(onizlemeCtx?.askerlik_baslama, onizlemeCtx?.askerlik_terhis) || '—'
+  }, [onizleme, onizlemeCtx?.askerlik_baslama, onizlemeCtx?.askerlik_terhis])
+
   const hedefTablo = useMemo(() => {
     if (!onizleme) return []
-    const askerlikEtiket =
-      onizleme.askerlikGun > 0
-        ? yagMetin(onizleme.askerlikGun)
-        : askerlikSuresiMetni(onizlemeCtx?.askerlik_baslama, onizlemeCtx?.askerlik_terhis) || '—'
     return hedefSartSatirlari(onizleme, askerlikEtiket, ogrenimler)
-  }, [onizleme, onizlemeCtx, ogrenimler])
+  }, [onizleme, askerlikEtiket, ogrenimler])
+
+  const degerTablo = useMemo(() => {
+    if (!onizleme) return []
+    return degerlendirmeSatirlari(onizleme, askerlikEtiket)
+  }, [onizleme, askerlikEtiket])
 
   const askerlikKisisel =
     askerlikDurumuGoster(
@@ -642,42 +651,17 @@ export default function DereceYukseltmeFormClient({
                       </tr>
                     </thead>
                     <tbody>
-                      <tr className="border-t border-slate-100">
-                        <td className="px-2 py-1.5">1</td>
-                        <td className="px-2 py-1.5">Kamu (çakışmasız)</td>
-                        <td className="px-2 py-1.5">{yagMetin(onizleme.kamuGun)}</td>
-                        <td className="px-2 py-1.5 text-slate-600">4/4 oranında değerlendirilir</td>
-                      </tr>
-                      <tr className="border-t border-slate-100">
-                        <td className="px-2 py-1.5">2</td>
-                        <td className="px-2 py-1.5">{'\u00D6zel'} (ham)</td>
-                        <td className="px-2 py-1.5">{yagMetin(onizleme.ozelHamGun)}</td>
-                        <td className="px-2 py-1.5 text-slate-600">Oran öncesi süre</td>
-                      </tr>
-                      <tr className="border-t border-slate-100">
-                        <td className="px-2 py-1.5">3</td>
-                        <td className="px-2 py-1.5">{'\u00D6zel'} (3/4 sonrası)</td>
-                        <td className="px-2 py-1.5">{yagMetin(onizleme.ozelOranliGun)}</td>
-                        <td className="px-2 py-1.5 text-slate-600">
-                          {onizleme.ozelTavanKesildi
-                            ? '6 yıl sınırına tabi (2.160 gün tavanı uygulandı)'
-                            : '6 yıl sınırına tabi'}
-                        </td>
-                      </tr>
-                      <tr className="border-t border-slate-100">
-                        <td className="px-2 py-1.5">4</td>
-                        <td className="px-2 py-1.5">Askerlik (hesaba dahil)</td>
-                        <td className="px-2 py-1.5">
-                          {onizleme.askerlikGun > 0 ? yagMetin(onizleme.askerlikGun) : '—'}
-                        </td>
-                        <td className="px-2 py-1.5 text-slate-600">Kamu ile birlikte 4/4</td>
-                      </tr>
-                      <tr className="border-t border-slate-100 font-medium">
-                        <td className="px-2 py-1.5">5</td>
-                        <td className="px-2 py-1.5">Toplam hesaplanan süre</td>
-                        <td className="px-2 py-1.5">{yagMetin(onizleme.toplamGun)}</td>
-                        <td className="px-2 py-1.5 text-slate-600">Kamu + özel (oranlı, tavanlı)</td>
-                      </tr>
+                      {degerTablo.map(r => (
+                        <tr
+                          key={r.sira}
+                          className={`border-t border-slate-100 ${r.sira === 5 ? 'font-medium' : ''}`}
+                        >
+                          <td className="px-2 py-1.5">{r.sira}</td>
+                          <td className="px-2 py-1.5">{r.kalem}</td>
+                          <td className="px-2 py-1.5">{r.sure}</td>
+                          <td className="px-2 py-1.5 text-slate-600">{r.aciklama}</td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>

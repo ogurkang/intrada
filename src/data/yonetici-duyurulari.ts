@@ -7,6 +7,15 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-10-org-sema-by-pdf-derece-askerlik',
+    baslik: '10 Aralık 2026 — Organizasyon BY adı, şema PDF, derece askerlik',
+    maddeler: [
+      'Tanımlar → Organizasyon detayında Başkan Yardımcısı satırında artık tüm yardımcılar değil, o satıra atanmış kişinin adı görünür; bağlı müdürlüklerde «Bağlı BY» satırı vardır.',
+      'Organizasyon detayında şablon uyumlu kırmızı «PDF İndir» ile organizasyon şeması PDF alınır.',
+      'Bildirim → Kadro Derecesine Sayılan Süre (68/B): Değerlendirme Bilgileri’nde askerlik süresi, işlenmiş Hitap tarihlerinden de gösterilir (mezuniyet kırpması kaldırıldı).',
+    ],
+  },
+  {
     id: '2026-12-08-kimlik-karti-talep',
     baslik: '8 Aralık 2026 — Kimlik Kartı Talep Bildirimi',
     maddeler: [

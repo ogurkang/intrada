@@ -244,9 +244,10 @@ export function birimPersonelMetni(
     return indeks.baskanlar.join(', ')
   }
   if (birimTuru === 'baskan_yardimcisi') {
+    // Yalnızca bu satıra atanmış BY; tüm yardımcıları doldurma.
     const sicil = String(personelSicil ?? '').trim()
-    if (sicil) return indeks.sicilAdHaritasi.get(sicil) ?? ''
-    return indeks.baskanYardimcilari.join(', ')
+    if (!sicil) return ''
+    return indeks.sicilAdHaritasi.get(sicil) ?? sicil
   }
   const siciller = sicilListesi(personelSicil)
   if (siciller.length) {

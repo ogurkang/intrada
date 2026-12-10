@@ -81,7 +81,15 @@ export function hedefSartSatirlari(
   return satirlar
 }
 
-export function degerlendirmeSatirlari(sonuc: HesapSonuc): DegerlendirmeSatir[] {
+export function degerlendirmeSatirlari(
+  sonuc: HesapSonuc,
+  /** askerlikGun 0 iken gösterilecek yedek süre metni (Hitap vb.) */
+  askerlikSureEtiket?: string,
+): DegerlendirmeSatir[] {
+  const askerlikSure =
+    sonuc.askerlikGun > 0
+      ? yagMetin(sonuc.askerlikGun)
+      : String(askerlikSureEtiket ?? '').trim() || '—'
   return [
     {
       sira: 1,
@@ -106,14 +114,14 @@ export function degerlendirmeSatirlari(sonuc: HesapSonuc): DegerlendirmeSatir[] 
     {
       sira: 4,
       kalem: 'Askerlik (hesaba dahil)',
-      sure: sonuc.askerlikGun > 0 ? yagMetin(sonuc.askerlikGun) : '—',
+      sure: askerlikSure,
       aciklama: 'Kamu ile birlikte 4/4',
     },
     {
       sira: 5,
       kalem: 'Toplam hesaplanan süre',
       sure: yagMetin(sonuc.toplamGun),
-      aciklama: 'Kamu + özel (oranlı, tavanlı)',
+      aciklama: 'Kamu + özel (oranlı, tavanlı) + askerlik',
     },
   ]
 }
