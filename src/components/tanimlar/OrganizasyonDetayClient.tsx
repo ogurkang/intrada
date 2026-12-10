@@ -136,14 +136,8 @@ export default function OrganizasyonDetayClient({
     })
   }
 
-  function dugumRender(dugum: AgacDugum, seviye: number, ust?: AgacDugum): React.ReactNode {
+  function dugumRender(dugum: AgacDugum, seviye: number): React.ReactNode {
     const ozel = dugum.birim_turu !== 'mudurluk'
-    const bagliByAdi =
-      dugum.birim_turu === 'mudurluk' &&
-      ust?.birim_turu === 'baskan_yardimcisi' &&
-      String(ust.personel_adi ?? '').trim()
-        ? String(ust.personel_adi).trim()
-        : ''
     return (
       <div key={dugum.id}>
         <div
@@ -166,9 +160,6 @@ export default function OrganizasyonDetayClient({
               ) : (
                 <div className="text-xs text-slate-300 mt-0.5 italic">İlişkili personel bulunamadı</div>
               )}
-              {bagliByAdi ? (
-                <div className="text-[11px] text-sky-700 mt-0.5 truncate">Bağlı BY: {bagliByAdi}</div>
-              ) : null}
             </div>
           </div>
           {!saltOkunur && (
@@ -184,7 +175,7 @@ export default function OrganizasyonDetayClient({
             </button>
           )}
         </div>
-        {dugum.cocuklar.map(c => dugumRender(c, seviye + 1, dugum))}
+        {dugum.cocuklar.map(c => dugumRender(c, seviye + 1))}
       </div>
     )
   }

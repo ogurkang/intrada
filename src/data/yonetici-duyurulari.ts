@@ -7,6 +7,14 @@ export type YoneticiDuyuru = {
 /** Yeni bir geliştirme canlıya alınırken buraya yeni bir kayıt eklenir. Yönetici her kaydı bir kez görür. */
 export const yoneticiDuyurulari: YoneticiDuyuru[] = [
   {
+    id: '2026-12-10-org-sema-pdf-sema-gorunumu',
+    baslik: '10 Aralık 2026 — Organizasyon şeması PDF’i şema görünümünde',
+    maddeler: [
+      'Tanımlar → Organizasyon detayından indirilen PDF artık A4 dikey, tek sayfalık şema: Belediye Meclisi – Belediye Başkanı – Belediye Encümeni, başkana bağlı birimler, Başkan Yardımcıları ve altlarında müdürlükler.',
+      'Müdürlük satırlarındaki «Bağlı BY» yazısı ekrandan kaldırıldı; bağlılık ağaç yapısından zaten görünür.',
+    ],
+  },
+  {
     id: '2026-12-10-org-sema-by-surum-onarim',
     baslik: '10 Aralık 2026 — Organizasyon şeması sürümlerinde Başkan Yardımcısı onarımı',
     maddeler: [
