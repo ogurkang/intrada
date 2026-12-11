@@ -161,12 +161,15 @@ export async function performansDonemKayitlariSenkronize(
     .select('id, sicil_no, mudurluk_adi, form_tipi, amir1_sicil, amir2_sicil, tek_amir')
     .eq('donem_id', donemId)
 
+  // Aynı bağlam nesnesi tüm satırlarda kullanılır; unvan çözücü bir kez kurulur.
+  const orgBaglam = { birimler: orgBirimler, kadrolar: orgKadrolar, mudurlukByNorm: orgMudNorm }
+
   for (const row of tumRows ?? []) {
     const kadro = kadroIndeks.get(row.sicil_no)
     const mudurlukAdi = row.mudurluk_adi ?? kadro?.mudurluk_adi ?? null
     const esleme = performansDegerlendirmeAmirCanli(
       { sicil_no: row.sicil_no, mudurluk_adi: mudurlukAdi },
-      { birimler: orgBirimler, kadrolar: orgKadrolar, mudurlukByNorm: orgMudNorm },
+      orgBaglam,
     )
 
     const patch = {

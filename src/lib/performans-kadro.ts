@@ -347,6 +347,47 @@ export function performansPersonelEtkinUnvan(
   return performansKadroGosterimUnvani(performansKadroSatirSec(hedef, kadroRows))
 }
 
+/**
+ * `performansPersonelEtkinUnvan` ile aynı sonucu verir; fakat müdür indeksini ve
+ * müdürlük bazlı aramaları bir kez kurar. Çok sayıda kişi için çağrılırken kullanılır.
+ */
+export function performansEtkinUnvanCozucuKur(
+  kadroRows: PerformansKadroSatir[],
+  mudurlukByNorm: Map<string, string>,
+): (sicilNo: string, mudurlukAdi: string | null | undefined) => string | null {
+  const mudurIndeks = performansMudurKadroIndeksi(kadroRows, mudurlukByNorm)
+  const slotOnbellek = new Map<string, PerformansMudurKadroKayit | null>()
+  const gorevOnbellek = new Map<string, string | null>()
+  let satirIndeks: Map<string, PerformansKadroSatir> | null = null
+
+  return (sicilNo, mudurlukAdi) => {
+    const hedef = sicilNo.trim()
+    if (!hedef) return null
+
+    if (mudurlukAdi) {
+      let slot = slotOnbellek.get(mudurlukAdi)
+      if (slot === undefined) {
+        slot = performansMudurlukMudurBul(mudurlukAdi, kadroRows)
+        slotOnbellek.set(mudurlukAdi, slot)
+      }
+      if (slot?.sicil_no === hedef) return slot.unvan
+    }
+
+    const mudurKayit = mudurIndeks.get(hedef)
+    if (mudurKayit) return mudurKayit.unvan
+
+    let gorevUnvan = gorevOnbellek.get(hedef)
+    if (gorevUnvan === undefined) {
+      gorevUnvan = personelKadroGorevBul(hedef, kadroRows, mudurlukByNorm).unvan
+      gorevOnbellek.set(hedef, gorevUnvan)
+    }
+    if (gorevUnvan) return gorevUnvan
+
+    satirIndeks ??= performansKadroSatirlariIndeksi(kadroRows)
+    return performansKadroGosterimUnvani(satirIndeks.get(hedef) ?? null)
+  }
+}
+
 /** Puanlama / amir eşlemesi için unvan (müdür kadro öncelikli). */
 export function performansPersonelEtkinUnvanBasit(
   sicilNo: string,

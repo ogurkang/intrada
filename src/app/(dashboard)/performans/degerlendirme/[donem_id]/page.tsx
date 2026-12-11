@@ -26,7 +26,7 @@ import {
   performansMudurlukEslesir,
   performansEtkinUnvanHaritasi,
   performansKadroSatirlariIndeksi,
-  performansPersonelEtkinUnvan,
+  performansEtkinUnvanCozucuKur,
   performansMudurlukPersonelSatirindaMi,
   tumAktifKadroHareketleriYukle,
 } from '@/lib/performans-kadro'
@@ -107,6 +107,7 @@ export default async function PerformansDonemDashboardPage({
   const kadroUygun = kadroRaw.filter(k => performansKadroUygun(k))
   const kadroIndeks = kadroMudurlukIndeksi(kadroUygun, mudurlukByNorm)
   const etkinUnvanMap = performansEtkinUnvanHaritasi(kadroRaw, mudurlukByNorm)
+  const etkinUnvanCozucu = performansEtkinUnvanCozucuKur(kadroRaw, mudurlukByNorm)
   const kadroTamMap = new Map<
     string,
     { gorev_mudurlugu: string | null; kadro_mudurlugu: string | null; mudurluk_adi: string | null }
@@ -382,12 +383,7 @@ export default async function PerformansDonemDashboardPage({
     siraNo: number,
     mudurlukAdi: string,
   ): PersonelSatir {
-    const kadroUnvan = performansPersonelEtkinUnvan(
-      r.sicil_no,
-      mudurlukAdi,
-      kadroRaw,
-      mudurlukByNorm,
-    )
+    const kadroUnvan = etkinUnvanCozucu(r.sicil_no, mudurlukAdi)
     return {
       siraNo,
       id: r.id!,

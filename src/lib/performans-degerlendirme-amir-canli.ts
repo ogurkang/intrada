@@ -6,7 +6,7 @@ import {
 } from '@/lib/performans-amir'
 import {
   mudurlukByNormHaritasi,
-  performansPersonelEtkinUnvan,
+  performansEtkinUnvanCozucuKur,
   performansMudurlukCoz,
   tumAktifKadroHareketleriYukle,
 } from '@/lib/performans-kadro'
@@ -82,6 +82,12 @@ function kadroBySicil(
   return null
 }
 
+/** Aynı bağlam nesnesi için unvan çözücüyü bir kez kurar (kişi başına indeks yeniden kurulmasın). */
+const unvanCozucuOnbellek = new WeakMap<
+  PerformansOrgBaglam,
+  ReturnType<typeof performansEtkinUnvanCozucuKur>
+>()
+
 /** DB yerine organizasyon ağacından güncel 1./2. amir sicillerini çözer. */
 export function performansDegerlendirmeAmirCanli(
   deg: { sicil_no: string; mudurluk_adi?: string | null },
@@ -94,12 +100,12 @@ export function performansDegerlendirmeAmirCanli(
       return kadro ? performansMudurlukCoz(kadro, baglam.mudurlukByNorm) : null
     })()
 
-  const unvan = performansPersonelEtkinUnvan(
-    deg.sicil_no,
-    mudurlukAdi,
-    baglam.kadrolar,
-    baglam.mudurlukByNorm,
-  )
+  let cozucu = unvanCozucuOnbellek.get(baglam)
+  if (!cozucu) {
+    cozucu = performansEtkinUnvanCozucuKur(baglam.kadrolar, baglam.mudurlukByNorm)
+    unvanCozucuOnbellek.set(baglam, cozucu)
+  }
+  const unvan = cozucu(deg.sicil_no, mudurlukAdi)
 
   return performansAmirEsle({
     sicilNo: deg.sicil_no,
