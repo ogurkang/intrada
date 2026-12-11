@@ -21,6 +21,7 @@ import {
   ayyOzetToplamPersonel,
 } from '@/lib/ayy-ozet-grupla'
 import { applyGridBorders } from '@/lib/kesintiler-excel'
+import { ayyDonemEkIzinleriOku } from '@/lib/ayy-ek-izin'
 
 function tarih(t: string | null) {
   if (!t) return '—'
@@ -93,6 +94,29 @@ export async function GET(request: NextRequest) {
     yariZamanliKusurat: donem.durum === 'Açık',
   })
 
+  // Kapanış sonrası eklenen (düzeltme) izinler: sicil işareti + açıklama satırı
+  const ekKayitlar = await ayyDonemEkIzinleriOku(supabase, donemId)
+  const duzeltmeSicilSet = new Set<string>()
+  let duzeltmeMetin = ''
+  if (ekKayitlar.length > 0) {
+    const { data: ekIzinler } = await supabase
+      .from('izin_hareketleri')
+      .select('sira_no, sicil_no, tur, gun')
+      .in('sira_no', ekKayitlar.map(e => e.izin_sira_no))
+      .neq('yil', 2025)
+    const ekSiciller = [...new Set((ekIzinler ?? []).map(i => i.sicil_no).filter(Boolean))] as string[]
+    const { data: ekCal } = ekSiciller.length > 0
+      ? await supabase.from('calisan').select('sicil_no, ad_soyad').in('sicil_no', ekSiciller)
+      : { data: [] as { sicil_no: string | null; ad_soyad: string | null }[] }
+    const ekAd = new Map((ekCal ?? []).map(c => [String(c.sicil_no), c.ad_soyad ?? String(c.sicil_no)]))
+    const parcalar: string[] = []
+    for (const i of ekIzinler ?? []) {
+      if (i.sicil_no) duzeltmeSicilSet.add(String(i.sicil_no))
+      parcalar.push(`${i.sira_no} (${ekAd.get(String(i.sicil_no)) ?? i.sicil_no}, ${i.tur ?? 'izin'}, ${i.gun ?? '?'} gün)`)
+    }
+    duzeltmeMetin = `DÜZELTME: Dönem kapandıktan sonra eklenen izinler — ${parcalar.join('; ')}`
+  }
+
   const headers = ['Sıra No', 'Sicil No', 'Ad Soyad', 'Unvan', 'Önceki Dönemden', 'Ham İzin', 'Kesilen İzin', 'Yemekli Gün', 'Yemek Alacağı Gün', 'Sonraki Döneme']
   const colCount = headers.length
   const acikGri = {
@@ -109,7 +133,8 @@ export async function GET(request: NextRequest) {
 
   const kalinStil = { font: { bold: true } }
   function satir(p: { sira_no_seq: number; sicil_no: string; ad_soyad: string; unvan: string; OD: number; IZ: number; hamIzin: number; YG: number; K: number; SD: number; isZabita?: boolean }) {
-    const vals = [p.sira_no_seq, p.sicil_no, p.ad_soyad, p.unvan, p.OD, p.hamIzin, p.IZ, p.YG, p.K, p.SD]
+    const ad = duzeltmeSicilSet.has(p.sicil_no) ? `${p.ad_soyad} (düzeltme)` : p.ad_soyad
+    const vals = [p.sira_no_seq, p.sicil_no, ad, p.unvan, p.OD, p.hamIzin, p.IZ, p.YG, p.K, p.SD]
     if (p.isZabita) {
       return vals.map((v) => ({ v, t: typeof v === 'number' ? 'n' : 's', s: kalinStil }))
     }
@@ -141,6 +166,10 @@ export async function GET(request: NextRequest) {
     mergeRows.push(rows.length - 1)
     rows.push(mergeSatir(donemMetin))
     mergeRows.push(rows.length - 1)
+    if (duzeltmeMetin) {
+      rows.push(mergeSatir(duzeltmeMetin))
+      mergeRows.push(rows.length - 1)
+    }
 
     if (ayyOzetToplamPersonel(gruplar) === 0) {
       rows.push(headers)
@@ -155,6 +184,10 @@ export async function GET(request: NextRequest) {
     mergeRows.push(rows.length - 1)
     rows.push(mergeSatir(donemMetin))
     mergeRows.push(rows.length - 1)
+    if (duzeltmeMetin) {
+      rows.push(mergeSatir(duzeltmeMetin))
+      mergeRows.push(rows.length - 1)
+    }
     rows.push(mergeSatir('Takipteki İzinler'))
     mergeRows.push(rows.length - 1)
     rows.push(headers)

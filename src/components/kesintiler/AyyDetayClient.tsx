@@ -6,6 +6,7 @@ import {
   ayyDetayYukle,
   ayyOzetHesapla,
   ayySecimleriKaydet,
+  ayyKapaliDonemeIzinEkle,
   type AyyDetayData,
   type AyyDetayIzin,
 } from '@/app/(dashboard)/kesintiler/ayy/[donem_id]/actions'
@@ -26,7 +27,9 @@ function IzinTablo({
   onSolaAl,
   yon,
   readonly = false,
+  duzeltme,
 }: {
+  duzeltme?: Set<string>
   izinler: AyyDetayIzin[]
   onSagaAl?: (sira_no: string) => void
   onSolaAl?: (sira_no: string) => void
@@ -87,7 +90,12 @@ function IzinTablo({
                   )}
                 </td>
                 )}
-                <td className="px-4 py-2 font-mono text-xs text-slate-500">{iz.sira_no}</td>
+                <td className="px-4 py-2 font-mono text-xs text-slate-500">
+                  {iz.sira_no}
+                  {duzeltme?.has(iz.sira_no) && (
+                    <span className="ml-1.5 text-[10px] font-sans text-amber-800 font-medium bg-amber-100 px-1.5 py-0.5 rounded">Düzeltme</span>
+                  )}
+                </td>
                 <td className="px-4 py-2 font-mono text-xs text-slate-500">{iz.sicil_no}</td>
                 <td className="px-4 py-2 font-medium text-slate-800">{iz.ad_soyad}</td>
                 <td className="px-4 py-2 text-slate-600">{iz.tur}</td>
@@ -113,6 +121,26 @@ export default function AyyDetayClient({ donemId }: Props) {
   const [izinDuzenleAcik, setIzinDuzenleAcik] = useState(false)
   const [excelMenuAcik, setExcelMenuAcik] = useState(false)
   const [isPending, startTransition] = useTransition()
+  const [ekSiraNo, setEkSiraNo] = useState('')
+  const [ekGerekce, setEkGerekce] = useState('')
+  const [ekMesaj, setEkMesaj] = useState<{ tip: 'ok' | 'hata'; metin: string } | null>(null)
+
+  function izinEkle() {
+    setEkMesaj(null)
+    if (!confirm(`${ekSiraNo.trim()} numaralı izin bu kapalı döneme eklenecek ve dönemin devir özeti güncellenecek. Devam edilsin mi?`)) return
+    startTransition(async () => {
+      const res = await ayyKapaliDonemeIzinEkle(donemId, ekSiraNo, ekGerekce)
+      if (res.hata) {
+        setEkMesaj({ tip: 'hata', metin: res.hata })
+        return
+      }
+      setEkMesaj({ tip: 'ok', metin: res.mesaj ?? 'İzin eklendi.' })
+      setEkSiraNo('')
+      setEkGerekce('')
+      setOzetData(null)
+      await yukle()
+    })
+  }
 
   async function yukle() {
     setYukleniyor(true)
@@ -173,6 +201,7 @@ export default function AyyDetayClient({ donemId }: Props) {
         sonuc: res.sonuc,
         tatilSayisi: res.tatilSayisi,
         statuBazliPersonel: res.statuBazliPersonel,
+        duzeltmeler: res.duzeltmeler,
       })
     })()
     return () => { iptal = true }
@@ -340,12 +369,79 @@ export default function AyyDetayClient({ donemId }: Props) {
             </div>
           </div>
 
+          {data.duzeltmeler.length > 0 && (
+            <div className="mb-4 p-4 bg-amber-50 border border-amber-300 rounded-lg">
+              <p className="text-sm font-semibold text-amber-900 mb-2">
+                Düzeltme: Bu döneme kapanıştan sonra {data.duzeltmeler.length} izin eklendi
+              </p>
+              <ul className="space-y-1 text-sm text-amber-900">
+                {data.duzeltmeler.map(d => (
+                  <li key={d.sira_no}>
+                    <span className="font-mono text-xs">{d.sira_no}</span> · {d.ad_soyad} ({d.sicil_no}) · {d.tur} ·{' '}
+                    {tarih(d.ayrilis)} – {tarih(d.baslama)} · {d.gun} gün
+                    <span className="block text-xs text-amber-800/80">
+                      Gerekçe: {d.gerekce}
+                      {d.ekleyen_ad ? ` · ${d.ekleyen_ad}` : ''}
+                      {d.tarih ? ` · ${new Date(d.tarih).toLocaleString('tr-TR')}` : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {data.izinEkleyebilir && (
+            <details className="mb-4 bg-white border border-slate-200 rounded-lg">
+              <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-slate-700">
+                Kapanış sonrası izin ekle (yalnızca admin)
+              </summary>
+              <div className="px-4 pb-4 space-y-3 border-t border-slate-100 pt-3">
+                <p className="text-xs text-slate-500">
+                  Dönem kapandıktan sonra kaydedilen bir izni bu döneme sayar. Aylık yemek hesap kuralları aynen uygulanır;
+                  dönemin devir özeti güncellenir ve sonraki dönemler bunu esas alır. Ekleme geri alınamaz.
+                </p>
+                <div className="flex flex-wrap gap-3 items-end">
+                  <label className="text-sm">
+                    <span className="block text-xs text-slate-500 mb-1">İzin kayıt sıra no</span>
+                    <input
+                      value={ekSiraNo}
+                      onChange={e => setEkSiraNo(e.target.value)}
+                      placeholder="örn. 2754"
+                      className="rounded-lg border border-slate-300 px-3 py-2 text-sm w-36"
+                    />
+                  </label>
+                  <label className="text-sm flex-1 min-w-[240px]">
+                    <span className="block text-xs text-slate-500 mb-1">Gerekçe</span>
+                    <input
+                      value={ekGerekce}
+                      onChange={e => setEkGerekce(e.target.value)}
+                      placeholder="Neden bu döneme ekleniyor?"
+                      className="rounded-lg border border-slate-300 px-3 py-2 text-sm w-full"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={izinEkle}
+                    disabled={isPending || !ekSiraNo.trim() || ekGerekce.trim().length < 5}
+                    className="px-4 py-2 text-sm font-medium text-white bg-amber-700 rounded-lg hover:bg-amber-600 disabled:opacity-50"
+                  >
+                    Döneme ekle
+                  </button>
+                </div>
+                {ekMesaj && (
+                  <p className={`text-sm ${ekMesaj.tip === 'ok' ? 'text-green-700' : 'text-red-700'}`}>{ekMesaj.metin}</p>
+                )}
+              </div>
+            </details>
+          )}
+
           {ozetHesapAnahtar && ozetData ? (
             <AyyOzetDisplay
               donem={ozetData.donem}
               sonuc={ozetData.sonuc}
               tatilSayisi={ozetData.tatilSayisi}
               statuBazliPersonel={ozetData.statuBazliPersonel}
+              duzeltmeSicilleri={ozetData.duzeltmeler.map(d => d.sicil_no)}
             />
           ) : data.islenecek.length === 0 ? (
             <div className="py-12 text-center text-slate-500">
@@ -368,7 +464,7 @@ export default function AyyDetayClient({ donemId }: Props) {
 
           <div className="mb-6">
             <h3 className="text-sm font-semibold text-slate-700 mb-2">Kesintiye Dahil ({data.islenecek.length})</h3>
-            <IzinTablo izinler={data.islenecek} onSolaAl={readonly ? undefined : solaAl} yon="islenecek" readonly={readonly} />
+            <IzinTablo izinler={data.islenecek} onSolaAl={readonly ? undefined : solaAl} yon="islenecek" readonly={readonly} duzeltme={new Set(data.duzeltmeler.map(d => d.sira_no))} />
           </div>
 
           <div className="mb-6">

@@ -22,6 +22,7 @@ import {
   type AyyDevirOzet,
 } from '@/lib/ayy-devir-ozet'
 import { ayyZabitaNormalKesintiMuafSet } from '@/lib/ayy-zabita-havuz'
+import { ayyDonemEkIzinSiraNolari } from '@/lib/ayy-ek-izin'
 import { kayitKapatEsigiSonrasiMi } from '@/lib/ayy-kayit-esik'
 import { ayliksizIzinDonemiMi } from '@/lib/gorev-bilgileri'
 
@@ -385,7 +386,14 @@ export async function ayyBuildIzinHavuzu(
     ayyDonemTuruNorm(donem.donem_turu),
   )
 
-  const rowsA = await queryIzinA(supabase, memur, sicilList, donem, prev)
+  let rowsA = await queryIzinA(supabase, memur, sicilList, donem, prev)
+
+  // Önceki dönemin kapanış sonrası eklenen (düzeltme) izinleri o dönemde sayıldı;
+  // bu dönemde yeniden «yeni kayıt» olarak girmesin. Devir varsa B havuzundan gelir.
+  if (prev) {
+    const prevEk = new Set(await ayyDonemEkIzinSiraNolari(supabase, prev.id))
+    if (prevEk.size > 0) rowsA = rowsA.filter(r => !prevEk.has(String(r.sira_no ?? '').trim()))
+  }
 
   let rowsC: AyyIzinDbRow[] = []
   if (prev) {
@@ -406,7 +414,11 @@ export async function ayyBuildIzinHavuzu(
     rowsB = await queryIzinBySiraNo(supabase, memur, siraB)
   }
 
-  const merged = dedupeBySiraNo([...rowsA, ...rowsB, ...rowsC]).filter(
+  // E: bu döneme kapanış sonrası elle eklenen izinler (admin düzeltmesi)
+  const ekSira = await ayyDonemEkIzinSiraNolari(supabase, donemId)
+  const rowsE = await queryIzinBySiraNo(supabase, memur, ekSira)
+
+  const merged = dedupeBySiraNo([...rowsA, ...rowsB, ...rowsC, ...rowsE]).filter(
     r => r.sira_no && r.ayrilis && r.baslama,
   )
   memo.pool.set(donemId, merged)

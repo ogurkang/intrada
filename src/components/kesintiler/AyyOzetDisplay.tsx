@@ -25,6 +25,8 @@ interface Props {
   sonuc:      AyyHesapSonucu
   tatilSayisi: number
   statuBazliPersonel: AyyStatuBazliPersonel[]
+  /** Kapanış sonrası izin eklenen (düzeltme) personel sicilleri */
+  duzeltmeSicilleri?: string[]
 }
 
 type Sekme = 'ozet' | 'takipteki' | 'donemdeki' | 'askidaki'
@@ -102,7 +104,7 @@ function ayyGun(n: number): string {
     : n.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 }
 
-function PersonelTablosu({ satirlar, etiket, kaynaklar }: { satirlar: AyyPersonelOzet[]; etiket: string; kaynaklar: AyyHesapSatir[] }) {
+function PersonelTablosu({ satirlar, etiket, kaynaklar, duzeltme }: { satirlar: AyyPersonelOzet[]; etiket: string; kaynaklar: AyyHesapSatir[]; duzeltme?: Set<string> }) {
   const toplamK  = satirlar.reduce((s, p) => s + p.K,  0)
   const toplamSD = satirlar.reduce((s, p) => s + p.SD, 0)
   const toplamIZ = satirlar.reduce((s, p) => s + p.IZ, 0)
@@ -148,6 +150,7 @@ function PersonelTablosu({ satirlar, etiket, kaynaklar }: { satirlar: AyyPersone
                 <td className="px-4 py-2.5 font-mono text-xs text-slate-500">{p.sicil_no}</td>
                 <td className="px-4 py-2.5">
                   <span className="font-medium text-slate-800">{p.ad_soyad}</span>
+                  {duzeltme?.has(p.sicil_no) && <span className="ml-1.5 text-[10px] text-amber-800 font-medium bg-amber-100 px-1.5 py-0.5 rounded" title="Kapanış sonrası eklenen izin nedeniyle düzeltildi">Düzeltme</span>}
                   {p.isZabita && <span className="ml-1.5 text-[10px] text-violet-600 font-medium bg-violet-100 px-1.5 py-0.5 rounded">Z</span>}
                 </td>
                 <td className="px-4 py-2.5 text-xs text-slate-500 hidden md:table-cell">{p.unvan || '—'}</td>
@@ -179,7 +182,8 @@ function PersonelTablosu({ satirlar, etiket, kaynaklar }: { satirlar: AyyPersone
   )
 }
 
-export default function AyyOzetDisplay({ sonuc, tatilSayisi, statuBazliPersonel }: Props) {
+export default function AyyOzetDisplay({ sonuc, tatilSayisi, statuBazliPersonel, duzeltmeSicilleri }: Props) {
+  const duzeltme = useMemo(() => new Set(duzeltmeSicilleri ?? []), [duzeltmeSicilleri])
   const [sekme, setSekme] = useState<Sekme>('ozet')
   const [arama, setArama] = useState('')
 
@@ -323,7 +327,7 @@ export default function AyyOzetDisplay({ sonuc, tatilSayisi, statuBazliPersonel 
                   <h3 className="text-sm font-semibold text-slate-700 mb-3 px-3 py-2 bg-slate-100 rounded-lg border border-slate-200">
                     {AYY_OZET_BOLUM[key]}
                   </h3>
-                  <PersonelTablosu satirlar={satirlar} etiket={AYY_OZET_BOLUM[key]} kaynaklar={sonuc.satirlar} />
+                  <PersonelTablosu satirlar={satirlar} etiket={AYY_OZET_BOLUM[key]} kaynaklar={sonuc.satirlar} duzeltme={duzeltme} />
                 </section>
               )
             })}
@@ -333,6 +337,7 @@ export default function AyyOzetDisplay({ sonuc, tatilSayisi, statuBazliPersonel 
         <PersonelTablosu
           satirlar={sekmeData[sekme]}
           etiket={sekmeler.find(s => s.key === sekme)?.label ?? ''}
+          duzeltme={duzeltme}
           kaynaklar={sonuc.satirlar.filter(s => s.kategori === (
             sekme === 'takipteki' ? 'Takipteki İzinler' : sekme === 'donemdeki' ? 'Dönemdeki İzinler' : 'Askıdaki İzinler'
           ))}
