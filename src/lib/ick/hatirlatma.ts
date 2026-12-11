@@ -18,7 +18,7 @@ export const ICK_SMS_METNI =
  * (performans değerlendirmedeki test hattı gibi). Test gönderimleri "gönderildi" olarak kaydedilmez.
  * Gerçek numaralara göndermek için false yapın.
  */
-export const ICK_SMS_TEST_MODU = true
+export const ICK_SMS_TEST_MODU = false
 export const ICK_SMS_TEST_TELEFON = '05322804987'
 
 /** SMS başlığını çözer; tanımlarda yoksa net hata döner. */
