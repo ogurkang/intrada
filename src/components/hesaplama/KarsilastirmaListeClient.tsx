@@ -128,8 +128,7 @@ export default function KarsilastirmaListeClient({
       }
       setYeniAcik(false)
       setYeniAd('')
-      if (res.id) router.push(`/hesaplama/karsilastirma/${res.id}`)
-      else router.refresh()
+      router.refresh()
     })
   }
 
