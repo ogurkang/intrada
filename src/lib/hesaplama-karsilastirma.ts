@@ -6,8 +6,8 @@ import { parseKazancPuan } from '@/lib/kazanc-tasinir-yetkili'
 import { parseKidemYili, unvanSinifiThMi, yanOdemeTanimdan } from '@/lib/kazanc-yan-odeme'
 import { puanSdsYuruttuguUnvanIle, yuruttuguUnvanSdsAl } from '@/lib/kazanc-yuruttugu-unvan'
 import { donemEtiketi, memurKatsayiDonemi, type MemurKatsayiDonem } from '@/lib/memur-katsayi'
-import type { KazancPuan, TerfiKaynak } from '@/lib/terfi-ettir-hesap'
-import type { TeknisyenEkGostergeBaglam } from '@/lib/kazanc-teknisyen-ek-gosterge'
+import { kazancSatirToPuan, type TerfiKaynak } from '@/lib/terfi-ettir-hesap'
+import type { KazancSatirLookup, TeknisyenEkGostergeBaglam } from '@/lib/kazanc-teknisyen-ek-gosterge'
 import { thYanOdemeYilSec } from '@/lib/th-hizmet-yili'
 
 function excelRound2(n: number): number {
@@ -175,7 +175,7 @@ export function karsilastirmaMevcutSatir(kaynak: TerfiKaynak, tarihIso?: string 
 export function karsilastirmaUnvanIleHesapla(input: {
   kaynak: TerfiKaynak
   hedef: KarsilastirmaUnvanSecenek
-  kazancLookup: (unvanId: number, ogrenimId: number, derece: number) => KazancPuan | null
+  kazancLookup: KazancSatirLookup
   baglam: TeknisyenEkGostergeBaglam | null
   tarihIso?: string | null
 }): KarsilastirmaSatir {
@@ -194,8 +194,8 @@ export function karsilastirmaUnvanIleHesapla(input: {
   }
 
   const derece = kazancTanimiDerecesi(hedef.unvan_adi, kha)
-  const tanimHam = kazancLookup(hedef.id, ogrenimId, derece)
-  if (!tanimHam) {
+  const tanimHamRaw = kazancLookup(hedef.id, ogrenimId, derece)
+  if (!tanimHamRaw) {
     return {
       ...base,
       kiyas_unvan_id: hedef.id,
@@ -203,6 +203,7 @@ export function karsilastirmaUnvanIleHesapla(input: {
       hata: `«${hedef.unvan_adi}» + öğrenim + ${derece}. derece için kazanç tanımı yok.`,
     }
   }
+  const tanimHam = kazancSatirToPuan(tanimHamRaw)
 
   const tanim = kazancTaniminiKuralla(tanimHam, kazancLookup, {
     ...terfiKaynaktanKuralOpts(
