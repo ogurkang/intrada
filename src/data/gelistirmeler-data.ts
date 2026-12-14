@@ -2,8 +2,20 @@
 import type { GelistirmelerData } from '@/lib/gelistirmeler-shared'
 
 export const gelistirmelerData: GelistirmelerData = {
-  "generatedAt": "2026-12-14T18:18:37.068Z",
+  "generatedAt": "2026-12-14T18:24:06.496Z",
   "commits": [
+    {
+      "hash": "78acc51",
+      "fullHash": "78acc5186fdab3fddab2840adb75140f18f3266f",
+      "date": "2026-12-14",
+      "subject": "Karsilastirma detay: Excel baslikta (sablon sirasi), altta Kaydet."
+    },
+    {
+      "hash": "d10440c",
+      "fullHash": "d10440c56e8621f6f2082f2fe59c2b276a8e85fb",
+      "date": "2026-12-14",
+      "subject": "Mihenk taslari: karsilastirma liste/detay sira commitini ekle."
+    },
     {
       "hash": "13e78e5",
       "fullHash": "13e78e55aa2f69a59787b5323a8081a289a7bfc9",
@@ -231,18 +243,6 @@ export const gelistirmelerData: GelistirmelerData = {
       "fullHash": "02e8b0ddec88199100eab659e050ba634a23072b",
       "date": "2026-12-10",
       "subject": "Geriye dönük org şeması sürümlerinde Başkan Yardımcısı sicilini kopyala."
-    },
-    {
-      "hash": "9772f26",
-      "fullHash": "9772f267e474eba7d882ee7fb06dacfad840b46e",
-      "date": "2026-12-10",
-      "subject": "Organizasyon BY adını tek kişiyle göster, şema PDF ekle; derece değerlendirmede askerliği düzelt."
-    },
-    {
-      "hash": "62e2ef5",
-      "fullHash": "62e2ef566e1b88a0125d31878fd47b7b083167a2",
-      "date": "2026-12-09",
-      "subject": "Askerlik sürelerinde bekleyen filtreyi, tarih özetini ve işlem geçmişini düzelt."
     }
   ]
 }
