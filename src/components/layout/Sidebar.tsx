@@ -414,21 +414,12 @@ function buildMenuGroups(
     accordion: true,
     items: [
       { href: '/hesaplama', label: 'Genel Bakış' },
-      { href: '/hesaplama/personel-maliyeti', label: 'Personel Maliyeti Hesaplama' },
+      { href: '/hesaplama/karsilastirma', label: 'Karşılaştırma' },
       { href: '/hesaplama/memur-maas', label: 'Memur Maaş Hesaplama' },
       { href: '/hesaplama/emeklilik-tazminati', label: 'Emeklilik Tazminatı Hesaplama' },
       { href: '/hesaplama/emekli-ikramiye-maas', label: '4/C İkramiye ve Maaş Hesaplama' },
       { href: '/hesaplama/olum-yardimi', label: 'Ölüm Yardımı Hesaplama' },
       { href: '/hesaplama/kisi-borcu', label: 'Kişi Borcu Hesaplama' },
-      {
-        href: '/hesaplama/tanimlar',
-        label: 'Tanımlar',
-        children: [
-          { href: '/hesaplama/tanimlar/kalemler', label: 'Kalemler' },
-          { href: '/hesaplama/tanimlar/gorev-gruplari', label: 'Görev Grupları' },
-          { href: '/hesaplama/tanimlar/yasal-oranlar', label: 'Yasal Oranlar' },
-        ],
-      },
     ],
   },
   {

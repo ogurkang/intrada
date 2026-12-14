@@ -114,18 +114,7 @@ export function kullaniciPathAllowed(
 
   // —— ADABEL Süreç Yönetimi (mevcut URL’ler; personel/hesaplama/rapor’dan önce)
   if (adabelIcerikPathMi(path)) {
-    if (menuModulAcik('adabelYonetimi', menuIzinleri)) return true
-    /** Hesaplama modülü açıkken maliyet / tanımlar eski gibi erişilir */
-    if (
-      menuModulAcik('hesaplamaYonetimi', menuIzinleri) &&
-      (path === '/hesaplama/personel-maliyeti' ||
-        path.startsWith('/hesaplama/personel-maliyeti/') ||
-        path === '/hesaplama/tanimlar' ||
-        path.startsWith('/hesaplama/tanimlar/'))
-    ) {
-      return true
-    }
-    return false
+    return menuModulAcik('adabelYonetimi', menuIzinleri)
   }
 
   // —— Personel: kendi kartı her kullanıcıda açık (modül kutusu kapalı olsa da)

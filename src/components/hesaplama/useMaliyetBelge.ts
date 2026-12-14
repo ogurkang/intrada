@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useState, useTransition, useSyncExternalStore } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { personelMaliyetKaydet } from '@/app/(dashboard)/hesaplama/personel-maliyeti/actions'
 import {
   personelMaliyetBelgeCoz,
@@ -25,31 +25,20 @@ function depoBelgeOku(sunucuBelge: PersonelMaliyetBelge | null): PersonelMaliyet
 }
 
 export function useMaliyetBelge(sunucuBelge: PersonelMaliyetBelge | null, tabloYok: boolean) {
-  const [localBelge, setLocalBelge] = useState<PersonelMaliyetBelge | null>(null)
+  const [belge, setBelge] = useState<PersonelMaliyetBelge>(() => sunucuBelge ?? varsayilanPersonelMaliyetBelge())
+  const [hazir, setHazir] = useState(false)
   const [mesaj, setMesaj] = useState<string | null>(
     tabloYok ? 'Sunucu tablosu henüz yok. Değişiklik bu tarayıcıda durur.' : null,
   )
   const [pending, startTransition] = useTransition()
 
-  const getSnapshot = useCallback(
-    () => localBelge ?? depoBelgeOku(sunucuBelge),
-    [localBelge, sunucuBelge],
-  )
-
-  const getServerSnapshot = useCallback(
-    () => sunucuBelge ?? varsayilanPersonelMaliyetBelge(),
-    [sunucuBelge],
-  )
-
-  const belge = useSyncExternalStore(() => () => {}, getSnapshot, getServerSnapshot)
-  const hazir = useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false,
-  )
+  useEffect(() => {
+    setBelge(depoBelgeOku(sunucuBelge))
+    setHazir(true)
+  }, [sunucuBelge])
 
   function guncelle(sonraki: PersonelMaliyetBelge) {
-    setLocalBelge(sonraki)
+    setBelge(sonraki)
     try {
       localStorage.setItem(DEPO, JSON.stringify(sonraki))
     } catch {

@@ -2,9 +2,10 @@ import Link from 'next/link'
 
 const KARTLAR = [
   {
-    href: '/hesaplama/personel-maliyeti',
-    baslik: 'Personel Maliyeti Hesaplama',
-    aciklama: 'Yevmiye ve sosyal hakların artış oranını artı-eksi ile değiştirin. Toplam maliyetin ne kadar kaydığını görün.',
+    href: '/hesaplama/karsilastirma',
+    baslik: 'Karşılaştırma',
+    aciklama:
+      'Seçtiğiniz personelin terfi kazanç puanlarını tanımlı kazanç bilgileriyle güncel katsayılarla kıyaslar. Fark = mevcut − tanım.',
   },
   {
     href: '/hesaplama/memur-maas',
@@ -32,11 +33,6 @@ const KARTLAR = [
     baslik: 'Kişi Borcu Hesaplama',
     aciklama: 'Ana tutar taksit sayısına bölünür. İlk taksit faizsizdir. Sonraki taksitlere kanuni veya temerrüt faizi eklenir.',
   },
-  {
-    href: '/hesaplama/tanimlar',
-    baslik: 'Tanımlar',
-    aciklama: 'Kalem tabanları, görev grupları ve işveren oranları. Hesaplamanın dayandığı sabitler.',
-  },
 ]
 
 export default function HesaplamaYonetimiPage() {
@@ -45,8 +41,8 @@ export default function HesaplamaYonetimiPage() {
       <div>
         <h1 className="text-2xl font-bold text-slate-800">Hesaplama Yönetimi</h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-600">
-          Personel maliyeti, memur maaş, emeklilik tazminatı, 4/C ikramiye-maaş, memur ölüm yardımı ve kişi borcu
-          hesapları.
+          Karşılaştırma, memur maaş, emeklilik tazminatı, 4/C ikramiye-maaş, memur ölüm yardımı ve kişi borcu
+          hesapları. Personel maliyeti ve ilgili tanımlar ADABEL Süreç Yönetimi altındadır.
         </p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
