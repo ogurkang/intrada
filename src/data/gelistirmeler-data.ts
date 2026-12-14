@@ -2,8 +2,20 @@
 import type { GelistirmelerData } from '@/lib/gelistirmeler-shared'
 
 export const gelistirmelerData: GelistirmelerData = {
-  "generatedAt": "2026-12-14T19:09:05.291Z",
+  "generatedAt": "2026-12-14T20:03:11.337Z",
   "commits": [
+    {
+      "hash": "23271af",
+      "fullHash": "23271af7352c5ead7490fd6a138c98c6afaefc13",
+      "date": "2026-12-14",
+      "subject": "Karsilastirma: mudur kiyasinda asil kariyer overlay + mevzuat uyari (lisans)."
+    },
+    {
+      "hash": "f3dd054",
+      "fullHash": "f3dd05421536a8f5f043b1757f8a9db65bc963f3",
+      "date": "2026-12-14",
+      "subject": "Mihenk taslari: zabita maktu mesai karsilastirma commitini ekle."
+    },
     {
       "hash": "fa426be",
       "fullHash": "fa426be7e6585a693c93611f7a70753c237d76f8",
@@ -231,18 +243,6 @@ export const gelistirmelerData: GelistirmelerData = {
       "fullHash": "36f148e35d90fc3a3245b7a0ee76b38f5d345d1d",
       "date": "2026-12-10",
       "subject": "ic-kontrol: Gonderilecek SMS tablosu (onizleme) ve ADPZRIBLD baslik"
-    },
-    {
-      "hash": "604624a",
-      "fullHash": "604624a906a18aba43949e500da46c55b2edd734",
-      "date": "2026-12-10",
-      "subject": "scripts: tekrar kullanilabilir uc betik repoya alindi"
-    },
-    {
-      "hash": "23af0dd",
-      "fullHash": "23af0dd77587eda6d5a318e22d4fe710d9204fe8",
-      "date": "2026-12-10",
-      "subject": "gitignore: yerel calisma dosyalari (docs, scripts, .temp) takip disi"
     }
   ]
 }
