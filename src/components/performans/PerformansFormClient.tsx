@@ -12,10 +12,13 @@ import {
 } from '@/lib/performans'
 import {
   PERFORMANS_HIZLI_BANDLAR,
+  performansHizliBantAralik,
   performansHizliBantDagit,
   performansHizliBantToplam,
+  performansHizliHedefDagit,
   type PerformansHizliBant,
 } from '@/lib/performans-hizli-bant'
+import { IntradaLoader } from '@/components/ui/IntradaLoader'
 import {
   PERFORMANS_EK2_BOS,
   performansEk2ZorunluMu,
@@ -184,6 +187,20 @@ export default function PerformansFormClient({
     const dagitim = performansHizliBantDagit(kriterIdleri, bant)
     setHizliBantModal({
       bant,
+      puanlar: dagitim,
+      toplam: performansHizliBantToplam(dagitim),
+    })
+  }
+
+  function hizliBantElleToplam(raw: string) {
+    if (!hizliBantModal) return
+    const aralik = performansHizliBantAralik(kriterIdleri.length, hizliBantModal.bant)
+    const sayi = Number.parseInt(raw, 10)
+    if (!Number.isFinite(sayi)) return
+    const hedef = Math.max(aralik.min, Math.min(aralik.max, sayi))
+    const dagitim = performansHizliHedefDagit(kriterIdleri, hedef)
+    setHizliBantModal({
+      bant: hizliBantModal.bant,
       puanlar: dagitim,
       toplam: performansHizliBantToplam(dagitim),
     })
@@ -584,17 +601,17 @@ export default function PerformansFormClient({
               type="button"
               disabled={pending || !hepsiDolu}
               onClick={() => run(() => amir1GonderSonrasi())}
-              className="rounded-lg bg-slate-800 text-white px-4 py-2 text-sm font-medium hover:bg-slate-700 disabled:opacity-50"
+              className="rounded-lg bg-emerald-700 text-white px-4 py-2 text-sm font-medium hover:bg-emerald-600 disabled:opacity-50"
             >
-              {degerlendirme.tek_amir ? 'Kaydet ve tamamla' : 'Kaydet>2. Amire Gönder'}
+              {'Kaydet>Devam Et'}
             </button>
             <button
               type="button"
               disabled={pending || !hepsiDolu}
               onClick={() => run(() => amir1GonderSonrasi())}
-              className="rounded-lg bg-emerald-700 text-white px-4 py-2 text-sm font-medium hover:bg-emerald-600 disabled:opacity-50"
+              className="rounded-lg bg-slate-800 text-white px-4 py-2 text-sm font-medium hover:bg-slate-700 disabled:opacity-50"
             >
-              {'Kaydet>Devam Et'}
+              {degerlendirme.tek_amir ? 'Kaydet ve tamamla' : 'Kaydet>2. Amire Gönder'}
             </button>
             <button
               type="button"
@@ -657,20 +674,32 @@ export default function PerformansFormClient({
         title="Hızlı puanlama"
         size="sm"
       >
-        {hizliBantModal && (
+        {hizliBantModal && (() => {
+          const aralik = performansHizliBantAralik(kriterIdleri.length, hizliBantModal.bant)
+          return (
           <div className="space-y-4">
             <p className="text-sm text-slate-600">
               <span className="font-medium text-slate-800">{hizliBantModal.bant.etiket}</span>{' '}
-              ({hizliBantModal.bant.min}–{hizliBantModal.bant.max}) aralığından rastgele bir toplam seçilip
-              kriterlere dağıtılacak.
+              bandı ({aralik.min}–{aralik.max}). Rastgele dağıtım geldi; toplamı elle de
+              değiştirebilirsiniz — puanlar kriterlere yeniden dağıtılır.
             </p>
-            <p className="text-sm text-slate-700">
-              Toplam:{' '}
-              <strong className="tabular-nums">{hizliBantModal.toplam}</strong>
-              <span className="text-slate-400 ml-1">
-                ({performansPuanBandi(hizliBantModal.toplam)})
-              </span>
-            </p>
+            <label className="block text-sm space-y-1">
+              <span className="font-medium text-slate-700">Toplam puan</span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={aralik.min}
+                  max={aralik.max}
+                  value={hizliBantModal.toplam}
+                  disabled={pending}
+                  onChange={e => hizliBantElleToplam(e.target.value)}
+                  className="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm tabular-nums disabled:opacity-50"
+                />
+                <span className="text-slate-400 text-sm">
+                  ({performansPuanBandi(hizliBantModal.toplam)}) · {aralik.min}–{aralik.max}
+                </span>
+              </div>
+            </label>
             <div className="flex flex-col gap-2 pt-2">
               {rol === 'amir1' ? (
                 <>
@@ -698,9 +727,9 @@ export default function PerformansFormClient({
                     onClick={() =>
                       hizliBantUygulaVe(p => amir1GonderSonrasi(p))
                     }
-                    className="w-full rounded-lg bg-slate-800 text-white px-4 py-2.5 text-sm font-medium hover:bg-slate-700 disabled:opacity-50"
+                    className="w-full rounded-lg bg-emerald-700 text-white px-4 py-2.5 text-sm font-medium hover:bg-emerald-600 disabled:opacity-50"
                   >
-                    {degerlendirme.tek_amir ? 'Kaydet ve tamamla' : 'Kaydet>2. Amire Gönder'}
+                    {'Kaydet>Devam Et'}
                   </button>
                   <button
                     type="button"
@@ -708,9 +737,9 @@ export default function PerformansFormClient({
                     onClick={() =>
                       hizliBantUygulaVe(p => amir1GonderSonrasi(p))
                     }
-                    className="w-full rounded-lg bg-emerald-700 text-white px-4 py-2.5 text-sm font-medium hover:bg-emerald-600 disabled:opacity-50"
+                    className="w-full rounded-lg bg-slate-800 text-white px-4 py-2.5 text-sm font-medium hover:bg-slate-700 disabled:opacity-50"
                   >
-                    {'Kaydet>Devam Et'}
+                    {degerlendirme.tek_amir ? 'Kaydet ve tamamla' : 'Kaydet>2. Amire Gönder'}
                   </button>
                 </>
               ) : (
@@ -735,8 +764,15 @@ export default function PerformansFormClient({
               )}
             </div>
           </div>
-        )}
+          )
+        })()}
       </Modal>
+
+      {pending && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-white/70 backdrop-blur-[1px]">
+          <IntradaLoader label="Kaydediliyor…" />
+        </div>
+      )}
 
       <Modal
         open={smsModal != null}

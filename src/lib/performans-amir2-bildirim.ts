@@ -21,15 +21,19 @@ function mudurlukAdiSms(mudurlukAdi: string): string {
   return `${ad} Müdürlüğü`
 }
 
-/** Performans bildirim SMS başlığını çözer; tanımlarda yoksa net hata döner. */
+/**
+ * Performans bildirim SMS başlığını çözer.
+ * Tercihen ADPZRIBLD; yoksa tanımlardaki ilk originator kullanılır.
+ */
 export function performansAmir2SmsOriginator(ayar: SmsAyarRow | null): { originator?: string; hata?: string } {
   const hedef = PERFORMANS_AMIR2_SMS_ORIGINATOR
   const liste = smsOriginatorListesi(ayar)
   if (liste.includes(hedef)) return { originator: hedef }
+  if (liste.length > 0) return { originator: liste[0] }
   return {
     hata:
-      `SMS başlığı "${hedef}" tanımlı değil. İletişim Yönetimi → Tanımlar ekranında ` +
-      `Originator, Originator2 veya Originator3 alanlarından birine ${hedef} ekleyin.`,
+      `SMS gönderici başlığı tanımlı değil. İletişim Yönetimi → Tanımlar ekranında ` +
+      `Originator alanına ${hedef} (veya geçerli bir başlık) ekleyin.`,
   }
 }
 

@@ -43,6 +43,42 @@ function yildizToplamiDagit(n: number, hedefToplam: number): number[] {
   return arr.sort(() => Math.random() - 0.5)
 }
 
+/** Bant + kriter sayısına göre seçilebilir toplam aralığı. */
+export function performansHizliBantAralik(
+  kriterSayisi: number,
+  bant: PerformansHizliBant,
+): { min: number; max: number } {
+  const n = Math.max(0, kriterSayisi)
+  if (n === 0) return { min: 0, max: 0 }
+  const minToplam = n * 1
+  const maxToplam = n * 5
+  return {
+    min: Math.max(minToplam, bant.min),
+    max: Math.min(maxToplam, bant.max),
+  }
+}
+
+/**
+ * Sabit hedef toplamı kriterlere 1–5 yıldız olarak dağıtır.
+ * Hedef, mümkün aralığa sıkıştırılır.
+ */
+export function performansHizliHedefDagit(
+  kriterIds: number[],
+  hedefToplam: number,
+): Record<number, number> {
+  const n = kriterIds.length
+  if (n === 0) return {}
+  const minToplam = n * 1
+  const maxToplam = n * 5
+  const hedef = Math.max(minToplam, Math.min(maxToplam, Math.round(hedefToplam)))
+  const dagitim = yildizToplamiDagit(n, hedef)
+  const sonuc: Record<number, number> = {}
+  kriterIds.forEach((id, i) => {
+    sonuc[id] = dagitim[i] ?? 1
+  })
+  return sonuc
+}
+
 /**
  * Band aralığından rastgele hedef toplam seçer; kriterlere değişken yıldız dağıtır.
  * Toplam = kriter yıldızlarının toplamı (max kriterSayisi × 5).
@@ -54,21 +90,13 @@ export function performansHizliBantDagit(
   const n = kriterIds.length
   if (n === 0) return {}
 
-  const minToplam = n * 1
-  const maxToplam = n * 5
-  const aralikMin = Math.max(minToplam, bant.min)
-  const aralikMax = Math.min(maxToplam, bant.max)
+  const { min: aralikMin, max: aralikMax } = performansHizliBantAralik(n, bant)
   const hedef =
     aralikMin >= aralikMax
       ? aralikMin
       : rastgeleTamSayi(aralikMin, aralikMax)
 
-  const dagitim = yildizToplamiDagit(n, hedef)
-  const sonuc: Record<number, number> = {}
-  kriterIds.forEach((id, i) => {
-    sonuc[id] = dagitim[i] ?? 1
-  })
-  return sonuc
+  return performansHizliHedefDagit(kriterIds, hedef)
 }
 
 export function performansHizliBantBul(key: PerformansHizliBantKey): PerformansHizliBant | undefined {
