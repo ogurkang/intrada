@@ -226,6 +226,7 @@ export default function KarsilastirmaClient({
                         tlFark: null,
                       })),
                       tlToplamFark: null,
+                      maktu_mesai: null,
                     }
                   : s,
               ),
@@ -484,9 +485,23 @@ function FragmentPersonel({
         ))}
         <td className="px-3 py-1.5 text-right tabular-nums text-slate-400" rowSpan={kiyasVar ? 3 : 2}>
           {kiyasVar ? (
-            <span className={`font-semibold ${farkRenk(s.tlToplamFark)}`}>
-              {tlGoster(s.tlToplamFark)}
-            </span>
+            <div className="space-y-0.5">
+              <span className={`block font-semibold ${farkRenk(s.tlToplamFark)}`}>
+                {tlGoster(s.tlToplamFark)}
+              </span>
+              {s.maktu_mesai && s.maktu_mesai.tlFark != null && s.maktu_mesai.tlFark !== 0 ? (
+                <span className="block text-[10px] font-normal leading-tight text-slate-500">
+                  maktu mesai {tlGoster(s.maktu_mesai.tlFark)} dahil
+                  <span className="block text-slate-400">
+                    (üst sınır {s.maktu_mesai.tutar.toLocaleString('tr-TR')} TL)
+                  </span>
+                </span>
+              ) : s.maktu_mesai?.kiyaslanan && s.maktu_mesai.tlFark === 0 ? (
+                <span className="block text-[10px] font-normal leading-tight text-slate-400">
+                  maktu mesai fark yok (her iki unvan)
+                </span>
+              ) : null}
+            </div>
           ) : (
             '—'
           )}

@@ -426,6 +426,7 @@ export async function karsilastirmaUnvanTemizle(
     kiyas_unvan_adi: null,
     hata: null,
     tlToplamFark: null,
+    maktu_mesai: null,
     alanlar: snap.satir.alanlar.map(a => ({
       ...a,
       kiyaslanan: null,

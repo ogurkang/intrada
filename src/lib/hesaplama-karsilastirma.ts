@@ -9,6 +9,10 @@ import { donemEtiketi, memurKatsayiDonemi, type MemurKatsayiDonem } from '@/lib/
 import { kazancSatirToPuan, type TerfiKaynak } from '@/lib/terfi-ettir-hesap'
 import type { KazancSatirLookup, TeknisyenEkGostergeBaglam } from '@/lib/kazanc-teknisyen-ek-gosterge'
 import { thYanOdemeYilSec } from '@/lib/th-hizmet-yili'
+import {
+  zabitaMaktuMesaiFarki,
+  type ZabitaMaktuMesaiFark,
+} from '@/lib/zabita-maktu-mesai'
 
 function excelRound2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100
@@ -80,7 +84,18 @@ export type KarsilastirmaSatir = {
   kiyas_unvan_adi: string | null
   alanlar: KarsilastirmaAlan[]
   tlToplamFark: number | null
+  /** Zabıta Memuru/Amiri/Komiseri kıyasında Adapazarı maktu mesai üst sınırı farkı */
+  maktu_mesai: ZabitaMaktuMesaiFark | null
   hata: string | null
+}
+
+function tlToplamaMaktuEkle(
+  tlToplamFark: number | null,
+  maktu: ZabitaMaktuMesaiFark | null,
+): number | null {
+  if (maktu?.tlFark == null) return tlToplamFark
+  if (tlToplamFark == null) return maktu.tlFark
+  return excelRound2(tlToplamFark + maktu.tlFark)
 }
 
 export type KarsilastirmaSonucMeta = {
@@ -164,6 +179,7 @@ export function karsilastirmaMevcutSatir(kaynak: TerfiKaynak, tarihIso?: string 
     kiyas_unvan_adi: null,
     alanlar,
     tlToplamFark,
+    maktu_mesai: null,
     hata: null,
   }
 }
@@ -194,6 +210,12 @@ export function karsilastirmaMevcutKilitle(
     }
     return { ...a, mevcut, mevcutTl, puanFark, tlFark }
   })
+  const maktu = zabitaMaktuMesaiFarki({
+    mevcutUnvanAdi: onceki.mevcut_unvan_adi,
+    kiyasUnvanAdi: hesap.kiyas_unvan_adi,
+    tarihIso,
+  })
+  const tlKazanc = tlVar ? excelRound2(tlToplam) : null
   return {
     ...hesap,
     ad_soyad: onceki.ad_soyad,
@@ -202,7 +224,8 @@ export function karsilastirmaMevcutKilitle(
     kadro_derecesi: onceki.kadro_derecesi,
     ogrenim_turu: onceki.ogrenim_turu,
     alanlar,
-    tlToplamFark: tlVar ? excelRound2(tlToplam) : null,
+    maktu_mesai: maktu,
+    tlToplamFark: tlToplamaMaktuEkle(tlKazanc, maktu),
   }
 }
 
@@ -222,24 +245,37 @@ export function karsilastirmaUnvanIleHesapla(input: {
   const mevcut = mevcutPuanlar(kaynak)
   const base = karsilastirmaMevcutSatir(kaynak, input.tarihIso)
 
+  const maktuHataIle = (hata: string): KarsilastirmaSatir => {
+    const maktu = zabitaMaktuMesaiFarki({
+      mevcutUnvanAdi: kaynak.unvan_adi,
+      kiyasUnvanAdi: hedef.unvan_adi,
+      tarihIso: input.tarihIso,
+    })
+    return {
+      ...base,
+      kiyas_unvan_id: hedef.id,
+      kiyas_unvan_adi: hedef.unvan_adi,
+      maktu_mesai: maktu,
+      tlToplamFark: tlToplamaMaktuEkle(null, maktu),
+      hata,
+    }
+  }
+
   const ogrenimId = kaynak.ogrenim_id
   const kha = Number.parseInt(String(kaynak.kha_derece ?? '').trim(), 10)
   if (ogrenimId == null) {
-    return { ...base, kiyas_unvan_id: hedef.id, kiyas_unvan_adi: hedef.unvan_adi, hata: 'Öğrenim eşleşmedi; kıyaslanamadı.' }
+    return maktuHataIle('Öğrenim eşleşmedi; kıyaslanamadı.')
   }
   if (!Number.isFinite(kha)) {
-    return { ...base, kiyas_unvan_id: hedef.id, kiyas_unvan_adi: hedef.unvan_adi, hata: 'KHA derecesi okunamadı; kıyaslanamadı.' }
+    return maktuHataIle('KHA derecesi okunamadı; kıyaslanamadı.')
   }
 
   const derece = kazancTanimiDerecesi(hedef.unvan_adi, kha)
   const tanimHamRaw = kazancLookup(hedef.id, ogrenimId, derece)
   if (!tanimHamRaw) {
-    return {
-      ...base,
-      kiyas_unvan_id: hedef.id,
-      kiyas_unvan_adi: hedef.unvan_adi,
-      hata: `«${hedef.unvan_adi}» + öğrenim + ${derece}. derece için kazanç tanımı yok.`,
-    }
+    return maktuHataIle(
+      `«${hedef.unvan_adi}» + öğrenim + ${derece}. derece için kazanç tanımı yok.`,
+    )
   }
   const tanimHam = kazancSatirToPuan(tanimHamRaw)
 
@@ -288,6 +324,11 @@ export function karsilastirmaUnvanIleHesapla(input: {
   }
 
   const { alanlar, tlToplamFark } = alanlariKur(mevcut, kiyaslanan, donem)
+  const maktu = zabitaMaktuMesaiFarki({
+    mevcutUnvanAdi: kaynak.unvan_adi,
+    kiyasUnvanAdi: hedef.unvan_adi,
+    tarihIso: input.tarihIso,
+  })
   return {
     sicil_no: kaynak.sicil_no,
     ad_soyad: kaynak.ad_soyad,
@@ -298,7 +339,8 @@ export function karsilastirmaUnvanIleHesapla(input: {
     kiyas_unvan_id: hedef.id,
     kiyas_unvan_adi: hedef.unvan_adi,
     alanlar,
-    tlToplamFark,
+    maktu_mesai: maktu,
+    tlToplamFark: tlToplamaMaktuEkle(tlToplamFark, maktu),
     hata: null,
   }
 }

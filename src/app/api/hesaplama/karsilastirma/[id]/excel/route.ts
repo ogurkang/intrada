@@ -79,6 +79,7 @@ export async function GET(
       'Mevcut Unvan',
       'Kıyas Unvan',
       ...KAZANC_ALANLARI.map(a => `${a.etiket} Fark`),
+      'Maktu Mesai Fark',
       'Fark (TL)',
     ]
 
@@ -101,6 +102,7 @@ export async function GET(
         s.mevcut_unvan_adi ?? '—',
         s.kiyas_unvan_adi ?? '—',
         ...puanlar,
+        s.kiyas_unvan_id ? hucreSayi(s.maktu_mesai?.tlFark) : '—',
         s.kiyas_unvan_id ? hucreSayi(tl) : '—',
       ]
     })
