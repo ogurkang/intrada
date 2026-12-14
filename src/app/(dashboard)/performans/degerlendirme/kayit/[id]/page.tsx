@@ -83,6 +83,7 @@ export default async function PerformansKayitDetayPage({
       kadroRows: baglam.kadrolar,
     })
     canli = {
+      formTipi: esleme.formTipi,
       amir1_sicil: esleme.amir1_sicil,
       amir2_sicil: esleme.tek_amir ? null : esleme.amir2_sicil,
       tek_amir: esleme.tek_amir,

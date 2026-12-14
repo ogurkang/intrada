@@ -66,12 +66,13 @@ export function mudurlukSatirlariOlustur(
   liste: PerformansDegOzet[],
   eslesir: (
     mudurlukAdi: string,
-    r: Pick<PerformansDegOzet, 'mudurluk_adi' | 'gorev_mudurlugu' | 'kadro_mudurlugu'>,
+    r: Pick<PerformansDegOzet, 'sicil_no' | 'mudurluk_adi' | 'gorev_mudurlugu' | 'kadro_mudurlugu'>,
   ) => boolean,
 ): MudurlukSatir[] {
   return mudurlukAdlari.map((mudurlukAdi, i) => {
     const personel = liste.filter(r =>
       eslesir(mudurlukAdi, {
+        sicil_no: r.sicil_no,
         mudurluk_adi: r.mudurluk_adi,
         gorev_mudurlugu: r.gorev_mudurlugu,
         kadro_mudurlugu: r.kadro_mudurlugu,
