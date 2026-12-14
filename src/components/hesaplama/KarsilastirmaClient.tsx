@@ -11,22 +11,32 @@ import {
   IkincilDugme,
   SayfaBasligi,
 } from '@/components/ui/ListeSayfasi'
-import { karsilastirmaHesapla } from '@/app/(dashboard)/hesaplama/karsilastirma/actions'
+import {
+  karsilastirmaPersonelDahilEt,
+  karsilastirmaUnvanSec,
+} from '@/app/(dashboard)/hesaplama/karsilastirma/actions'
 import type { PersonelSecenek } from '@/lib/bildirim-personel'
 import {
   farkGoster,
   tlGoster,
   type KarsilastirmaSatir,
-  type KarsilastirmaSonuc,
+  type KarsilastirmaSonucMeta,
+  type KarsilastirmaUnvanSecenek,
 } from '@/lib/hesaplama-karsilastirma'
 import { trNormalize } from '@/lib/turkce-search'
 
-export default function KarsilastirmaClient({ personeller }: { personeller: PersonelSecenek[] }) {
+export default function KarsilastirmaClient({
+  personeller,
+  unvanlar,
+}: {
+  personeller: PersonelSecenek[]
+  unvanlar: KarsilastirmaUnvanSecenek[]
+}) {
   const [modalAcik, setModalAcik] = useState(false)
   const [ara, setAra] = useState('')
   const [secili, setSecili] = useState<Set<string>>(new Set())
-  const [dahilSiciller, setDahilSiciller] = useState<string[]>([])
-  const [sonuc, setSonuc] = useState<KarsilastirmaSonuc | null>(null)
+  const [satirlar, setSatirlar] = useState<KarsilastirmaSatir[]>([])
+  const [meta, setMeta] = useState<KarsilastirmaSonucMeta | null>(null)
   const [hata, setHata] = useState<string | null>(null)
   const [bilgi, setBilgi] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -39,7 +49,10 @@ export default function KarsilastirmaClient({ personeller }: { personeller: Pers
     )
   }, [personeller, ara])
 
-  const dahilSatirlar: KarsilastirmaSatir[] = sonuc?.satirlar ?? []
+  const unvanSirali = useMemo(
+    () => [...unvanlar].sort((a, b) => a.unvan_adi.localeCompare(b.unvan_adi, 'tr')),
+    [unvanlar],
+  )
 
   function toggle(sicil: string) {
     setSecili(prev => {
@@ -59,7 +72,7 @@ export default function KarsilastirmaClient({ personeller }: { personeller: Pers
   }
 
   function modalAc() {
-    setSecili(new Set(dahilSiciller))
+    setSecili(new Set(satirlar.map(s => s.sicil_no)))
     setAra('')
     setHata(null)
     setModalAcik(true)
@@ -73,38 +86,79 @@ export default function KarsilastirmaClient({ personeller }: { personeller: Pers
     }
     setHata(null)
     setBilgi(null)
+    const oncekiKiyas = new Map(
+      satirlar
+        .filter(s => s.kiyas_unvan_id != null)
+        .map(s => [s.sicil_no, s.kiyas_unvan_id as number]),
+    )
     startTransition(async () => {
-      const res = await karsilastirmaHesapla(liste)
+      const res = await karsilastirmaPersonelDahilEt(liste)
       if (res.hata) {
         setHata(res.hata)
         return
       }
-      setDahilSiciller(liste)
-      setSonuc(res.sonuc ?? null)
+      if (res.meta) setMeta(res.meta)
+      const guncel: KarsilastirmaSatir[] = []
+      for (const s of res.satirlar ?? []) {
+        const uid = oncekiKiyas.get(s.sicil_no)
+        if (uid) {
+          const r = await karsilastirmaUnvanSec(s.sicil_no, uid)
+          if (r.meta) setMeta(r.meta)
+          guncel.push(r.satir ?? s)
+        } else {
+          guncel.push(s)
+        }
+      }
+      setSatirlar(guncel)
       setModalAcik(false)
       if (res.bulunamayan?.length) {
         setBilgi(
-          `${res.bulunamayan.length} personel için terfi/kazanç satırı bulunamadı: ${res.bulunamayan.join(', ')}`,
+          `${res.bulunamayan.length} personel için terfi kaydı yok: ${res.bulunamayan.join(', ')}`,
         )
       }
     })
   }
 
   function listedenCikar(sicil: string) {
-    const kalan = dahilSiciller.filter(s => s !== sicil)
-    if (!kalan.length) {
-      setDahilSiciller([])
-      setSonuc(null)
+    setSatirlar(prev => prev.filter(s => s.sicil_no !== sicil))
+  }
+
+  function unvanDegistir(sicil: string, unvanIdHam: string) {
+    const unvanId = Number(unvanIdHam)
+    if (!unvanIdHam || !Number.isFinite(unvanId)) {
+      setSatirlar(prev =>
+        prev.map(s =>
+          s.sicil_no === sicil
+            ? {
+                ...s,
+                kiyas_unvan_id: null,
+                kiyas_unvan_adi: null,
+                hata: null,
+                alanlar: s.alanlar.map(a => ({
+                  ...a,
+                  kiyaslanan: null,
+                  puanFark: null,
+                  kiyaslananTl: null,
+                  tlFark: null,
+                })),
+                tlToplamFark: null,
+              }
+            : s,
+        ),
+      )
       return
     }
+    setHata(null)
     startTransition(async () => {
-      const res = await karsilastirmaHesapla(kalan)
+      const res = await karsilastirmaUnvanSec(sicil, unvanId)
       if (res.hata) {
         setHata(res.hata)
         return
       }
-      setDahilSiciller(kalan)
-      setSonuc(res.sonuc ?? null)
+      if (res.satir) {
+        setSatirlar(prev => prev.map(s => (s.sicil_no === sicil ? res.satir! : s)))
+      }
+      if (res.meta) setMeta(res.meta)
     })
   }
 
@@ -112,7 +166,7 @@ export default function KarsilastirmaClient({ personeller }: { personeller: Pers
     <div>
       <SayfaBasligi
         baslik="Karşılaştırma"
-        aciklama="Terfi kazanç puanları ile tanımlı kazanç bilgilerini güncel memur katsayılarıyla kıyaslar. Fark = mevcut − tanım."
+        aciklama="Personeli dahil edin; kazanç bilgilerinden unvan seçerek aynı KHA/derece ile o unvan olsaydı ne alırdı görün. Fark = mevcut − kıyaslanan."
       >
         <GeriDugmesi hedef="Hesaplama Yönetimi" href="/hesaplama" />
         <BirincilDugme onClick={modalAc}>Dahil Et</BirincilDugme>
@@ -129,70 +183,99 @@ export default function KarsilastirmaClient({ personeller }: { personeller: Pers
         </DurumBandi>
       ) : null}
 
-      {sonuc ? (
+      {meta ? (
         <p className="mb-4 text-xs text-slate-500">
-          Katsayı dönemi: {sonuc.donemEtiket} · Aylık {sonuc.katsayi.aylik} · Yan ödeme{' '}
-          {sonuc.katsayi.yanOdeme} · {sonuc.kaynak}
+          Katsayı dönemi: {meta.donemEtiket} · Aylık {meta.katsayi.aylik} · Yan ödeme{' '}
+          {meta.katsayi.yanOdeme} · {meta.kaynak}
         </p>
       ) : null}
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full min-w-[1100px] text-sm">
+        <table className="w-full min-w-[1280px] text-sm">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <th className="px-3 py-3">Sicil</th>
-              <th className="px-3 py-3">Ad Soyad</th>
-              <th className="px-3 py-3">Unvan</th>
+              <th className="px-3 py-3">Sicil / Personel</th>
+              <th className="px-3 py-3">Mevcut unvan</th>
+              <th className="px-3 py-3 min-w-[200px]">Kıyas unvanı</th>
               <th className="px-3 py-3">Alan</th>
               <th className="px-3 py-3 text-right">Mevcut</th>
-              <th className="px-3 py-3 text-right">Tanım</th>
-              <th className="px-3 py-3 text-right">Kıyasla (puan)</th>
-              <th className="px-3 py-3 text-right">Kıyasla (TL)</th>
-              <th className="px-3 py-3 w-24" />
+              <th className="px-3 py-3 text-right">Kıyaslanan</th>
+              <th className="px-3 py-3 text-right">Fark (puan)</th>
+              <th className="px-3 py-3 text-right">Fark (TL)</th>
+              <th className="px-3 py-3 w-20" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {!dahilSatirlar.length ? (
+            {!satirlar.length ? (
               <BosListeCta
                 colSpan={9}
-                metin="Henüz personel dahil edilmedi. Dahil Et ile arayıp seçin."
+                metin="Henüz personel yok. Dahil Et ile seçin; ardından kıyas unvanını seçin."
                 dugme={<BirincilDugme onClick={modalAc}>Dahil Et</BirincilDugme>}
               />
             ) : (
-              dahilSatirlar.map(s =>
+              satirlar.map(s =>
                 s.alanlar.map((a, i) => (
                   <tr key={`${s.sicil_no}-${a.key}`} className="hover:bg-slate-50/80">
                     {i === 0 ? (
                       <>
-                        <td className="px-3 py-2 font-mono text-slate-500 align-top" rowSpan={s.alanlar.length}>
-                          {s.sicil_no}
-                        </td>
-                        <td className="px-3 py-2 font-medium text-slate-800 align-top" rowSpan={s.alanlar.length}>
-                          {s.ad_soyad ?? '—'}
-                        </td>
-                        <td className="px-3 py-2 text-slate-600 align-top" rowSpan={s.alanlar.length}>
-                          {s.unvan_adi ?? '—'}
-                          {s.tlToplamFark != null ? (
-                            <span className="mt-1 block text-xs text-slate-500">
+                        <td className="px-3 py-2 align-top" rowSpan={s.alanlar.length}>
+                          <div className="font-mono text-xs text-slate-500">{s.sicil_no}</div>
+                          <div className="font-medium text-slate-800">{s.ad_soyad ?? '—'}</div>
+                          <div className="mt-1 text-xs text-slate-500">
+                            KHA {s.kha_derece ?? '—'}
+                            {s.kadro_derecesi ? ` · Kadro ${s.kadro_derecesi}` : ''}
+                            {s.ogrenim_turu ? ` · ${s.ogrenim_turu}` : ''}
+                          </div>
+                          {s.tlToplamFark != null && s.kiyas_unvan_id ? (
+                            <div className="mt-1 text-xs text-slate-500">
                               TL toplam fark: {tlGoster(s.tlToplamFark)}
-                            </span>
+                            </div>
                           ) : null}
+                          {s.hata ? <div className="mt-1 text-xs text-amber-700">{s.hata}</div> : null}
+                        </td>
+                        <td className="px-3 py-2 align-top text-slate-700" rowSpan={s.alanlar.length}>
+                          {s.mevcut_unvan_adi ?? '—'}
+                        </td>
+                        <td className="px-3 py-2 align-top" rowSpan={s.alanlar.length}>
+                          <select
+                            value={s.kiyas_unvan_id ?? ''}
+                            onChange={e => unvanDegistir(s.sicil_no, e.target.value)}
+                            disabled={pending}
+                            className="w-full max-w-[240px] rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500 disabled:opacity-60"
+                          >
+                            <option value="">Unvan seçin…</option>
+                            {unvanSirali.map(u => (
+                              <option key={u.id} value={u.id}>
+                                {u.unvan_adi}
+                              </option>
+                            ))}
+                          </select>
                         </td>
                       </>
                     ) : null}
                     <td className="px-3 py-2 text-slate-700">{a.etiket}</td>
                     <td className="px-3 py-2 text-right tabular-nums text-slate-700">{a.mevcut ?? '—'}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-slate-700">{a.tanim ?? '—'}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-slate-700">
+                      {a.kiyaslanan ?? '—'}
+                    </td>
                     <td
                       className={`px-3 py-2 text-right tabular-nums font-medium ${
-                        (a.puanFark ?? 0) < 0 ? 'text-red-700' : (a.puanFark ?? 0) > 0 ? 'text-emerald-700' : 'text-slate-700'
+                        (a.puanFark ?? 0) < 0
+                          ? 'text-red-700'
+                          : (a.puanFark ?? 0) > 0
+                            ? 'text-emerald-700'
+                            : 'text-slate-700'
                       }`}
                     >
                       {farkGoster(a.puanFark)}
                     </td>
                     <td
                       className={`px-3 py-2 text-right tabular-nums font-medium ${
-                        (a.tlFark ?? 0) < 0 ? 'text-red-700' : (a.tlFark ?? 0) > 0 ? 'text-emerald-700' : 'text-slate-700'
+                        (a.tlFark ?? 0) < 0
+                          ? 'text-red-700'
+                          : (a.tlFark ?? 0) > 0
+                            ? 'text-emerald-700'
+                            : 'text-slate-700'
                       }`}
                     >
                       {tlGoster(a.tlFark)}
@@ -220,7 +303,7 @@ export default function KarsilastirmaClient({ personeller }: { personeller: Pers
       <Modal open={modalAcik} onClose={() => setModalAcik(false)} title="Personel Dahil Et" size="lg">
         <div className="space-y-4">
           <p className="text-sm text-slate-600">
-            Sicil veya ad soyad ile arayın, checkbox ile seçin, Dahil Et ile listeye ekleyin.
+            Personeli seçip dahil edin. Listede her satırda kıyas unvanını (ör. Şef) seçerek farkı görün.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <div className="min-w-[220px] flex-1">
@@ -270,7 +353,7 @@ export default function KarsilastirmaClient({ personeller }: { personeller: Pers
           <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
             <IkincilDugme onClick={() => setModalAcik(false)}>İptal</IkincilDugme>
             <BirincilDugme onClick={dahilEt} disabled={pending}>
-              {pending ? 'Hesaplanıyor…' : `Dahil Et (${secili.size})`}
+              {pending ? 'Yükleniyor…' : `Dahil Et (${secili.size})`}
             </BirincilDugme>
           </div>
         </div>

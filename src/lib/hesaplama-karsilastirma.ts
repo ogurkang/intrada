@@ -1,13 +1,20 @@
 import { EN_YUKSEK_DEVLET_MEMURU_GOSTERGE } from '@/lib/ayliktan-kesme-katsayi'
-import { KAZANC_ALANLARI, type KazancAlanKey, type KazancSapmaSatir } from '@/lib/kazanc-sapma'
+import { kazancTaniminiKuralla, terfiKaynaktanKuralOpts } from '@/lib/kazanc-kural-uygula'
+import { kazancTanimiDerecesi } from '@/lib/kazanc-ozel-kalem'
+import { KAZANC_ALANLARI, type KazancAlanKey } from '@/lib/kazanc-sapma'
 import { parseKazancPuan } from '@/lib/kazanc-tasinir-yetkili'
+import { parseKidemYili, unvanSinifiThMi, yanOdemeTanimdan } from '@/lib/kazanc-yan-odeme'
+import { puanSdsYuruttuguUnvanIle, yuruttuguUnvanSdsAl } from '@/lib/kazanc-yuruttugu-unvan'
 import { donemEtiketi, memurKatsayiDonemi, type MemurKatsayiDonem } from '@/lib/memur-katsayi'
+import type { KazancPuan, TerfiKaynak } from '@/lib/terfi-ettir-hesap'
+import type { TeknisyenEkGostergeBaglam } from '@/lib/kazanc-teknisyen-ek-gosterge'
+import { thYanOdemeYilSec } from '@/lib/th-hizmet-yili'
 
 function excelRound2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100
 }
 
-/** Mevcut − tanım; artış pozitif, düşüş − ile. */
+/** Mevcut − kıyaslanan; artış pozitif, düşüş − ile. */
 export function farkGoster(n: number | null): string {
   if (n == null || !Number.isFinite(n)) return '—'
   if (Object.is(n, -0) || n === 0) return '0'
@@ -22,7 +29,6 @@ export function tlGoster(n: number | null): string {
   return `${isaret}${metin}`
 }
 
-/** Alan puanını güncel memur katsayısı ile TL’ye çevirir. */
 export function kazancPuanTl(
   key: KazancAlanKey,
   puanHam: string | null | undefined,
@@ -45,93 +51,215 @@ export function kazancPuanTl(
   }
 }
 
+export type KarsilastirmaUnvanSecenek = {
+  id: number
+  unvan_adi: string
+  sinif_adi: string | null
+  destek_yardimci_birim: boolean
+}
+
 export type KarsilastirmaAlan = {
   key: KazancAlanKey
   etiket: string
   mevcut: string | null
-  tanim: string | null
+  kiyaslanan: string | null
   puanFark: number | null
   mevcutTl: number | null
-  tanimTl: number | null
+  kiyaslananTl: number | null
   tlFark: number | null
 }
 
 export type KarsilastirmaSatir = {
   sicil_no: string
   ad_soyad: string | null
-  unvan_adi: string | null
+  mevcut_unvan_adi: string | null
+  kha_derece: string | null
   kadro_derecesi: string | null
-  derece: number | null
+  ogrenim_turu: string | null
+  kiyas_unvan_id: number | null
+  kiyas_unvan_adi: string | null
   alanlar: KarsilastirmaAlan[]
-  /** Tüm TL farklarının toplamı (mevcut − tanım) */
   tlToplamFark: number | null
-  uyarilar: string[]
+  hata: string | null
 }
 
-export type KarsilastirmaSonuc = {
-  satirlar: KarsilastirmaSatir[]
+export type KarsilastirmaSonucMeta = {
   donemEtiket: string
   katsayi: { aylik: number; taban: number; yanOdeme: number }
   kaynak: string
 }
 
-export function sapmadanKarsilastirmaSatirlari(
-  sapanVeUyusan: KazancSapmaSatir[],
-  tarihIso?: string | null,
-): KarsilastirmaSonuc {
+export function karsilastirmaDonemMeta(tarihIso?: string | null): KarsilastirmaSonucMeta {
   const donem = memurKatsayiDonemi(tarihIso)
-  const satirlar: KarsilastirmaSatir[] = []
-
-  for (const s of sapanVeUyusan) {
-    const alanlar: KarsilastirmaAlan[] = []
-    let tlToplam = 0
-    let tlVar = false
-    const uyarilar: string[] = []
-
-    for (const a of KAZANC_ALANLARI) {
-      const hücre = s.alanlar[a.key]
-      const mevcut = hücre?.mevcut ?? null
-      const tanim = hücre?.tanim ?? null
-      const nM = parseKazancPuan(mevcut)
-      const nT = parseKazancPuan(tanim)
-      const puanFark = nM != null && nT != null ? excelRound2(nM - nT) : null
-      const mevcutTl = kazancPuanTl(a.key, mevcut, donem)
-      const tanimTl = kazancPuanTl(a.key, tanim, donem)
-      const tlFark =
-        mevcutTl != null && tanimTl != null ? excelRound2(mevcutTl - tanimTl) : null
-      if (tlFark != null) {
-        tlToplam += tlFark
-        tlVar = true
-      }
-      if (hücre?.aciklama) uyarilar.push(`${a.etiket}: ${hücre.aciklama}`)
-      alanlar.push({
-        key: a.key,
-        etiket: a.etiket,
-        mevcut,
-        tanim,
-        puanFark,
-        mevcutTl,
-        tanimTl,
-        tlFark,
-      })
-    }
-
-    satirlar.push({
-      sicil_no: s.sicil_no,
-      ad_soyad: s.ad_soyad,
-      unvan_adi: s.unvan_adi,
-      kadro_derecesi: s.kadro_derecesi,
-      derece: s.derece,
-      alanlar,
-      tlToplamFark: tlVar ? excelRound2(tlToplam) : null,
-      uyarilar,
-    })
-  }
-
   return {
-    satirlar,
     donemEtiket: donemEtiketi(donem),
     katsayi: { aylik: donem.aylik, taban: donem.taban, yanOdeme: donem.yanOdeme },
     kaynak: donem.kaynak,
+  }
+}
+
+function metin(v: string | null | undefined): string | null {
+  const t = String(v ?? '').trim()
+  return t || null
+}
+
+function mevcutPuanlar(k: TerfiKaynak): Record<KazancAlanKey, string | null> {
+  return {
+    ek_gosterge: metin(k.ek_gosterge),
+    ek_odeme: metin(k.ek_odeme),
+    oht: metin(k.oht),
+    yan_odeme: metin(k.yan_odeme),
+    sds_orani: metin(k.sds_orani),
+  }
+}
+
+function alanlariKur(
+  mevcut: Record<KazancAlanKey, string | null>,
+  kiyaslanan: Record<KazancAlanKey, string | null> | null,
+  donem: MemurKatsayiDonem,
+): { alanlar: KarsilastirmaAlan[]; tlToplamFark: number | null } {
+  const alanlar: KarsilastirmaAlan[] = []
+  let tlToplam = 0
+  let tlVar = false
+  for (const a of KAZANC_ALANLARI) {
+    const m = mevcut[a.key]
+    const k = kiyaslanan?.[a.key] ?? null
+    const nM = parseKazancPuan(m)
+    const nK = parseKazancPuan(k)
+    const puanFark = nM != null && nK != null ? excelRound2(nM - nK) : null
+    const mevcutTl = kazancPuanTl(a.key, m, donem)
+    const kiyaslananTl = kazancPuanTl(a.key, k, donem)
+    const tlFark =
+      mevcutTl != null && kiyaslananTl != null ? excelRound2(mevcutTl - kiyaslananTl) : null
+    if (tlFark != null) {
+      tlToplam += tlFark
+      tlVar = true
+    }
+    alanlar.push({
+      key: a.key,
+      etiket: a.etiket,
+      mevcut: m,
+      kiyaslanan: k,
+      puanFark,
+      mevcutTl,
+      kiyaslananTl,
+      tlFark,
+    })
+  }
+  return { alanlar, tlToplamFark: tlVar ? excelRound2(tlToplam) : null }
+}
+
+/** Personeli listeye eklerken: yalnız mevcut (terfi) kazanç. */
+export function karsilastirmaMevcutSatir(kaynak: TerfiKaynak, tarihIso?: string | null): KarsilastirmaSatir {
+  const donem = memurKatsayiDonemi(tarihIso)
+  const { alanlar, tlToplamFark } = alanlariKur(mevcutPuanlar(kaynak), null, donem)
+  return {
+    sicil_no: kaynak.sicil_no,
+    ad_soyad: kaynak.ad_soyad,
+    mevcut_unvan_adi: kaynak.unvan_adi,
+    kha_derece: kaynak.kha_derece,
+    kadro_derecesi: kaynak.kadro_derecesi,
+    ogrenim_turu: kaynak.ogrenim_turu,
+    kiyas_unvan_id: null,
+    kiyas_unvan_adi: null,
+    alanlar,
+    tlToplamFark,
+    hata: null,
+  }
+}
+
+/**
+ * Seçilen unvan için: kişinin KHA + öğrenimi ile o unvanın kazanç tanımı (kurallı).
+ * Fark = mevcut (terfi) − kıyaslanan (seçilen unvan tanımı).
+ */
+export function karsilastirmaUnvanIleHesapla(input: {
+  kaynak: TerfiKaynak
+  hedef: KarsilastirmaUnvanSecenek
+  kazancLookup: (unvanId: number, ogrenimId: number, derece: number) => KazancPuan | null
+  baglam: TeknisyenEkGostergeBaglam | null
+  tarihIso?: string | null
+}): KarsilastirmaSatir {
+  const { kaynak, hedef, kazancLookup, baglam } = input
+  const donem = memurKatsayiDonemi(input.tarihIso)
+  const mevcut = mevcutPuanlar(kaynak)
+  const base = karsilastirmaMevcutSatir(kaynak, input.tarihIso)
+
+  const ogrenimId = kaynak.ogrenim_id
+  const kha = Number.parseInt(String(kaynak.kha_derece ?? '').trim(), 10)
+  if (ogrenimId == null) {
+    return { ...base, kiyas_unvan_id: hedef.id, kiyas_unvan_adi: hedef.unvan_adi, hata: 'Öğrenim eşleşmedi; kıyaslanamadı.' }
+  }
+  if (!Number.isFinite(kha)) {
+    return { ...base, kiyas_unvan_id: hedef.id, kiyas_unvan_adi: hedef.unvan_adi, hata: 'KHA derecesi okunamadı; kıyaslanamadı.' }
+  }
+
+  const derece = kazancTanimiDerecesi(hedef.unvan_adi, kha)
+  const tanimHam = kazancLookup(hedef.id, ogrenimId, derece)
+  if (!tanimHam) {
+    return {
+      ...base,
+      kiyas_unvan_id: hedef.id,
+      kiyas_unvan_adi: hedef.unvan_adi,
+      hata: `«${hedef.unvan_adi}» + öğrenim + ${derece}. derece için kazanç tanımı yok.`,
+    }
+  }
+
+  const tanim = kazancTaniminiKuralla(tanimHam, kazancLookup, {
+    ...terfiKaynaktanKuralOpts(
+      {
+        unvan_id: hedef.id,
+        ogrenim_id: ogrenimId,
+        unvan_adi: hedef.unvan_adi,
+        kadro_derecesi: kaynak.kadro_derecesi,
+        yuksek_ogrenim_var: kaynak.yuksek_ogrenim_var,
+        kadrosu_ile_ilgili: kaynak.kadrosu_ile_ilgili,
+        teknisyen_kariyer: kaynak.teknisyen_kariyer ?? null,
+        teknik_ogrenim: kaynak.teknik_ogrenim,
+        asil_mi: kaynak.asil_mi === true,
+        destek_yardimci_birim: hedef.destek_yardimci_birim,
+        ogrenim_meslegi: kaynak.ogrenim_meslegi,
+        ogrenim_bolum: kaynak.ogrenim_bolum,
+        ek_gosterge_43b_taban: kaynak.ek_gosterge_43b_taban,
+      },
+      kha,
+      baglam,
+    ),
+  })
+
+  const thMi = unvanSinifiThMi(hedef.sinif_adi)
+  const kidem = thYanOdemeYilSec({
+    thMi,
+    thHizmetBaslangic: kaynak.th_hizmet_baslangic ?? null,
+    kidemYili: parseKidemYili(kaynak.kidem_yili),
+  })
+  const yan = yanOdemeTanimdan(tanim, kidem, thMi, hedef.unvan_adi, kaynak.bilgisayar_kullaniyor)
+  const yurutSds = yuruttuguUnvanSdsAl(kazancLookup, {
+    yuruttuguUnvanId: kaynak.yuruttugu_unvan_id,
+    ogrenimId,
+    derece: kha,
+  })
+  const sds = puanSdsYuruttuguUnvanIle(tanim, yurutSds).sds_orani
+
+  const kiyaslanan: Record<KazancAlanKey, string | null> = {
+    ek_gosterge: metin(tanim.ek_gosterge),
+    ek_odeme: metin(tanim.ek_odeme),
+    oht: metin(tanim.oht),
+    yan_odeme: metin(yan),
+    sds_orani: metin(sds),
+  }
+
+  const { alanlar, tlToplamFark } = alanlariKur(mevcut, kiyaslanan, donem)
+  return {
+    sicil_no: kaynak.sicil_no,
+    ad_soyad: kaynak.ad_soyad,
+    mevcut_unvan_adi: kaynak.unvan_adi,
+    kha_derece: kaynak.kha_derece,
+    kadro_derecesi: kaynak.kadro_derecesi,
+    ogrenim_turu: kaynak.ogrenim_turu,
+    kiyas_unvan_id: hedef.id,
+    kiyas_unvan_adi: hedef.unvan_adi,
+    alanlar,
+    tlToplamFark,
+    hata: null,
   }
 }

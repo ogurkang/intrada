@@ -5,7 +5,7 @@ const KARTLAR = [
     href: '/hesaplama/karsilastirma',
     baslik: 'Karşılaştırma',
     aciklama:
-      'Seçtiğiniz personelin terfi kazanç puanlarını tanımlı kazanç bilgileriyle güncel katsayılarla kıyaslar. Fark = mevcut − tanım.',
+      'Personeli dahil edip kazanç bilgilerinden unvan seçin; aynı KHA ile o unvan olsaydı ne alırdı görün. Fark = mevcut − kıyaslanan.',
   },
   {
     href: '/hesaplama/memur-maas',

@@ -3,12 +3,17 @@
 import { createClient } from '@/lib/supabase/server'
 import { getAppAccess, isAdminLike } from '@/lib/app-access'
 import { kullaniciPathAllowed } from '@/lib/menu-yetki'
-import { yukleKazancSapmaSonuc } from '@/lib/kazanc-sapma-yukle'
-import {
-  sapmadanKarsilastirmaSatirlari,
-  type KarsilastirmaSonuc,
-} from '@/lib/hesaplama-karsilastirma'
 import { listMemurPersonelForMal, type PersonelSecenek } from '@/lib/bildirim-personel'
+import { yukleTerfiEttirKaynakVeKazanc } from '@/lib/terfi-ettir-data'
+import {
+  karsilastirmaDonemMeta,
+  karsilastirmaMevcutSatir,
+  karsilastirmaUnvanIleHesapla,
+  type KarsilastirmaSatir,
+  type KarsilastirmaSonucMeta,
+  type KarsilastirmaUnvanSecenek,
+} from '@/lib/hesaplama-karsilastirma'
+import { fetchAllPaged } from '@/lib/supabase-sayfala'
 
 async function yetkiKontrol(): Promise<{ hata?: string }> {
   const supabase = await createClient()
@@ -27,6 +32,123 @@ async function yetkiKontrol(): Promise<{ hata?: string }> {
   return { hata: 'Bu işlem için yetkiniz yok.' }
 }
 
+function kaynakSec(
+  kaynaklar: Awaited<ReturnType<typeof yukleTerfiEttirKaynakVeKazanc>>['kaynaklar'],
+  sicil: string,
+) {
+  const list = kaynaklar.filter(k => k.sicil_no === sicil)
+  if (!list.length) return null
+  return list.find(k => k.kadro_rolu !== 'Vekil' && !k.vekil_mudur_fark_mi) ?? list[0] ?? null
+}
+
+export async function karsilastirmaUnvanListesi(): Promise<{
+  hata?: string
+  unvanlar?: KarsilastirmaUnvanSecenek[]
+}> {
+  const yetki = await yetkiKontrol()
+  if (yetki.hata) return { hata: yetki.hata }
+  const supabase = await createClient()
+
+  const { data: kazancUnvanIds } = await fetchAllPaged<{ unvan_id: number }>((from, to) =>
+    supabase.from('tanim_kazanc_bilgisi').select('unvan_id').range(from, to),
+  )
+  const idSet = new Set((kazancUnvanIds ?? []).map(r => r.unvan_id).filter(n => Number.isFinite(n)))
+  if (!idSet.size) return { unvanlar: [] }
+
+  const { data: unvanlar } = await supabase
+    .from('tanim_unvan')
+    .select('id, unvan_adi, sinif_adi, destek_yardimci_birim')
+    .in('id', [...idSet])
+    .order('unvan_adi')
+
+  const liste: KarsilastirmaUnvanSecenek[] = (unvanlar ?? [])
+    .filter(u => String(u.unvan_adi ?? '').trim())
+    .map(u => ({
+      id: u.id,
+      unvan_adi: String(u.unvan_adi).trim(),
+      sinif_adi: u.sinif_adi ?? null,
+      destek_yardimci_birim: u.destek_yardimci_birim === true,
+    }))
+  return { unvanlar: liste }
+}
+
+export async function karsilastirmaPersonelDahilEt(siciller: string[]): Promise<{
+  hata?: string
+  satirlar?: KarsilastirmaSatir[]
+  meta?: KarsilastirmaSonucMeta
+  bulunamayan?: string[]
+}> {
+  const yetki = await yetkiKontrol()
+  if (yetki.hata) return { hata: yetki.hata }
+
+  const secilen = [...new Set((siciller ?? []).map(s => String(s ?? '').trim()).filter(Boolean))]
+  if (!secilen.length) return { hata: 'En az bir personel seçin.' }
+
+  const supabase = await createClient()
+  const { kaynaklar } = await yukleTerfiEttirKaynakVeKazanc(supabase)
+  const meta = karsilastirmaDonemMeta()
+  const satirlar: KarsilastirmaSatir[] = []
+  const bulunamayan: string[] = []
+
+  for (const sicil of secilen) {
+    const k = kaynakSec(kaynaklar, sicil)
+    if (!k) {
+      bulunamayan.push(sicil)
+      continue
+    }
+    satirlar.push(karsilastirmaMevcutSatir(k))
+  }
+
+  return {
+    satirlar,
+    meta,
+    bulunamayan: bulunamayan.length ? bulunamayan : undefined,
+  }
+}
+
+export async function karsilastirmaUnvanSec(
+  sicil: string,
+  hedefUnvanId: number,
+): Promise<{ hata?: string; satir?: KarsilastirmaSatir; meta?: KarsilastirmaSonucMeta }> {
+  const yetki = await yetkiKontrol()
+  if (yetki.hata) return { hata: yetki.hata }
+
+  const sn = String(sicil ?? '').trim()
+  const uid = Number(hedefUnvanId)
+  if (!sn) return { hata: 'Sicil gerekli.' }
+  if (!Number.isFinite(uid) || uid <= 0) return { hata: 'Kıyas unvanı seçin.' }
+
+  const supabase = await createClient()
+  const [{ kaynaklar, kazancLookup, teknisyenEkGosterge }, unvanRes] = await Promise.all([
+    yukleTerfiEttirKaynakVeKazanc(supabase),
+    supabase
+      .from('tanim_unvan')
+      .select('id, unvan_adi, sinif_adi, destek_yardimci_birim')
+      .eq('id', uid)
+      .maybeSingle(),
+  ])
+
+  const kaynak = kaynakSec(kaynaklar, sn)
+  if (!kaynak) return { hata: 'Personel için terfi/kazanç kaydı bulunamadı.' }
+  if (!unvanRes.data) return { hata: 'Unvan bulunamadı.' }
+
+  const hedef: KarsilastirmaUnvanSecenek = {
+    id: unvanRes.data.id,
+    unvan_adi: String(unvanRes.data.unvan_adi ?? '').trim(),
+    sinif_adi: unvanRes.data.sinif_adi ?? null,
+    destek_yardimci_birim: unvanRes.data.destek_yardimci_birim === true,
+  }
+  if (!hedef.unvan_adi) return { hata: 'Unvan adı boş.' }
+
+  const satir = karsilastirmaUnvanIleHesapla({
+    kaynak,
+    hedef,
+    kazancLookup,
+    baglam: teknisyenEkGosterge,
+  })
+  return { satir, meta: karsilastirmaDonemMeta() }
+}
+
 export async function karsilastirmaPersonelListesi(): Promise<{
   hata?: string
   personeller?: PersonelSecenek[]
@@ -36,43 +158,4 @@ export async function karsilastirmaPersonelListesi(): Promise<{
   const supabase = await createClient()
   const personeller = await listMemurPersonelForMal(supabase)
   return { personeller }
-}
-
-export async function karsilastirmaHesapla(siciller: string[]): Promise<{
-  hata?: string
-  sonuc?: KarsilastirmaSonuc
-  bulunamayan?: string[]
-}> {
-  const yetki = await yetkiKontrol()
-  if (yetki.hata) return { hata: yetki.hata }
-
-  const secilen = [...new Set((siciller ?? []).map(s => String(s ?? '').trim()).filter(Boolean))]
-  if (!secilen.length) return { hata: 'En az bir personel seçin.' }
-
-  const sapma = await yukleKazancSapmaSonuc()
-  const hepsi = [...sapma.sapanlar, ...sapma.uyusanlar]
-  const bySicil = new Map<string, (typeof hepsi)[number][]>()
-  for (const s of hepsi) {
-    const list = bySicil.get(s.sicil_no) ?? []
-    list.push(s)
-    bySicil.set(s.sicil_no, list)
-  }
-
-  const secilenSatirlar: typeof hepsi = []
-  const bulunamayan: string[] = []
-  for (const sicil of secilen) {
-    const list = bySicil.get(sicil)
-    if (!list?.length) {
-      // Tanımsız olabilir — sapma.tanimsizlar
-      const tanimsiz = sapma.tanimsizlar.filter(t => t.sicil_no === sicil)
-      if (!tanimsiz.length) bulunamayan.push(sicil)
-      continue
-    }
-    // Asil satırı öncelikli; yoksa hepsi
-    const asil = list.find(x => x.kadro_rolu !== 'Vekil') ?? list[0]
-    if (asil) secilenSatirlar.push(asil)
-  }
-
-  const sonuc = sapmadanKarsilastirmaSatirlari(secilenSatirlar)
-  return { sonuc, bulunamayan: bulunamayan.length ? bulunamayan : undefined }
 }
