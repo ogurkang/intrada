@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react'
 import Modal from '@/components/ui/Modal'
+import { IntradaLoader } from '@/components/ui/IntradaLoader'
 import {
   AramaKutusu,
   BirincilDugme,
@@ -16,14 +17,26 @@ import {
   karsilastirmaUnvanSec,
 } from '@/app/(dashboard)/hesaplama/karsilastirma/actions'
 import type { PersonelSecenek } from '@/lib/bildirim-personel'
+import { KAZANC_ALANLARI } from '@/lib/kazanc-sapma'
 import {
   farkGoster,
   tlGoster,
+  type KarsilastirmaAlan,
   type KarsilastirmaSatir,
   type KarsilastirmaSonucMeta,
   type KarsilastirmaUnvanSecenek,
 } from '@/lib/hesaplama-karsilastirma'
 import { trNormalize } from '@/lib/turkce-search'
+
+function alanBul(satir: KarsilastirmaSatir, key: string): KarsilastirmaAlan | undefined {
+  return satir.alanlar.find(a => a.key === key)
+}
+
+function farkRenk(n: number | null | undefined): string {
+  if ((n ?? 0) < 0) return 'text-red-700'
+  if ((n ?? 0) > 0) return 'text-emerald-700'
+  return 'text-slate-700'
+}
 
 export default function KarsilastirmaClient({
   personeller,
@@ -40,6 +53,7 @@ export default function KarsilastirmaClient({
   const [hata, setHata] = useState<string | null>(null)
   const [bilgi, setBilgi] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  const [animasyonSicil, setAnimasyonSicil] = useState<string | null>(null)
 
   const filtreli = useMemo(() => {
     const q = trNormalize(ara.trim())
@@ -77,6 +91,8 @@ export default function KarsilastirmaClient({
       tlFark: tlVar ? Math.round((tl + Number.EPSILON) * 100) / 100 : null,
     }
   }, [satirlar])
+
+  const colSpan = 3 + KAZANC_ALANLARI.length + 2
 
   function toggle(sicil: string) {
     setSecili(prev => {
@@ -173,24 +189,35 @@ export default function KarsilastirmaClient({
       return
     }
     setHata(null)
+    setAnimasyonSicil(sicil)
     startTransition(async () => {
-      const res = await karsilastirmaUnvanSec(sicil, unvanId)
-      if (res.hata) {
-        setHata(res.hata)
-        return
+      try {
+        const res = await karsilastirmaUnvanSec(sicil, unvanId)
+        if (res.hata) {
+          setHata(res.hata)
+          return
+        }
+        if (res.satir) {
+          setSatirlar(prev => prev.map(s => (s.sicil_no === sicil ? res.satir! : s)))
+        }
+        if (res.meta) setMeta(res.meta)
+      } finally {
+        setAnimasyonSicil(null)
       }
-      if (res.satir) {
-        setSatirlar(prev => prev.map(s => (s.sicil_no === sicil ? res.satir! : s)))
-      }
-      if (res.meta) setMeta(res.meta)
     })
   }
 
   return (
-    <div>
+    <div className="relative">
+      {animasyonSicil ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-white/70 backdrop-blur-[1px]">
+          <IntradaLoader label="Kıyas hesaplanıyor…" />
+        </div>
+      ) : null}
+
       <SayfaBasligi
         baslik="Karşılaştırma"
-        aciklama="Personeli dahil edin; kazanç bilgilerinden unvan seçerek aynı KHA/derece ile o unvan olsaydı ne alırdı görün. Fark = kıyaslanan − mevcut."
+        aciklama="Üst satır mevcut kazanç, alt satır seçilen unvanın kazancı. Fark = kıyaslanan − mevcut."
       >
         <GeriDugmesi hedef="Hesaplama Yönetimi" href="/hesaplama" />
         <BirincilDugme onClick={modalAc}>Dahil Et</BirincilDugme>
@@ -215,144 +242,75 @@ export default function KarsilastirmaClient({
       ) : null}
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full min-w-[1280px] text-sm">
+        <table className="w-full min-w-[1100px] text-sm">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <th className="px-3 py-3">Sicil / Personel</th>
-              <th className="px-3 py-3">Mevcut unvan</th>
-              <th className="px-3 py-3 min-w-[200px]">Kıyas unvanı</th>
-              <th className="px-3 py-3">Alan</th>
-              <th className="px-3 py-3 text-right">Mevcut</th>
-              <th className="px-3 py-3 text-right">Kıyaslanan</th>
-              <th className="px-3 py-3 text-right">Fark (puan)</th>
-              <th className="px-3 py-3 text-right">Fark (TL)</th>
-              <th className="px-3 py-3 w-20" />
+              <th className="px-3 py-2.5">Sicil / Personel</th>
+              <th className="px-3 py-2.5 min-w-[180px]">Unvan</th>
+              {KAZANC_ALANLARI.map(a => (
+                <th key={a.key} className="px-3 py-2.5 text-right whitespace-nowrap">
+                  {a.etiket}
+                </th>
+              ))}
+              <th className="px-3 py-2.5 text-right whitespace-nowrap">Fark (TL)</th>
+              <th className="px-3 py-2.5 w-16" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody>
             {!satirlar.length ? (
               <BosListeCta
-                colSpan={9}
+                colSpan={colSpan}
                 metin="Henüz personel yok. Dahil Et ile seçin; ardından kıyas unvanını seçin."
                 dugme={<BirincilDugme onClick={modalAc}>Dahil Et</BirincilDugme>}
               />
             ) : (
-              satirlar.map(s =>
-                s.alanlar.map((a, i) => (
-                  <tr key={`${s.sicil_no}-${a.key}`} className="hover:bg-slate-50/80">
-                    {i === 0 ? (
-                      <>
-                        <td className="px-3 py-2 align-top" rowSpan={s.alanlar.length}>
-                          <div className="font-mono text-xs text-slate-500">{s.sicil_no}</div>
-                          <div className="font-medium text-slate-800">{s.ad_soyad ?? '—'}</div>
-                          <div className="mt-1 text-xs text-slate-500">
-                            KHA {s.kha_derece ?? '—'}
-                            {s.kadro_derecesi ? ` · Kadro ${s.kadro_derecesi}` : ''}
-                            {s.ogrenim_turu ? ` · ${s.ogrenim_turu}` : ''}
-                          </div>
-                          {s.tlToplamFark != null && s.kiyas_unvan_id ? (
-                            <div className="mt-1 text-xs text-slate-500">
-                              TL toplam fark: {tlGoster(s.tlToplamFark)}
-                            </div>
-                          ) : null}
-                          {s.hata ? <div className="mt-1 text-xs text-amber-700">{s.hata}</div> : null}
-                        </td>
-                        <td className="px-3 py-2 align-top text-slate-700" rowSpan={s.alanlar.length}>
-                          {s.mevcut_unvan_adi ?? '—'}
-                        </td>
-                        <td className="px-3 py-2 align-top" rowSpan={s.alanlar.length}>
-                          <select
-                            value={s.kiyas_unvan_id ?? ''}
-                            onChange={e => unvanDegistir(s.sicil_no, e.target.value)}
-                            disabled={pending}
-                            className="w-full max-w-[240px] rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500 disabled:opacity-60"
-                          >
-                            <option value="">Unvan seçin…</option>
-                            {unvanSirali.map(u => (
-                              <option key={u.id} value={u.id}>
-                                {u.unvan_adi}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                      </>
-                    ) : null}
-                    <td className="px-3 py-2 text-slate-700">{a.etiket}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-slate-700">{a.mevcut ?? '—'}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-slate-700">
-                      {a.kiyaslanan ?? '—'}
-                    </td>
-                    <td
-                      className={`px-3 py-2 text-right tabular-nums font-medium ${
-                        (a.puanFark ?? 0) < 0
-                          ? 'text-red-700'
-                          : (a.puanFark ?? 0) > 0
-                            ? 'text-emerald-700'
-                            : 'text-slate-700'
-                      }`}
-                    >
-                      {farkGoster(a.puanFark)}
-                    </td>
-                    <td
-                      className={`px-3 py-2 text-right tabular-nums font-medium ${
-                        (a.tlFark ?? 0) < 0
-                          ? 'text-red-700'
-                          : (a.tlFark ?? 0) > 0
-                            ? 'text-emerald-700'
-                            : 'text-slate-700'
-                      }`}
-                    >
-                      {tlGoster(a.tlFark)}
-                    </td>
-                    {i === 0 ? (
-                      <td className="px-3 py-2 align-top" rowSpan={s.alanlar.length}>
-                        <button
-                          type="button"
-                          onClick={() => listedenCikar(s.sicil_no)}
-                          disabled={pending}
-                          className="text-xs text-red-700 hover:underline disabled:opacity-50"
-                        >
-                          Çıkar
-                        </button>
-                      </td>
-                    ) : null}
-                  </tr>
-                )),
-              )
+              satirlar.map(s => {
+                const kiyasVar = s.kiyas_unvan_id != null
+                return (
+                  <FragmentPersonel
+                    key={s.sicil_no}
+                    satir={s}
+                    unvanSirali={unvanSirali}
+                    pending={pending}
+                    kiyasVar={kiyasVar}
+                    onUnvan={unvanDegistir}
+                    onCikar={listedenCikar}
+                  />
+                )
+              })
             )}
           </tbody>
           {satirlar.length > 0 ? (
             <tfoot>
               <tr className="border-t-2 border-slate-300 bg-slate-50 font-semibold text-slate-800">
-                <td className="px-3 py-3" colSpan={6}>
+                <td className="px-3 py-2.5" colSpan={2}>
                   Toplam
                   <span className="ml-2 text-xs font-normal text-slate-500">
-                    (kıyas unvanı seçilmiş satırlar · Fark = kıyaslanan − mevcut)
+                    (Fark = kıyaslanan − mevcut)
                   </span>
                 </td>
-                <td
-                  className={`px-3 py-3 text-right tabular-nums ${
-                    (genelToplam.puanFark ?? 0) < 0
-                      ? 'text-red-700'
-                      : (genelToplam.puanFark ?? 0) > 0
-                        ? 'text-emerald-700'
-                        : 'text-slate-800'
-                  }`}
-                >
-                  {farkGoster(genelToplam.puanFark)}
-                </td>
-                <td
-                  className={`px-3 py-3 text-right tabular-nums ${
-                    (genelToplam.tlFark ?? 0) < 0
-                      ? 'text-red-700'
-                      : (genelToplam.tlFark ?? 0) > 0
-                        ? 'text-emerald-700'
-                        : 'text-slate-800'
-                  }`}
-                >
+                {KAZANC_ALANLARI.map(a => {
+                  let sum: number | null = null
+                  for (const s of satirlar) {
+                    if (!s.kiyas_unvan_id) continue
+                    const f = alanBul(s, a.key)?.puanFark
+                    if (f == null) continue
+                    sum = (sum ?? 0) + f
+                  }
+                  if (sum != null) sum = Math.round((sum + Number.EPSILON) * 100) / 100
+                  return (
+                    <td
+                      key={a.key}
+                      className={`px-3 py-2.5 text-right tabular-nums ${farkRenk(sum)}`}
+                    >
+                      {farkGoster(sum)}
+                    </td>
+                  )
+                })}
+                <td className={`px-3 py-2.5 text-right tabular-nums ${farkRenk(genelToplam.tlFark)}`}>
                   {tlGoster(genelToplam.tlFark)}
                 </td>
-                <td className="px-3 py-3" />
+                <td className="px-3 py-2.5" />
               </tr>
             </tfoot>
           ) : null}
@@ -362,7 +320,7 @@ export default function KarsilastirmaClient({
       <Modal open={modalAcik} onClose={() => setModalAcik(false)} title="Personel Dahil Et" size="lg">
         <div className="space-y-4">
           <p className="text-sm text-slate-600">
-            Personeli seçip dahil edin. Listede her satırda kıyas unvanını (ör. Şef) seçerek farkı görün.
+            Personeli seçip dahil edin. Listede alt satırdan kıyas unvanını (ör. Şef) seçin.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <div className="min-w-[220px] flex-1">
@@ -418,5 +376,118 @@ export default function KarsilastirmaClient({
         </div>
       </Modal>
     </div>
+  )
+}
+
+function FragmentPersonel({
+  satir: s,
+  unvanSirali,
+  pending,
+  kiyasVar,
+  onUnvan,
+  onCikar,
+}: {
+  satir: KarsilastirmaSatir
+  unvanSirali: KarsilastirmaUnvanSecenek[]
+  pending: boolean
+  kiyasVar: boolean
+  onUnvan: (sicil: string, v: string) => void
+  onCikar: (sicil: string) => void
+}) {
+  return (
+    <>
+      {/* Üst: mevcut */}
+      <tr className="border-t border-slate-200 bg-white">
+        <td className="px-3 py-1.5 align-middle" rowSpan={kiyasVar ? 3 : 2}>
+          <div className="font-mono text-xs text-slate-500">{s.sicil_no}</div>
+          <div className="font-medium text-slate-800 leading-tight">{s.ad_soyad ?? '—'}</div>
+          <div className="text-[11px] text-slate-500 leading-tight">
+            KHA {s.kha_derece ?? '—'}
+            {s.kadro_derecesi ? ` · Kadro ${s.kadro_derecesi}` : ''}
+            {s.ogrenim_turu ? ` · ${s.ogrenim_turu}` : ''}
+          </div>
+          {s.hata ? <div className="text-[11px] text-amber-700">{s.hata}</div> : null}
+        </td>
+        <td className="px-3 py-1.5 text-slate-700">
+          <span className="mr-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+            Mevcut
+          </span>
+          {s.mevcut_unvan_adi ?? '—'}
+        </td>
+        {KAZANC_ALANLARI.map(a => (
+          <td key={a.key} className="px-3 py-1.5 text-right tabular-nums text-slate-700">
+            {alanBul(s, a.key)?.mevcut ?? '—'}
+          </td>
+        ))}
+        <td className="px-3 py-1.5 text-right tabular-nums text-slate-400" rowSpan={kiyasVar ? 3 : 2}>
+          {kiyasVar ? (
+            <span className={`font-semibold ${farkRenk(s.tlToplamFark)}`}>
+              {tlGoster(s.tlToplamFark)}
+            </span>
+          ) : (
+            '—'
+          )}
+        </td>
+        <td className="px-3 py-1.5 align-middle" rowSpan={kiyasVar ? 3 : 2}>
+          <button
+            type="button"
+            onClick={() => onCikar(s.sicil_no)}
+            disabled={pending}
+            className="text-xs text-red-700 hover:underline disabled:opacity-50"
+          >
+            Çıkar
+          </button>
+        </td>
+      </tr>
+
+      {/* Alt: kıyas unvanı */}
+      <tr className="bg-slate-50/60">
+        <td className="px-3 py-1.5">
+          <div className="flex items-center gap-1.5">
+            <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              Kıyas
+            </span>
+            <select
+              value={s.kiyas_unvan_id ?? ''}
+              onChange={e => onUnvan(s.sicil_no, e.target.value)}
+              disabled={pending}
+              className="w-full min-w-[140px] rounded-md border border-slate-300 bg-white px-2 py-1 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500 disabled:opacity-60"
+            >
+              <option value="">Unvan seçin…</option>
+              {unvanSirali.map(u => (
+                <option key={u.id} value={u.id}>
+                  {u.unvan_adi}
+                </option>
+              ))}
+            </select>
+          </div>
+        </td>
+        {KAZANC_ALANLARI.map(a => (
+          <td key={a.key} className="px-3 py-1.5 text-right tabular-nums text-slate-700">
+            {alanBul(s, a.key)?.kiyaslanan ?? '—'}
+          </td>
+        ))}
+      </tr>
+
+      {/* Fark satırı — yalnızca kıyas seçildiyse */}
+      {kiyasVar ? (
+        <tr className="border-b border-slate-200 bg-white">
+          <td className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+            Fark (puan)
+          </td>
+          {KAZANC_ALANLARI.map(a => {
+            const f = alanBul(s, a.key)?.puanFark
+            return (
+              <td
+                key={a.key}
+                className={`px-3 py-1.5 text-right tabular-nums text-sm font-medium ${farkRenk(f)}`}
+              >
+                {farkGoster(f ?? null)}
+              </td>
+            )
+          })}
+        </tr>
+      ) : null}
+    </>
   )
 }
