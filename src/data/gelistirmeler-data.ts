@@ -2,8 +2,20 @@
 import type { GelistirmelerData } from '@/lib/gelistirmeler-shared'
 
 export const gelistirmelerData: GelistirmelerData = {
-  "generatedAt": "2026-12-14T18:32:50.370Z",
+  "generatedAt": "2026-12-14T19:03:35.744Z",
   "commits": [
+    {
+      "hash": "1da4a3c",
+      "fullHash": "1da4a3cb699681de4e15ed960a2bfd2181ed050b",
+      "date": "2026-12-14",
+      "subject": "Karsilastirma: Excel Indir rapor standartinda gercek .xlsx."
+    },
+    {
+      "hash": "dcf2215",
+      "fullHash": "dcf2215f70744448cbb6a4a63b3bc19b9577b1da",
+      "date": "2026-12-14",
+      "subject": "Mihenk taslari: karsilastirma Dahil Et secim fix commitini ekle."
+    },
     {
       "hash": "092cde3",
       "fullHash": "092cde32c826cd6c8189c96af3a395223e193496",
@@ -231,18 +243,6 @@ export const gelistirmelerData: GelistirmelerData = {
       "fullHash": "9a22ffedbf7459b1597675f30fc376605f5cbec3",
       "date": "2026-12-10",
       "subject": "PP veri giris: Kaydet ve Butce dugmesi ve butce ekrani kaldirildi"
-    },
-    {
-      "hash": "c7ff8c0",
-      "fullHash": "c7ff8c0a2e0b07445661932ad1e9a3bfe5da307f",
-      "date": "2026-12-10",
-      "subject": "Yevmiye puantajda müdür varsayılanını effect yerine render sırasında türet (lint)."
-    },
-    {
-      "hash": "fcb0209",
-      "fullHash": "fcb020991842f0caf8f5d85dd96afbc27a88179d",
-      "date": "2026-12-10",
-      "subject": "Organizasyon şeması PDF'ini dikey şema görünümüne çevir; Bağlı BY satırını kaldır."
     }
   ]
 }
