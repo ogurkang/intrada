@@ -13,7 +13,8 @@ export default async function HesaplamaKarsilastirmaPage() {
   const { data, error } = await (supabase as any)
     .from('hesaplama_karsilastirma_kayit')
     .select('id, ad, created_at, updated_at, hesaplama_karsilastirma_satir(count)')
-    .order('created_at', { ascending: false })
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
     .limit(500)
 
   const tabloYok =

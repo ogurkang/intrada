@@ -10,10 +10,12 @@ import {
   BirincilDugme,
   BosListeCta,
   DurumBandi,
+  ExcelDugmesi,
   GeriDugmesi,
   IkincilDugme,
   SayfaBasligi,
 } from '@/components/ui/ListeSayfasi'
+import { listeCsvIndir } from '@/lib/liste-ekran-aktar'
 import {
   karsilastirmaPersonelDahilEt,
   karsilastirmaSatirSil,
@@ -143,7 +145,8 @@ export default function KarsilastirmaClient({
   }
 
   function dahilEt() {
-    const liste = [...secili]
+    // Görünen listedeki sırayı koru (ilk seçilen satır kayda da önce yazılsın)
+    const liste = filtreli.map(p => p.sicil_no).filter(s => secili.has(s))
     if (!liste.length) {
       setHata('En az bir personel seçin.')
       return
@@ -359,6 +362,15 @@ export default function KarsilastirmaClient({
             <div className="min-w-[220px] flex-1">
               <AramaKutusu value={ara} onChange={setAra} placeholder="Sicil, ad soyad veya unvan ara…" />
             </div>
+            <ExcelDugmesi
+              onClick={() =>
+                listeCsvIndir(
+                  'karsilastirma-personel',
+                  ['Sicil', 'Ad Soyad', 'Unvan'],
+                  filtreli.map(p => [p.sicil_no, p.ad_soyad, p.gorev_unvani || '']),
+                )
+              }
+            />
             <IkincilDugme onClick={() => hepsiniSec(true)}>Tümünü seç</IkincilDugme>
             <IkincilDugme onClick={() => hepsiniSec(false)}>Seçimi temizle</IkincilDugme>
           </div>

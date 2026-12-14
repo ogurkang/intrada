@@ -35,7 +35,8 @@ export default async function HesaplamaKarsilastirmaDetayPage({
       .from('hesaplama_karsilastirma_satir')
       .select('sicil_no, ad_soyad, snapshot, created_at')
       .eq('kayit_id', id)
-      .order('created_at', { ascending: true }),
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true }),
     listMemurPersonelForMal(supabase),
     karsilastirmaUnvanListesi(),
   ])
