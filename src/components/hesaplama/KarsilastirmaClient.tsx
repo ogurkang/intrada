@@ -15,7 +15,6 @@ import {
   IkincilDugme,
   SayfaBasligi,
 } from '@/components/ui/ListeSayfasi'
-import { listeCsvIndir } from '@/lib/liste-ekran-aktar'
 import {
   karsilastirmaPersonelDahilEt,
   karsilastirmaSatirSil,
@@ -152,30 +151,6 @@ export default function KarsilastirmaClient({
     setModalAcik(true)
   }
 
-  function excelIndir() {
-    listeCsvIndir(
-      `karsilastirma-${kayitId}`,
-      [
-        'Sıra No',
-        'Sicil',
-        'Ad Soyad',
-        'Mevcut Unvan',
-        'Kıyas Unvan',
-        ...KAZANC_ALANLARI.map(a => `${a.etiket} Fark`),
-        'Fark (TL)',
-      ],
-      siraliSatirlar.map((s, idx) => [
-        String(idx + 1),
-        s.sicil_no,
-        s.ad_soyad ?? '',
-        s.mevcut_unvan_adi ?? '',
-        s.kiyas_unvan_adi ?? '',
-        ...KAZANC_ALANLARI.map(a => farkGoster(alanBul(s, a.key)?.puanFark ?? null)),
-        tlGoster(s.kiyas_unvan_id ? s.tlToplamFark : null),
-      ]),
-    )
-  }
-
   function kaydet() {
     setBilgi('Kayıt güncel.')
     router.push('/hesaplama/karsilastirma')
@@ -294,7 +269,7 @@ export default function KarsilastirmaClient({
         aciklama="Üst satır mevcut kazanç (kayıt anı), alt satır seçilen unvan. Fark = kıyaslanan − mevcut. Terfi sonradan değişse bu satırlar değişmez."
       >
         <GeriDugmesi hedef="Karşılaştırma" href="/hesaplama/karsilastirma" />
-        <ExcelDugmesi onClick={excelIndir} />
+        <ExcelDugmesi href={`/api/hesaplama/karsilastirma/${kayitId}/excel`} />
         <BirincilDugme onClick={modalAc}>Dahil Et</BirincilDugme>
       </SayfaBasligi>
 
