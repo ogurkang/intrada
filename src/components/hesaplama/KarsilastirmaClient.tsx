@@ -183,8 +183,8 @@ export default function KarsilastirmaClient({
   }
 
   function dahilEt() {
-    // Görünen listedeki sırayı koru (ilk seçilen satır kayda da önce yazılsın)
-    const liste = filtreli.map(p => p.sicil_no).filter(s => secili.has(s))
+    // Tüm seçilenler (arama filtresinden bağımsız); sıra personeller listesine göre
+    const liste = personeller.map(p => p.sicil_no).filter(s => secili.has(s))
     if (!liste.length) {
       setHata('En az bir personel seçin.')
       return
