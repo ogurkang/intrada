@@ -168,6 +168,44 @@ export function karsilastirmaMevcutSatir(kaynak: TerfiKaynak, tarihIso?: string 
   }
 }
 
+/** Snapshot’taki mevcut puanları koruyarak kıyaslanan / farkları günceller. */
+export function karsilastirmaMevcutKilitle(
+  hesap: KarsilastirmaSatir,
+  onceki: KarsilastirmaSatir | null | undefined,
+  tarihIso?: string | null,
+): KarsilastirmaSatir {
+  if (!onceki?.alanlar?.length) return hesap
+  const donem = memurKatsayiDonemi(tarihIso)
+  let tlToplam = 0
+  let tlVar = false
+  const alanlar = hesap.alanlar.map(a => {
+    const eski = onceki.alanlar.find(x => x.key === a.key)
+    const mevcut = eski?.mevcut ?? a.mevcut
+    const mevcutTl = eski?.mevcutTl ?? kazancPuanTl(a.key, mevcut, donem)
+    const nM = parseKazancPuan(mevcut)
+    const nK = parseKazancPuan(a.kiyaslanan)
+    const puanFark =
+      nM != null && nK != null ? excelRound2(nK - nM) : null
+    const tlFark =
+      mevcutTl != null && a.kiyaslananTl != null ? excelRound2(a.kiyaslananTl - mevcutTl) : null
+    if (tlFark != null) {
+      tlToplam += tlFark
+      tlVar = true
+    }
+    return { ...a, mevcut, mevcutTl, puanFark, tlFark }
+  })
+  return {
+    ...hesap,
+    ad_soyad: onceki.ad_soyad,
+    mevcut_unvan_adi: onceki.mevcut_unvan_adi,
+    kha_derece: onceki.kha_derece,
+    kadro_derecesi: onceki.kadro_derecesi,
+    ogrenim_turu: onceki.ogrenim_turu,
+    alanlar,
+    tlToplamFark: tlVar ? excelRound2(tlToplam) : null,
+  }
+}
+
 /**
  * Seçilen unvan için: kişinin KHA + öğrenimi ile o unvanın kazanç tanımı (kurallı).
  * Fark = kıyaslanan (seçilen unvan tanımı) − mevcut (terfi).
