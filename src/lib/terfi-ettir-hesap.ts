@@ -144,7 +144,21 @@ export type KazancPuan = {
   sds_orani: string | null
 }
 
-export function kazancSatirToPuan(row: KazancPuan | null | undefined): KazancPuan {
+/** Lookup satırını (opsiyonel alanlı) tam `KazancPuan`'a çevirir. */
+export function kazancSatirToPuan(
+  row:
+    | {
+        ek_gosterge?: string | null
+        ek_odeme?: string | null
+        oht?: string | null
+        yan_odeme?: string | null
+        yan_odeme_eksi5?: string | null
+        yan_odeme_bilgisayarsiz?: string | null
+        sds_orani?: string | null
+      }
+    | null
+    | undefined,
+): KazancPuan {
   if (!row) {
     return {
       ek_gosterge: null,
