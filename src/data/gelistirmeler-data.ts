@@ -2,8 +2,20 @@
 import type { GelistirmelerData } from '@/lib/gelistirmeler-shared'
 
 export const gelistirmelerData: GelistirmelerData = {
-  "generatedAt": "2026-12-14T17:55:20.396Z",
+  "generatedAt": "2026-12-14T18:11:27.973Z",
   "commits": [
+    {
+      "hash": "82a2a2f",
+      "fullHash": "82a2a2f45a01f78d5fb1c5563a121ebd4ea6ccd5",
+      "date": "2026-12-14",
+      "subject": "Karsilastirma: kayit/personel olusturma sirasi (ilk once); Dahil Et Excel."
+    },
+    {
+      "hash": "b651000",
+      "fullHash": "b651000707cf6d8e3747db53765498322b9328a3",
+      "date": "2026-12-14",
+      "subject": "Mihenk taslari: karsilastirma liste akisi commitini ekle."
+    },
     {
       "hash": "0a9ce26",
       "fullHash": "0a9ce2671d8ddf122e4d6a5dac74acc77b3d7cd6",
@@ -231,18 +243,6 @@ export const gelistirmelerData: GelistirmelerData = {
       "fullHash": "f49845ff4aa6433d17051b897568c3279d6f08bb",
       "date": "2026-12-09",
       "subject": "Mal bildirimi kopyala destructure’da lint için void kullanımına geç."
-    },
-    {
-      "hash": "3f256e3",
-      "fullHash": "3f256e3cdece987add816cf80e1d4d9e1e17bec6",
-      "date": "2026-12-09",
-      "subject": "Bildirim formlarında liste referanslarını useMemo ile sabitle (lint)."
-    },
-    {
-      "hash": "cde2b7a",
-      "fullHash": "cde2b7a8f5af719663ce30138276776cffc0b80d",
-      "date": "2026-12-09",
-      "subject": "Yetkilendirmede kullanılmayan memo bağımlılıklarını ve calisanVarMi’yi kaldır."
     }
   ]
 }
