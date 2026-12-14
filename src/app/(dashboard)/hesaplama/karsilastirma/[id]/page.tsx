@@ -52,6 +52,11 @@ export default async function HesaplamaKarsilastirmaDetayPage({
     satirlar.push(snap.satir)
     if (!meta && snap.meta) meta = snap.meta
   }
+  satirlar.sort((a, b) => {
+    const ad = (a.ad_soyad ?? '').localeCompare(b.ad_soyad ?? '', 'tr')
+    if (ad !== 0) return ad
+    return a.sicil_no.localeCompare(b.sicil_no, 'tr')
+  })
 
   return (
     <KarsilastirmaClient

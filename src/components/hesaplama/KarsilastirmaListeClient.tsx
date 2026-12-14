@@ -26,6 +26,7 @@ import {
   karsilastirmaKayitOlustur,
   karsilastirmaKayitSil,
 } from '@/app/(dashboard)/hesaplama/karsilastirma/actions'
+import { tlGoster } from '@/lib/hesaplama-karsilastirma'
 import { useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 import type { Tables } from '@/types/database'
 
@@ -33,22 +34,14 @@ export type KarsilastirmaListeSatir = {
   id: number
   ad: string
   created_at: string
-  updated_at: string
   satir_sayisi: number
+  toplam_tl_fark: number | null
 }
 
-function tarihSaat(iso: string) {
-  try {
-    return new Date(iso).toLocaleString('tr-TR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-  } catch {
-    return '—'
-  }
+function farkRenk(n: number | null | undefined): string {
+  if ((n ?? 0) < 0) return 'text-red-700'
+  if ((n ?? 0) > 0) return 'text-emerald-700'
+  return 'text-slate-700'
 }
 
 function auditJson(v: unknown): Record<string, unknown> {
@@ -208,14 +201,13 @@ export default function KarsilastirmaListeClient({
           <SiraNoTh />
           <Th>Kayıt Adı</Th>
           <Th>Personel</Th>
-          <Th>Oluşturma</Th>
-          <Th>Güncelleme</Th>
+          <Th hiza="right">Toplam Fark</Th>
           <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
           {sayfaSatirlari.length === 0 ? (
             <BosListeCta
-              colSpan={6}
+              colSpan={5}
               metin="Henüz karşılaştırma kaydı yok. Kayıt Ekle ile başlayın."
               dugme={
                 <BirincilDugme
@@ -240,11 +232,10 @@ export default function KarsilastirmaListeClient({
                   </td>
                   <td className="px-4 py-3 font-medium text-slate-800">{k.ad}</td>
                   <td className="px-4 py-3 tabular-nums text-slate-600">{k.satir_sayisi}</td>
-                  <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">
-                    {tarihSaat(k.created_at)}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">
-                    {tarihSaat(k.updated_at)}
+                  <td
+                    className={`px-4 py-3 text-right tabular-nums font-medium ${farkRenk(k.toplam_tl_fark)}`}
+                  >
+                    {tlGoster(k.toplam_tl_fark)}
                   </td>
                   <IslemlerHucresi
                     gecmis={{

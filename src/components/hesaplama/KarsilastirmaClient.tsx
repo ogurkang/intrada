@@ -94,12 +94,20 @@ export default function KarsilastirmaClient({
     [unvanlar],
   )
 
+  const siraliSatirlar = useMemo(() => {
+    return [...satirlar].sort((a, b) => {
+      const ad = (a.ad_soyad ?? '').localeCompare(b.ad_soyad ?? '', 'tr')
+      if (ad !== 0) return ad
+      return a.sicil_no.localeCompare(b.sicil_no, 'tr')
+    })
+  }, [satirlar])
+
   const genelToplam = useMemo(() => {
     let tl = 0
     let tlVar = false
     let puan = 0
     let puanVar = false
-    for (const s of satirlar) {
+    for (const s of siraliSatirlar) {
       if (!s.kiyas_unvan_id) continue
       if (s.tlToplamFark != null) {
         tl += s.tlToplamFark
@@ -116,9 +124,9 @@ export default function KarsilastirmaClient({
       puanFark: puanVar ? Math.round((puan + Number.EPSILON) * 100) / 100 : null,
       tlFark: tlVar ? Math.round((tl + Number.EPSILON) * 100) / 100 : null,
     }
-  }, [satirlar])
+  }, [siraliSatirlar])
 
-  const colSpan = 3 + KAZANC_ALANLARI.length + 2
+  const colSpan = 4 + KAZANC_ALANLARI.length + 1
 
   function toggle(sicil: string) {
     setSecili(prev => {
@@ -281,6 +289,7 @@ export default function KarsilastirmaClient({
         <table className="w-full min-w-[1100px] text-sm">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <th className="px-3 py-2.5 w-14 text-center">Sıra No</th>
               <th className="px-3 py-2.5">Sicil / Personel</th>
               <th className="px-3 py-2.5 min-w-[180px]">Unvan</th>
               {KAZANC_ALANLARI.map(a => (
@@ -293,18 +302,19 @@ export default function KarsilastirmaClient({
             </tr>
           </thead>
           <tbody>
-            {!satirlar.length ? (
+            {!siraliSatirlar.length ? (
               <BosListeCta
                 colSpan={colSpan}
                 metin="Henüz personel yok. Dahil Et ile seçin; ardından kıyas unvanını seçin."
                 dugme={<BirincilDugme onClick={modalAc}>Dahil Et</BirincilDugme>}
               />
             ) : (
-              satirlar.map(s => {
+              siraliSatirlar.map((s, idx) => {
                 const kiyasVar = s.kiyas_unvan_id != null
                 return (
                   <FragmentPersonel
                     key={s.sicil_no}
+                    siraNo={idx + 1}
                     satir={s}
                     unvanSirali={unvanSirali}
                     pending={pending}
@@ -316,10 +326,10 @@ export default function KarsilastirmaClient({
               })
             )}
           </tbody>
-          {satirlar.length > 0 ? (
+          {siraliSatirlar.length > 0 ? (
             <tfoot>
               <tr className="border-t-2 border-slate-300 bg-slate-50 font-semibold text-slate-800">
-                <td className="px-3 py-2.5" colSpan={2}>
+                <td className="px-3 py-2.5" colSpan={3}>
                   Toplam
                   <span className="ml-2 text-xs font-normal text-slate-500">
                     (Fark = kıyaslanan − mevcut)
@@ -327,7 +337,7 @@ export default function KarsilastirmaClient({
                 </td>
                 {KAZANC_ALANLARI.map(a => {
                   let sum: number | null = null
-                  for (const s of satirlar) {
+                  for (const s of siraliSatirlar) {
                     if (!s.kiyas_unvan_id) continue
                     const f = alanBul(s, a.key)?.puanFark
                     if (f == null) continue
@@ -425,6 +435,7 @@ export default function KarsilastirmaClient({
 }
 
 function FragmentPersonel({
+  siraNo,
   satir: s,
   unvanSirali,
   pending,
@@ -432,6 +443,7 @@ function FragmentPersonel({
   onUnvan,
   onCikar,
 }: {
+  siraNo: number
   satir: KarsilastirmaSatir
   unvanSirali: KarsilastirmaUnvanSecenek[]
   pending: boolean
@@ -442,6 +454,12 @@ function FragmentPersonel({
   return (
     <>
       <tr className="border-t border-slate-200 bg-white">
+        <td
+          className="px-3 py-1.5 align-middle text-center text-xs text-slate-400 tabular-nums"
+          rowSpan={kiyasVar ? 3 : 2}
+        >
+          {siraNo}
+        </td>
         <td className="px-3 py-1.5 align-middle" rowSpan={kiyasVar ? 3 : 2}>
           <div className="font-mono text-xs text-slate-500">{s.sicil_no}</div>
           <div className="font-medium text-slate-800 leading-tight">{s.ad_soyad ?? '—'}</div>
