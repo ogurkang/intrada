@@ -690,14 +690,12 @@ export default function PerformansDonemDashboardClient({
           )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          <KlavuzIndirDugmesi />
           {seciliMudurluk && !grupluGorunum ? (
-            <>
-              <KlavuzIndirDugmesi />
-              <GeriLink
-                label="Geri"
-                onClick={mudurlukListesineDon}
-              />
-            </>
+            <GeriLink
+              label="Geri"
+              onClick={mudurlukListesineDon}
+            />
           ) : (
             <GeriLink href={isAdmin ? '/performans/degerlendirme' : '/performans'} label="Geri" />
           )}

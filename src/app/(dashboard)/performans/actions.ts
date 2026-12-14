@@ -47,6 +47,7 @@ import { sablonDoldur } from '@/lib/sms-sablon'
 import { fetchSmsAyar, smsAyarHazirMi, smsAyarToConfig } from '@/lib/sms-ayar'
 import { smsGonderTekMetin, gsmNormalize } from '@/lib/sms-mesajpaketi'
 import { smsLogTekKayit } from '@/lib/sms-log-kayit'
+import { tryCreateServiceRoleClient } from '@/lib/supabase/service-role'
 import {
   PERFORMANS_AMIR2_SMS_TEST_TELEFON,
   performansAmir2BildirimMetni,
@@ -969,7 +970,9 @@ export async function performansAmir2MudurlukBildirimSmsGonder(params: {
     }
   }
 
-  const smsAyar = await fetchSmsAyar(supabase)
+  // iletisim_sms_ayar RLS yalnızca admin; amir SMS için service role gerekir
+  const smsDb = tryCreateServiceRoleClient() ?? supabase
+  const smsAyar = await fetchSmsAyar(smsDb)
   if (!smsAyarHazirMi(smsAyar)) {
     return { hata: 'SMS ayarları hazır değil (İletişim Yönetimi → Tanımlar).' }
   }
@@ -993,7 +996,7 @@ export async function performansAmir2MudurlukBildirimSmsGonder(params: {
     data: { user },
   } = await supabase.auth.getUser()
   if (user) {
-    await smsLogTekKayit(supabase, {
+    await smsLogTekKayit(smsDb, {
       actorId: user.id,
       actorEmail: user.email ?? null,
       aliciAd: kontrol.amir2Ad ?? null,
@@ -1416,9 +1419,15 @@ export async function performansAmir2SmsGonder(donemId: number): Promise<{ hata?
   const amir2Set = [...new Set(rows.map((r: { amir2_sicil: string | null }) => r.amir2_sicil).filter(Boolean))] as string[]
   if (amir2Set.length === 0) return { hata: '2. amir bulunamadı.' }
 
-  const smsAyar = await fetchSmsAyar(supabase)
+  const smsDb = tryCreateServiceRoleClient() ?? supabase
+  const smsAyar = await fetchSmsAyar(smsDb)
   if (!smsAyarHazirMi(smsAyar)) return { hata: 'SMS ayarları hazır değil (İletişim Yönetimi).' }
+  const originatorSec = performansAmir2SmsOriginator(smsAyar)
+  if (originatorSec.hata || !originatorSec.originator) {
+    return { hata: originatorSec.hata ?? 'SMS başlığı seçilemedi.' }
+  }
   const config = smsAyarToConfig(smsAyar)
+  config.originator = originatorSec.originator
 
   const { data: donem } = await (supabase as Sb).from('performans_donem').select('yil').eq('id', donemId).maybeSingle()
   const { data: ayar } = await (supabase as Sb).from('performans_sms_ayar').select('metin').eq('id', 1).maybeSingle()
