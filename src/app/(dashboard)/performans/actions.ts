@@ -200,16 +200,29 @@ export async function performansAmir1Kaydet(params: {
 
   const tekAmir = isAdmin ? deg.tek_amir : (canli?.tek_amir ?? deg.tek_amir)
 
-  for (const [kriterId, puan] of Object.entries(params.puanlar)) {
-    const p = Number(puan)
-    if (!Number.isFinite(p) || p < 1 || p > 5) continue
-    const { error } = await (supabase as Sb)
-      .from('performans_puan')
-      .update({ puan_amir1: p })
-      .eq('degerlendirme_id', params.degerlendirmeId)
-      .eq('kriter_id', Number(kriterId))
-    if (error) return { hata: error.message }
-  }
+  const amir1Guncellemeler = Object.entries(params.puanlar)
+    .map(([kriterId, puan]) => {
+      const p = Number(puan)
+      if (!Number.isFinite(p) || p < 1 || p > 5) return null
+      return { kriterId: Number(kriterId), puan: p }
+    })
+    .filter((x): x is { kriterId: number; puan: number } => x != null)
+
+  const amir1Sonuclar = await Promise.all(
+    amir1Guncellemeler.map(({ kriterId, puan }) =>
+      (supabase as Sb)
+        .from('performans_puan')
+        .update(
+          params.gonder && !tekAmir
+            ? { puan_amir1: puan, puan_amir2: puan }
+            : { puan_amir1: puan },
+        )
+        .eq('degerlendirme_id', params.degerlendirmeId)
+        .eq('kriter_id', kriterId),
+    ),
+  )
+  const amir1Hata = amir1Sonuclar.find(r => r.error)?.error
+  if (amir1Hata) return { hata: amir1Hata.message }
 
   const { data: puanRows } = await (supabase as Sb)
     .from('performans_puan')
@@ -242,14 +255,6 @@ export async function performansAmir1Kaydet(params: {
       patch.amir1_tamam_at = new Date().toISOString()
       patch.amir2_onay_at = new Date().toISOString()
     } else {
-      // 2. amir başlangıçta 1. puanları görsün
-      for (const [kriterId, puan] of Object.entries(params.puanlar)) {
-        await (supabase as Sb)
-          .from('performans_puan')
-          .update({ puan_amir2: Number(puan) })
-          .eq('degerlendirme_id', params.degerlendirmeId)
-          .eq('kriter_id', Number(kriterId))
-      }
       patch.durum = 'amir1_gonderildi'
       patch.puan_amir2 = toplam
       patch.amir1_tamam_at = new Date().toISOString()
@@ -289,7 +294,7 @@ export async function performansAmir1Kaydet(params: {
       data: { user },
     } = await supabase.auth.getUser()
     if (user) {
-      await performansTamamlanmaIkSmsDene(supabase, {
+      void performansTamamlanmaIkSmsDene(supabase, {
         donemId: deg.donem_id,
         sicilNo: deg.sicil_no,
         mudurlukAdi: deg.mudurluk_adi ?? null,
@@ -360,16 +365,25 @@ export async function performansAmir2Kaydet(params: {
     return {}
   }
 
-  for (const [kriterId, puan] of Object.entries(params.puanlar)) {
-    const p = Number(puan)
-    if (!Number.isFinite(p) || p < 1 || p > 5) continue
-    const { error } = await (supabase as Sb)
-      .from('performans_puan')
-      .update({ puan_amir2: p })
-      .eq('degerlendirme_id', params.degerlendirmeId)
-      .eq('kriter_id', Number(kriterId))
-    if (error) return { hata: error.message }
-  }
+  const amir2Guncellemeler = Object.entries(params.puanlar)
+    .map(([kriterId, puan]) => {
+      const p = Number(puan)
+      if (!Number.isFinite(p) || p < 1 || p > 5) return null
+      return { kriterId: Number(kriterId), puan: p }
+    })
+    .filter((x): x is { kriterId: number; puan: number } => x != null)
+
+  const amir2Sonuclar = await Promise.all(
+    amir2Guncellemeler.map(({ kriterId, puan }) =>
+      (supabase as Sb)
+        .from('performans_puan')
+        .update({ puan_amir2: puan })
+        .eq('degerlendirme_id', params.degerlendirmeId)
+        .eq('kriter_id', kriterId),
+    ),
+  )
+  const amir2Hata = amir2Sonuclar.find(r => r.error)?.error
+  if (amir2Hata) return { hata: amir2Hata.message }
 
   const { data: puanRows } = await (supabase as Sb)
     .from('performans_puan')
@@ -455,7 +469,7 @@ export async function performansAmir2Kaydet(params: {
       data: { user },
     } = await supabase.auth.getUser()
     if (user) {
-      await performansTamamlanmaIkSmsDene(supabase, {
+      void performansTamamlanmaIkSmsDene(supabase, {
         donemId: deg.donem_id,
         sicilNo: deg.sicil_no,
         mudurlukAdi: deg.mudurluk_adi ?? null,
@@ -589,7 +603,8 @@ export async function performansSonrakiDegerlendirmeBul(params: {
   if (!sicil) return { hata: 'Sicil bulunamadı.' }
   const isAdmin = await performansActionAdminBypass(supabase)
 
-  await performansDonemKayitlariSenkronize(supabase, params.donemId)
+  // Sonraki kayıt aramada tam dönem senkronu yapılmaz (kaydet/devam yolunu yavaşlatıyordu).
+  // Senkron dönem açma / dashboard yenilemede kalır.
 
   const { data: mevcut } = await (supabase as Sb)
     .from('performans_degerlendirme')
@@ -597,6 +612,49 @@ export async function performansSonrakiDegerlendirmeBul(params: {
     .eq('id', params.mevcutDegId)
     .maybeSingle()
   if (!mevcut) return { hata: 'Kayıt bulunamadı.' }
+
+  const mudurlukParam = params.mudurlukAdi?.trim() || null
+  const bbyAmir1Mudur = params.bbyAmir1Mudur === true
+  const bbyAmir2Mod = params.bbyAmir2Mod === true
+
+  // Yönetici + müdürlük filtresi: sıradaki kayıt için tam kadro/org yüklemeden hızlı yol
+  if (isAdmin && mudurlukParam && !bbyAmir1Mudur && !bbyAmir2Mod) {
+    const { data: hizliRows } = await (supabase as Sb)
+      .from('performans_degerlendirme')
+      .select('id, sicil_no, mudurluk_adi, durum, tek_amir, amir1_sicil, amir2_sicil')
+      .eq('donem_id', params.donemId)
+      .order('sicil_no')
+
+    const hizliListe = ((hizliRows ?? []) as {
+      id: number
+      sicil_no: string
+      mudurluk_adi: string | null
+      durum: string
+      tek_amir: boolean
+      amir1_sicil: string | null
+      amir2_sicil: string | null
+    }[]).filter(r =>
+      performansMudurlukEslesir(mudurlukParam, { mudurluk_adi: r.mudurluk_adi }),
+    )
+
+    const hizliSonraki = hizliListe.find(r => {
+      if (r.id === params.mevcutDegId) return false
+      if (params.rol === 'amir1') return ['beklemede_1', 'iade'].includes(r.durum)
+      return !r.tek_amir && r.durum === 'amir1_gonderildi'
+    })
+
+    if (hizliSonraki) {
+      return {
+        sonrakiId: hizliSonraki.id,
+        mudurlukAmir1Tamam: false,
+        amir2Ad: null,
+        amir2Sicil: null,
+        yil: null,
+        bildirimMetni: null,
+      }
+    }
+    // Son kayıt: SMS kontrolü için aşağıdaki tam yola düş
+  }
 
   const { data: mudRaw } = await supabase.from('tanim_mudurluk').select('mudurluk_adi').eq('aktif', true)
   const mudurlukByNorm = mudurlukByNormHaritasi(
@@ -629,7 +687,7 @@ export async function performansSonrakiDegerlendirmeBul(params: {
     .order('sicil_no')
 
   const mudurluk =
-    params.mudurlukAdi?.trim() ||
+    mudurlukParam ||
     (() => {
       const kadro = kadroIndeks.get(mevcut.sicil_no)
       return (
@@ -639,8 +697,6 @@ export async function performansSonrakiDegerlendirmeBul(params: {
         null
       )
     })()
-  const bbyAmir1Mudur = params.bbyAmir1Mudur === true
-  const bbyAmir2Mod = params.bbyAmir2Mod === true
 
   let birimler: OrgBirimSatir[] = []
   const { data: aktifOrg } = await supabase
