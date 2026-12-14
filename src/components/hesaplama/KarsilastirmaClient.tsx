@@ -227,6 +227,7 @@ export default function KarsilastirmaClient({
                       })),
                       tlToplamFark: null,
                       maktu_mesai: null,
+                      uyari: null,
                     }
                   : s,
               ),
@@ -471,6 +472,7 @@ function FragmentPersonel({
             {s.ogrenim_turu ? ` · ${s.ogrenim_turu}` : ''}
           </div>
           {s.hata ? <div className="text-[11px] text-amber-700">{s.hata}</div> : null}
+          {s.uyari ? <div className="mt-0.5 text-[11px] leading-snug text-amber-800">{s.uyari}</div> : null}
         </td>
         <td className="px-3 py-1.5 text-slate-700">
           <span className="mr-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">

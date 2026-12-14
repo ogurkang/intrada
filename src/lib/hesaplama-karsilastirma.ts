@@ -13,6 +13,10 @@ import {
   zabitaMaktuMesaiFarki,
   type ZabitaMaktuMesaiFark,
 } from '@/lib/zabita-maktu-mesai'
+import {
+  karsilastirmaMudurKiyasMi,
+  karsilastirmaMudurSartUyari,
+} from '@/lib/karsilastirma-mudur-sart'
 
 function excelRound2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100
@@ -86,6 +90,8 @@ export type KarsilastirmaSatir = {
   tlToplamFark: number | null
   /** Zabıta Memuru/Amiri/Komiseri kıyasında Adapazarı maktu mesai üst sınırı farkı */
   maktu_mesai: ZabitaMaktuMesaiFark | null
+  /** Müdür kıyası mevzuat uyarısı (hesabı engellemez) */
+  uyari: string | null
   hata: string | null
 }
 
@@ -180,6 +186,7 @@ export function karsilastirmaMevcutSatir(kaynak: TerfiKaynak, tarihIso?: string 
     alanlar,
     tlToplamFark,
     maktu_mesai: null,
+    uyari: null,
     hata: null,
   }
 }
@@ -245,6 +252,13 @@ export function karsilastirmaUnvanIleHesapla(input: {
   const mevcut = mevcutPuanlar(kaynak)
   const base = karsilastirmaMevcutSatir(kaynak, input.tarihIso)
 
+  const mudurUyari = karsilastirmaMudurSartUyari({
+    kiyasUnvanAdi: hedef.unvan_adi,
+    ogrenimTuru: kaynak.ogrenim_turu,
+  })
+  /** Kıyas müdür ise asil müdür kariyer overlay’i uygulanır (senaryo). */
+  const kiyasAsilMudur = karsilastirmaMudurKiyasMi(hedef.unvan_adi)
+
   const maktuHataIle = (hata: string): KarsilastirmaSatir => {
     const maktu = zabitaMaktuMesaiFarki({
       mevcutUnvanAdi: kaynak.unvan_adi,
@@ -257,6 +271,7 @@ export function karsilastirmaUnvanIleHesapla(input: {
       kiyas_unvan_adi: hedef.unvan_adi,
       maktu_mesai: maktu,
       tlToplamFark: tlToplamaMaktuEkle(null, maktu),
+      uyari: mudurUyari,
       hata,
     }
   }
@@ -290,7 +305,7 @@ export function karsilastirmaUnvanIleHesapla(input: {
         kadrosu_ile_ilgili: kaynak.kadrosu_ile_ilgili,
         teknisyen_kariyer: kaynak.teknisyen_kariyer ?? null,
         teknik_ogrenim: kaynak.teknik_ogrenim,
-        asil_mi: kaynak.asil_mi === true,
+        asil_mi: kiyasAsilMudur ? true : kaynak.asil_mi === true,
         destek_yardimci_birim: hedef.destek_yardimci_birim,
         ogrenim_meslegi: kaynak.ogrenim_meslegi,
         ogrenim_bolum: kaynak.ogrenim_bolum,
@@ -341,6 +356,7 @@ export function karsilastirmaUnvanIleHesapla(input: {
     alanlar,
     maktu_mesai: maktu,
     tlToplamFark: tlToplamaMaktuEkle(tlToplamFark, maktu),
+    uyari: mudurUyari,
     hata: null,
   }
 }
