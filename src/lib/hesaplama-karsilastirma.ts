@@ -14,7 +14,7 @@ function excelRound2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100
 }
 
-/** Mevcut − kıyaslanan; artış pozitif, düşüş − ile. */
+/** Kıyaslanan − mevcut; artış pozitif, düşüş − ile. */
 export function farkGoster(n: number | null): string {
   if (n == null || !Number.isFinite(n)) return '—'
   if (Object.is(n, -0) || n === 0) return '0'
@@ -126,11 +126,11 @@ function alanlariKur(
     const k = kiyaslanan?.[a.key] ?? null
     const nM = parseKazancPuan(m)
     const nK = parseKazancPuan(k)
-    const puanFark = nM != null && nK != null ? excelRound2(nM - nK) : null
+    const puanFark = nM != null && nK != null ? excelRound2(nK - nM) : null
     const mevcutTl = kazancPuanTl(a.key, m, donem)
     const kiyaslananTl = kazancPuanTl(a.key, k, donem)
     const tlFark =
-      mevcutTl != null && kiyaslananTl != null ? excelRound2(mevcutTl - kiyaslananTl) : null
+      mevcutTl != null && kiyaslananTl != null ? excelRound2(kiyaslananTl - mevcutTl) : null
     if (tlFark != null) {
       tlToplam += tlFark
       tlVar = true
@@ -170,7 +170,7 @@ export function karsilastirmaMevcutSatir(kaynak: TerfiKaynak, tarihIso?: string 
 
 /**
  * Seçilen unvan için: kişinin KHA + öğrenimi ile o unvanın kazanç tanımı (kurallı).
- * Fark = mevcut (terfi) − kıyaslanan (seçilen unvan tanımı).
+ * Fark = kıyaslanan (seçilen unvan tanımı) − mevcut (terfi).
  */
 export function karsilastirmaUnvanIleHesapla(input: {
   kaynak: TerfiKaynak

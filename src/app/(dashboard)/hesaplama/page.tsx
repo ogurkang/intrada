@@ -5,7 +5,7 @@ const KARTLAR = [
     href: '/hesaplama/karsilastirma',
     baslik: 'Karşılaştırma',
     aciklama:
-      'Personeli dahil edip kazanç bilgilerinden unvan seçin; aynı KHA ile o unvan olsaydı ne alırdı görün. Fark = mevcut − kıyaslanan.',
+      'Personeli dahil edip kazanç bilgilerinden unvan seçin; aynı KHA ile o unvan olsaydı ne alırdı görün. Fark = kıyaslanan − mevcut.',
   },
   {
     href: '/hesaplama/memur-maas',

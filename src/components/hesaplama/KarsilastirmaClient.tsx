@@ -54,6 +54,30 @@ export default function KarsilastirmaClient({
     [unvanlar],
   )
 
+  const genelToplam = useMemo(() => {
+    let tl = 0
+    let tlVar = false
+    let puan = 0
+    let puanVar = false
+    for (const s of satirlar) {
+      if (!s.kiyas_unvan_id) continue
+      if (s.tlToplamFark != null) {
+        tl += s.tlToplamFark
+        tlVar = true
+      }
+      for (const a of s.alanlar) {
+        if (a.puanFark != null) {
+          puan += a.puanFark
+          puanVar = true
+        }
+      }
+    }
+    return {
+      puanFark: puanVar ? Math.round((puan + Number.EPSILON) * 100) / 100 : null,
+      tlFark: tlVar ? Math.round((tl + Number.EPSILON) * 100) / 100 : null,
+    }
+  }, [satirlar])
+
   function toggle(sicil: string) {
     setSecili(prev => {
       const next = new Set(prev)
@@ -166,7 +190,7 @@ export default function KarsilastirmaClient({
     <div>
       <SayfaBasligi
         baslik="Karşılaştırma"
-        aciklama="Personeli dahil edin; kazanç bilgilerinden unvan seçerek aynı KHA/derece ile o unvan olsaydı ne alırdı görün. Fark = mevcut − kıyaslanan."
+        aciklama="Personeli dahil edin; kazanç bilgilerinden unvan seçerek aynı KHA/derece ile o unvan olsaydı ne alırdı görün. Fark = kıyaslanan − mevcut."
       >
         <GeriDugmesi hedef="Hesaplama Yönetimi" href="/hesaplama" />
         <BirincilDugme onClick={modalAc}>Dahil Et</BirincilDugme>
@@ -297,6 +321,41 @@ export default function KarsilastirmaClient({
               )
             )}
           </tbody>
+          {satirlar.length > 0 ? (
+            <tfoot>
+              <tr className="border-t-2 border-slate-300 bg-slate-50 font-semibold text-slate-800">
+                <td className="px-3 py-3" colSpan={6}>
+                  Toplam
+                  <span className="ml-2 text-xs font-normal text-slate-500">
+                    (kıyas unvanı seçilmiş satırlar · Fark = kıyaslanan − mevcut)
+                  </span>
+                </td>
+                <td
+                  className={`px-3 py-3 text-right tabular-nums ${
+                    (genelToplam.puanFark ?? 0) < 0
+                      ? 'text-red-700'
+                      : (genelToplam.puanFark ?? 0) > 0
+                        ? 'text-emerald-700'
+                        : 'text-slate-800'
+                  }`}
+                >
+                  {farkGoster(genelToplam.puanFark)}
+                </td>
+                <td
+                  className={`px-3 py-3 text-right tabular-nums ${
+                    (genelToplam.tlFark ?? 0) < 0
+                      ? 'text-red-700'
+                      : (genelToplam.tlFark ?? 0) > 0
+                        ? 'text-emerald-700'
+                        : 'text-slate-800'
+                  }`}
+                >
+                  {tlGoster(genelToplam.tlFark)}
+                </td>
+                <td className="px-3 py-3" />
+              </tr>
+            </tfoot>
+          ) : null}
         </table>
       </div>
 
