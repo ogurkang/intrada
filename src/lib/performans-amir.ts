@@ -69,7 +69,7 @@ export function mudurSicilForBaz(
       const u = String(r.kadro_unvani ?? '').trim() || String(r.gorev_unvani ?? '').trim()
       if (!u || !performansMudurUnvaniMi(u)) continue
       const unvanBaz = unvanMudurEslesmeBaz(u)
-      const mudBaz = mudurlukEslesmeBaz(r.kadro_mudurlugu) || mudurlukEslesmeBaz(r.gorev_mudurlugu)
+      const mudBaz = mudurlukEslesmeBaz(r.gorev_mudurlugu) || mudurlukEslesmeBaz(r.kadro_mudurlugu)
       const eslesir = unvanaGore ? mudurlukBazEslesir(hedef, unvanBaz) : mudurlukBazEslesir(hedef, mudBaz)
       if (!eslesir) continue
       const vekil = String(r.vekil ?? '').trim()

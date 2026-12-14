@@ -21,7 +21,7 @@ import {
   degisiklikPayload,
 } from '@/lib/personel-audit'
 import { personelHareketIslemNoUret } from '@/lib/personel-hareket-islem-no'
-import { aktifKadroAtamasiAyniTip } from '@/lib/personel-hareket-kadro'
+import { aktifKadroAtamasiAyniTip, kadroMudurlukleriniEsitle } from '@/lib/personel-hareket-kadro'
 import {
   type PersonelHareketDegistirVeri,
   yuklePersonelHareketDegistirVeri,
@@ -282,64 +282,6 @@ async function kadroAtamasiniGuncelle(
 
   if (!yeniKadroId) return {}
   return yeniKadroyaAta(yeniKadroId)
-}
-
-async function kadroMudurlukleriniEsitle(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  sicil_no: string | null | undefined,
-  kadro_sira_no: string | null | undefined,
-  yeni_gorev_yeri: string | null | undefined,
-): Promise<{ hata?: string }> {
-  if (!sicil_no || !kadro_sira_no || !yeni_gorev_yeri) return {}
-  const sicil = sicil_no.trim()
-  const kadroNo = kadro_sira_no.trim()
-  const mudurluk = yeni_gorev_yeri.trim()
-  if (!sicil || !kadroNo || !mudurluk) return {}
-
-  const { data: byKadroNo, error: byKadroNoErr } = await supabase
-    .from('kadro_hareketleri')
-    .update({
-      kadro_mudurlugu: mudurluk,
-      gorev_mudurlugu: mudurluk,
-    })
-    .eq('kadro_sira_no', kadroNo)
-    .or(`asil.eq.${sicil},vekil.eq.${sicil}`)
-    .is('ayrilis_tarihi', null)
-    .select('id')
-  if (byKadroNoErr) return { hata: byKadroNoErr.message }
-  if ((byKadroNo ?? []).length > 0) return {}
-
-  // Kadro sıra no birebir eşleşmezse (eski/boş/format farkı), personelin aktif kadrolarını güncelle.
-  const { data: byAktif, error: byAktifErr } = await supabase
-    .from('kadro_hareketleri')
-    .update({
-      kadro_mudurlugu: mudurluk,
-      gorev_mudurlugu: mudurluk,
-    })
-    .or(`asil.eq.${sicil},vekil.eq.${sicil}`)
-    .is('ayrilis_tarihi', null)
-    .select('id')
-  if (byAktifErr) return { hata: byAktifErr.message }
-  if ((byAktif ?? []).length > 0) return {}
-
-  // Son çare: ayrılışlı eski satırlar dahil personelin tüm kadrolarında aynı sıra no varsa güncelle.
-  const { data: byAll, error: byAllErr } = await supabase
-    .from('kadro_hareketleri')
-    .update({
-      kadro_mudurlugu: mudurluk,
-      gorev_mudurlugu: mudurluk,
-    })
-    .eq('kadro_sira_no', kadroNo)
-    .or(`asil.eq.${sicil},vekil.eq.${sicil}`)
-    .select('id')
-  if (byAllErr) return { hata: byAllErr.message }
-  if ((byAll ?? []).length > 0) return {}
-
-  return {
-    hata:
-      'Kadro müdürlüğü güncellenemedi: personel için eşleşen kadro satırı bulunamadı. (Sicil/Kadro Sıra No kontrol edin.)',
-  }
-  return {}
 }
 
 export async function personelHareketiGuncelle(

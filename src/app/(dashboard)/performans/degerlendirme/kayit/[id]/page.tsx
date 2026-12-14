@@ -8,11 +8,20 @@ import type { PerformansFormTipi } from '@/lib/performans'
 import {
   performansOrgBaglamiYukle,
   performansDegerlendirmeAmirCanli,
-  performansDegerlendirmeErisimVar,
 } from '@/lib/performans-degerlendirme-amir-canli'
-import { performansKadroSatirSec, performansMudurlukCoz } from '@/lib/performans-kadro'
+import {
+  performansKadroSatirSec,
+  performansMudurlukCoz,
+  performansPersonelEtkinUnvan,
+} from '@/lib/performans-kadro'
 import { degerlendirmeTamamlandi } from '@/lib/performans-istatistik'
 import { performansDonemKayitlariSenkronize } from '@/lib/performans-degerlendirme-sync'
+import { performansEk2FormFromRow } from '@/lib/performans-ek2'
+import {
+  performansUcAyKuraliYukle,
+  performansUcAyMudurlukRolu,
+} from '@/lib/performans-uc-ay-kurali'
+import { performansAmirEsle } from '@/lib/performans-amir'
 
 export default async function PerformansKayitDetayPage({
   params,
@@ -51,20 +60,42 @@ export default async function PerformansKayitDetayPage({
 
   const adminVekalet = admin && sp.vekalet === '1' && !oturum.hayaletAktif
   const baglam = await performansOrgBaglamiYukle(supabase)
-  const canli = performansDegerlendirmeAmirCanli(
+  let canli = performansDegerlendirmeAmirCanli(
     { sicil_no: deg.sicil_no, mudurluk_adi: deg.mudurluk_adi },
     baglam,
   )
 
-  if (
-    !admin &&
-    (!currentSicil ||
-      !performansDegerlendirmeErisimVar(
-        currentSicil,
-        { sicil_no: deg.sicil_no, mudurluk_adi: deg.mudurluk_adi },
-        baglam,
-      ))
-  ) {
+  // 3 ay kuralı: amirler eski müdürlüğe göre
+  const ucAyMap = await performansUcAyKuraliYukle(supabase)
+  const ucAy = ucAyMap.get(String(deg.sicil_no ?? '').trim())
+  if (ucAy) {
+    const unvan = performansPersonelEtkinUnvan(
+      deg.sicil_no,
+      ucAy.eski_mudurluk,
+      baglam.kadrolar,
+      baglam.mudurlukByNorm,
+    )
+    const esleme = performansAmirEsle({
+      sicilNo: deg.sicil_no,
+      unvan,
+      mudurlukAdi: ucAy.eski_mudurluk,
+      birimler: baglam.birimler,
+      kadroRows: baglam.kadrolar,
+    })
+    canli = {
+      amir1_sicil: esleme.amir1_sicil,
+      amir2_sicil: esleme.tek_amir ? null : esleme.amir2_sicil,
+      tek_amir: esleme.tek_amir,
+    }
+  }
+
+  const erisimVar =
+    Boolean(currentSicil) &&
+    (canli.amir1_sicil === currentSicil ||
+      (!canli.tek_amir && canli.amir2_sicil === currentSicil) ||
+      deg.sicil_no === currentSicil)
+
+  if (!admin && (!currentSicil || !erisimVar)) {
     notFound()
   }
 
@@ -95,9 +126,22 @@ export default async function PerformansKayitDetayPage({
     }))
     .sort((a: { kod: number }, b: { kod: number }) => a.kod - b.kod)
 
+  let geriHref = '/performans/degerlendirme'
+  const donemId = deg.donem?.id ?? (sp.donem ? Number(sp.donem) : null)
+  const kadroSatir = performansKadroSatirSec(deg.sicil_no, baglam.kadrolar)
+  const kadroMudurluk = kadroSatir
+    ? performansMudurlukCoz(kadroSatir, baglam.mudurlukByNorm)
+    : null
+  const mudurlukAdi =
+    sp.mudurluk?.trim() || kadroMudurluk || deg.mudurluk_adi?.trim() || null
+
+  // Yeni müdürlük bağlamında 3 ay kuralı: kayıt salt okunur
+  const ucAyYeniListede =
+    Boolean(ucAy) && performansUcAyMudurlukRolu(ucAy!, mudurlukAdi) === 'yeni'
+
   let kaydedilebilir = false
   const tamamlandi = degerlendirmeTamamlandi(deg)
-  if (deg.donem?.durum === 'Açık' && !tamamlandi) {
+  if (deg.donem?.durum === 'Açık' && !tamamlandi && !ucAyYeniListede) {
     if (rol === 'amir1') {
       kaydedilebilir =
         (adminVekalet || canli.amir1_sicil === currentSicil) &&
@@ -108,15 +152,6 @@ export default async function PerformansKayitDetayPage({
         deg.durum === 'amir1_gonderildi'
     }
   }
-
-  let geriHref = '/performans/degerlendirme'
-  const donemId = deg.donem?.id ?? (sp.donem ? Number(sp.donem) : null)
-  const kadroSatir = performansKadroSatirSec(deg.sicil_no, baglam.kadrolar)
-  const kadroMudurluk = kadroSatir
-    ? performansMudurlukCoz(kadroSatir, baglam.mudurlukByNorm)
-    : null
-  const mudurlukAdi =
-    sp.mudurluk?.trim() || kadroMudurluk || deg.mudurluk_adi?.trim() || null
   const bbyAmir1Mudur = sp.bby === '1'
   const bbyAmir2Mod = sp.bby2 === '1'
   const baskanMod = sp.baskan === '1'
@@ -159,6 +194,7 @@ export default async function PerformansKayitDetayPage({
       bbyAmir1Mudur={bbyAmir1Mudur}
       bbyAmir2Mod={bbyAmir2Mod}
       baskanMod={baskanMod}
+      ek2Baslangic={performansEk2FormFromRow(deg)}
     />
   )
 }

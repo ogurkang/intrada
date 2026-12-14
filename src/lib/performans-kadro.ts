@@ -49,12 +49,13 @@ export function performansKadroUygun(k: {
   return Boolean(k.asil || k.vekil)
 }
 
-/** Performans müdürlük eşlemesi: yalnızca kadro müdürlüğü (görev müdürlüğü dikkate alınmaz). */
+/** Performans müdürlük eşlemesi: görev müdürlüğü (yoksa kadro müdürlüğü yedeği). */
 export function performansMudurlukCoz(
   k: { gorev_mudurlugu?: string | null; kadro_mudurlugu?: string | null },
   mudurlukByNorm: Map<string, string>,
 ): string | null {
-  const raw = String(k.kadro_mudurlugu ?? '').trim()
+  const raw =
+    String(k.gorev_mudurlugu ?? '').trim() || String(k.kadro_mudurlugu ?? '').trim()
   if (!raw) return null
   return mudurlukByNorm.get(normMudStr(raw)) ?? raw
 }
@@ -89,24 +90,32 @@ export function performansDegerlendirilenPersonelMi(unvan: string | null | undef
   return ft === 'memur' || ft === 'sef'
 }
 
-/** Seçili müdürlük ↔ personelin kadro müdürlüğü eşleşmesi. */
+/** Seçili müdürlük ↔ personelin görev (veya verilen) müdürlük adı eşleşmesi. */
 export function performansKadroMudurlukEslesir(
   seciliMudurluk: string,
-  kadro_mudurlugu?: string | null,
+  mudurlukAdi?: string | null,
 ): boolean {
   const hedef = normMudStr(seciliMudurluk)
   if (!hedef) return true
-  return normMudStr(kadro_mudurlugu) === hedef
+  return normMudStr(mudurlukAdi) === hedef
 }
 
-/** Kadro müdürlüğü veya kayıtlı müdürlük adı ile eşleşme (BBY geri dönüşleri için). */
+/** @deprecated performansKadroMudurlukEslesir ile aynı; görev müdürlüğü alanıyla kullanın. */
+export const performansGorevMudurlukEslesir = performansKadroMudurlukEslesir
+
+/** Görev müdürlüğü veya kayıtlı müdürlük adı ile eşleşme (BBY geri dönüşleri için). */
 export function performansMudurlukKayitEslesir(
   seciliMudurluk: string,
-  kayit: { kadro_mudurlugu?: string | null; mudurluk_adi?: string | null },
+  kayit: {
+    gorev_mudurlugu?: string | null
+    kadro_mudurlugu?: string | null
+    mudurluk_adi?: string | null
+  },
 ): boolean {
   return (
-    performansKadroMudurlukEslesir(seciliMudurluk, kayit.kadro_mudurlugu) ||
-    performansKadroMudurlukEslesir(seciliMudurluk, kayit.mudurluk_adi)
+    performansKadroMudurlukEslesir(seciliMudurluk, kayit.gorev_mudurlugu) ||
+    performansKadroMudurlukEslesir(seciliMudurluk, kayit.mudurluk_adi) ||
+    performansKadroMudurlukEslesir(seciliMudurluk, kayit.kadro_mudurlugu)
   )
 }
 
@@ -118,7 +127,7 @@ export function mudurlukByNormHaritasi(mudurlukAdlari: string[]): Map<string, st
   return map
 }
 
-/** Admin listeleri: kadro / görev / kayıtlı müdürlük adından eşleşme. */
+/** Admin listeleri: görev / kayıtlı / (yedek) kadro müdürlük adından eşleşme. */
 export function performansMudurlukEslesir(
   seciliMudurluk: string,
   alanlar: {
@@ -489,7 +498,7 @@ export function kadroMudurlukIndeksi(
   for (const [sicil, k] of performansKadroSatirlariIndeksi(kadroRows)) {
     const gorev = k.gorev_mudurlugu?.trim() || null
     const kadro = k.kadro_mudurlugu?.trim() || null
-    const mudurluk_adi = kadro ? (mudurlukByNorm.get(normMudStr(kadro)) ?? kadro) : null
+    const mudurluk_adi = performansMudurlukCoz(k, mudurlukByNorm)
     map.set(sicil, { sicil_no: sicil, gorev_mudurlugu: gorev, kadro_mudurlugu: kadro, mudurluk_adi })
   }
   return map

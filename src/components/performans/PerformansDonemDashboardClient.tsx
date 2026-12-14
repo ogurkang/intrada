@@ -7,6 +7,7 @@ import Modal from '@/components/ui/Modal'
 import PerformansEk5OnizleModal from '@/components/performans/PerformansEk5OnizleModal'
 import {
   performansDegerlendirmeSifirla,
+  performansDegerlendirmeTopluSifirla,
   performansDegerlendirmeAuditLoglari,
   performansEk5OnizleVeri,
   type PerformansEk5OnizleVeri,
@@ -17,6 +18,7 @@ import { performansSatirDurumMetni, type PerformansIzleyiciRol } from '@/lib/per
 import type { PerformansAmirErisim, BbyAmir2FlatSatir } from '@/lib/performans-amir-erisim'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import { SaatGecmisDugmesi } from '@/components/ui/TabloIslemIkonlari'
+import { IntradaLoader } from '@/components/ui/IntradaLoader'
 import {
   performansDegAuditDiffSatirlari,
   performansDegAuditDegerGoster,
@@ -37,6 +39,10 @@ export type PersonelSatir = {
   amir1_sicil: string | null
   amir2_sicil: string | null
   mudurluk_adi?: string | null
+  /** 3 ay kuralı kısa etiket: (eski amir) / (3 ay yok) */
+  ucAyEtiket?: string | null
+  /** false ise bu listede değerlendirme düğmeleri kapalı (yeni birim, 3 ay dolmadı) */
+  ucAyDegerlendirilebilir?: boolean
 }
 
 export type MudurlukPersonelGrubu = {
@@ -205,6 +211,7 @@ export default function PerformansDonemDashboardClient({
   baskanDetay = false,
   isAdmin,
   amirErisim = null,
+  kullaniciAdSoyad = 'Yönetici',
 }: {
   donem: DonemBilgi
   ilerleme: ReturnType<typeof donemIlerlemeOzet>
@@ -220,6 +227,7 @@ export default function PerformansDonemDashboardClient({
   baskanDetay?: boolean
   isAdmin: boolean
   amirErisim?: PerformansAmirErisim | null
+  kullaniciAdSoyad?: string
 }) {
   const router = useRouter()
   const [seciliMudurluk, setSeciliMudurluk] = useState(seciliMudurlukProp)
@@ -255,6 +263,11 @@ export default function PerformansDonemDashboardClient({
   const [sifirlaHedef, setSifirlaHedef] = useState<PersonelSatir | null>(null)
   const [sifirlaHata, setSifirlaHata] = useState<string | null>(null)
   const [sifirlaPending, startSifirla] = useTransition()
+  const [topluSifirlaAcik, setTopluSifirlaAcik] = useState(false)
+  const [topluSifirlaAdim, setTopluSifirlaAdim] = useState<'secim' | 'onay'>('secim')
+  const [topluSecilen, setTopluSecilen] = useState<string[]>([])
+  const [topluSifirlaHata, setTopluSifirlaHata] = useState<string | null>(null)
+  const [topluSifirlaPending, startTopluSifirla] = useTransition()
   const [onizleAcik, setOnizleAcik] = useState(false)
   const [onizleVeri, setOnizleVeri] = useState<PerformansEk5OnizleVeri | null>(null)
   const [onizleHata, setOnizleHata] = useState<string | null>(null)
@@ -265,12 +278,19 @@ export default function PerformansDonemDashboardClient({
   const [auditHedef, setAuditHedef] = useState<PersonelSatir | null>(null)
   const [auditPending, startAudit] = useTransition()
 
+  function ucAyBuListedeDegerlendirilebilir(p: PersonelSatir): boolean {
+    return p.ucAyDegerlendirilebilir !== false
+  }
+
   function amir2Degerlendirebilir(p: PersonelSatir): boolean {
-    return p.durum === 'amir1_gonderildi'
+    return ucAyBuListedeDegerlendirilebilir(p) && p.durum === 'amir1_gonderildi'
   }
 
   function amir1Degerlendirebilir(p: PersonelSatir): boolean {
-    return p.durum === 'beklemede_1' || p.durum === 'iade'
+    return (
+      ucAyBuListedeDegerlendirilebilir(p) &&
+      (p.durum === 'beklemede_1' || p.durum === 'iade')
+    )
   }
 
   function personelSatirSinifi(p: PersonelSatir): string {
@@ -286,8 +306,63 @@ export default function PerformansDonemDashboardClient({
   }
 
   const sifirlaYapilabilir = isAdmin && donem.durum !== 'Yayınlandı'
+  const topluSifirlaYapilabilir = isAdmin && donem.durum === 'Açık'
+  const mudurlukAdListesi = mudurlukler.map(m => m.mudurlukAdi).filter(Boolean)
+  const topluHepsiSecili =
+    mudurlukAdListesi.length > 0 && topluSecilen.length === mudurlukAdListesi.length
   const degerlendirmeGoster = isAdmin || amirErisim != null
   const currentSicil = amirErisim?.sicilNo?.trim() || null
+
+  function topluSifirlaAc() {
+    setTopluSifirlaHata(null)
+    setTopluSifirlaAdim('secim')
+    setTopluSecilen([])
+    setTopluSifirlaAcik(true)
+  }
+
+  function topluSifirlaKapat(zorla = false) {
+    if (!zorla && topluSifirlaPending) return
+    setTopluSifirlaAcik(false)
+    setTopluSifirlaAdim('secim')
+    setTopluSecilen([])
+    setTopluSifirlaHata(null)
+  }
+
+  function topluMudurlukToggle(adi: string) {
+    setTopluSecilen(onceki =>
+      onceki.includes(adi) ? onceki.filter(x => x !== adi) : [...onceki, adi],
+    )
+  }
+
+  function topluHepsiToggle() {
+    setTopluSecilen(topluHepsiSecili ? [] : [...mudurlukAdListesi])
+  }
+
+  function topluSifirlaSecimDevam() {
+    if (topluSecilen.length === 0) {
+      setTopluSifirlaHata('En az bir müdürlük seçin.')
+      return
+    }
+    setTopluSifirlaHata(null)
+    setTopluSifirlaAdim('onay')
+  }
+
+  function topluSifirlaOnayla() {
+    setTopluSifirlaHata(null)
+    startTopluSifirla(async () => {
+      const res = await performansDegerlendirmeTopluSifirla({
+        donemId: donem.id,
+        mudurlukAdlari: topluSecilen,
+        belediyeGeneli: topluHepsiSecili,
+      })
+      if (res.hata) {
+        setTopluSifirlaHata(res.hata)
+        return
+      }
+      // Tam sayfa yenile: ilerleme ve personel satırları anında güncellensin
+      window.location.assign(`/performans/degerlendirme/${donem.id}`)
+    })
+  }
 
   /** Admin: her iki rol (vekalet). Amir: yalnızca kendi rolü (1 veya 2). */
   function amir1Gorebilir(p: PersonelSatir): boolean {
@@ -436,7 +511,12 @@ export default function PerformansDonemDashboardClient({
                 <tr key={p.id} className={personelSatirSinifi(p)}>
                   <td className="px-4 py-3 text-slate-500 tabular-nums">{p.siraNo}</td>
                   <td className="px-4 py-3 font-mono text-xs text-slate-600 tabular-nums">{p.sicil_no}</td>
-                  <td className="px-4 py-3">{p.ad_soyad}</td>
+                  <td className="px-4 py-3">
+                    {p.ad_soyad}
+                    {p.ucAyEtiket ? (
+                      <span className="ml-1.5 text-xs font-medium text-amber-800">{p.ucAyEtiket}</span>
+                    ) : null}
+                  </td>
                   {mudurlukSutunu && (
                     <td className="px-4 py-3 text-slate-600">{p.mudurluk_adi ?? '—'}</td>
                   )}
@@ -604,6 +684,16 @@ export default function PerformansDonemDashboardClient({
             />
           ) : (
             <GeriLink href={isAdmin ? '/performans/degerlendirme' : '/performans'} label="Geri" />
+          )}
+          {topluSifirlaYapilabilir && (
+            <button
+              type="button"
+              onClick={topluSifirlaAc}
+              className="px-4 py-2 text-sm font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-700 inline-flex items-center gap-1.5 shrink-0 transition-colors"
+            >
+              <GeriAlIkon className="h-4 w-4" />
+              Sıfırla
+            </button>
           )}
         </div>
       </div>
@@ -828,6 +918,122 @@ export default function PerformansDonemDashboardClient({
                 className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50"
               >
                 {sifirlaPending ? 'Sıfırlanıyor…' : 'Evet'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {topluSifirlaPending && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-white/80 backdrop-blur-[1px]"
+          role="alert"
+          aria-busy="true"
+          aria-label="Değerlendirmeler sıfırlanıyor"
+        >
+          <IntradaLoader label="Değerlendirmeler sıfırlanıyor…" />
+        </div>
+      )}
+
+      <Modal
+        open={topluSifirlaAcik && !topluSifirlaPending}
+        onClose={topluSifirlaKapat}
+        title={topluSifirlaAdim === 'secim' ? 'Toplu Değerlendirme Sıfırlama' : 'Sıfırlama Onayı'}
+        size={topluSifirlaAdim === 'secim' ? 'xl' : 'md'}
+        scrollable={topluSifirlaAdim === 'secim'}
+      >
+        {topluSifirlaAdim === 'secim' ? (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              Sıfırlanacak müdürlükleri seçin. Tümü seçilirse belediye geneli sıfırlanır.
+            </p>
+            <label className="flex items-center gap-2 text-sm font-medium text-slate-800 border-b border-slate-100 pb-3">
+              <input
+                type="checkbox"
+                checked={topluHepsiSecili}
+                onChange={topluHepsiToggle}
+                className="h-4 w-4 rounded border-slate-300 text-slate-800 focus:ring-slate-700"
+              />
+              Tüm müdürlükler
+            </label>
+            <div className="grid gap-2 sm:grid-cols-2 max-h-[55vh] overflow-y-auto pr-1">
+              {mudurlukAdListesi.map(adi => (
+                <label
+                  key={adi}
+                  className="flex items-start gap-2 text-sm text-slate-700 rounded-lg px-2 py-1.5 hover:bg-slate-50"
+                >
+                  <input
+                    type="checkbox"
+                    checked={topluSecilen.includes(adi)}
+                    onChange={() => topluMudurlukToggle(adi)}
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-slate-800 focus:ring-slate-700"
+                  />
+                  <span>{adi}</span>
+                </label>
+              ))}
+            </div>
+            {mudurlukAdListesi.length === 0 && (
+              <p className="text-sm text-amber-700 bg-amber-50 px-3 py-2 rounded-lg">
+                Bu dönemde listelenecek müdürlük bulunamadı.
+              </p>
+            )}
+            {topluSifirlaHata && (
+              <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{topluSifirlaHata}</p>
+            )}
+            <div className="flex justify-end gap-3 pt-1">
+              <button
+                type="button"
+                disabled={topluSifirlaPending}
+                onClick={() => topluSifirlaKapat()}
+                className="px-4 py-2 text-sm font-medium text-slate-600 border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors disabled:opacity-50"
+              >
+                İptal
+              </button>
+              <button
+                type="button"
+                disabled={topluSifirlaPending || mudurlukAdListesi.length === 0}
+                onClick={topluSifirlaSecimDevam}
+                className="px-4 py-2 text-sm font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-700 transition-colors disabled:opacity-50 inline-flex items-center gap-1.5"
+              >
+                <GeriAlIkon className="h-4 w-4" />
+                Sıfırla
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-700 leading-relaxed">
+              Sayın {kullaniciAdSoyad}, seçili müdürlüklerin personel performans değerlendirmesini
+              sıfırlıyorsunuz. Onaylama işleminin ilgili amirlerin bilgisi dahilinde olduğunu beyan
+              etmiş oluyorsunuz.
+            </p>
+            <p className="text-xs text-slate-500">
+              {topluHepsiSecili
+                ? `Kapsam: belediye geneli (${topluSecilen.length} müdürlük)`
+                : `Seçilen müdürlük: ${topluSecilen.length}`}
+            </p>
+            {topluSifirlaHata && (
+              <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{topluSifirlaHata}</p>
+            )}
+            <div className="flex justify-end gap-3 pt-1">
+              <button
+                type="button"
+                disabled={topluSifirlaPending}
+                onClick={() => {
+                  setTopluSifirlaHata(null)
+                  setTopluSifirlaAdim('secim')
+                }}
+                className="px-4 py-2 text-sm font-medium text-slate-600 border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors disabled:opacity-50"
+              >
+                İptal
+              </button>
+              <button
+                type="button"
+                disabled={topluSifirlaPending}
+                onClick={topluSifirlaOnayla}
+                className="px-4 py-2 text-sm font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-700 transition-colors disabled:opacity-50"
+              >
+                {topluSifirlaPending ? 'Sıfırlanıyor…' : 'Onayla'}
               </button>
             </div>
           </div>

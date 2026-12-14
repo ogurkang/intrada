@@ -153,8 +153,8 @@ export default function PerformansRaporlamaClient({
               Ek-2 — Performans Değerlendirme Sonuçları Formu
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Ortalaması yetersiz veya çok yetersiz ({filtreliEk2.length} personel). İndirme
-              özelliği sonraki adımda eklenecek.
+              Ortalaması yetersiz veya çok yetersiz ({filtreliEk2.length} personel). Her karttan
+              Ek-2 PDF indirilebilir.
             </p>
           </div>
 
@@ -269,16 +269,22 @@ function Ek2Kart({
         </div>
       </div>
 
-      {!hayaletAktif && (
-        <div className="text-right">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <a
+          href={`/api/performans/raporlama/ek2/pdf?degerlendirme_id=${satir.degerlendirme_id}`}
+          className="rounded-lg bg-slate-800 text-white px-3 py-1.5 text-sm font-medium hover:bg-slate-700"
+        >
+          Ek-2 PDF İndir
+        </a>
+        {!hayaletAktif && (
           <Link
             href={`/performans/degerlendirme/kayit/${satir.degerlendirme_id}?rol=amir2`}
             className="text-sm text-sky-700 hover:underline"
           >
             Değerlendirme kaydı →
           </Link>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }

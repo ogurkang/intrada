@@ -25,6 +25,7 @@ import { asilKadroThMi } from '@/lib/th-hizmet-yili-data'
 import { thHizmetTarihiKaydet } from '@/lib/th-hizmet-yili'
 import { yuruttuguUnvanKolonuYokMu } from '@/lib/kazanc-yuruttugu-unvan'
 import { gorevYeriListeSicilSenkronizeEt } from '@/lib/rapor-gorev-yerine-gore-liste-sync'
+import { kadroMudurlukleriniEsitle } from '@/lib/personel-hareket-kadro'
 import {
   writePersonelAuditLogSafe,
   alanDegisiklikleriHesapla,
@@ -391,6 +392,14 @@ export async function personelHareketiEkle(
     }
     revalidatePath('/kadro')
     revalidatePath('/personel-hareketleri')
+  } else {
+    const kadroSync = await kadroMudurlukleriniEsitle(
+      supabase,
+      sicil_no,
+      payload.kadro_sira_no,
+      payload.yeni_gorev_yeri,
+    )
+    if (kadroSync.hata) return { hata: kadroSync.hata }
   }
   await writePersonelAuditLogSafe(supabase, {
     sicil_no,
@@ -463,6 +472,14 @@ export async function personelHareketiGuncelle(
     }
     revalidatePath('/kadro')
     revalidatePath('/personel-hareketleri')
+  } else {
+    const kadroSync = await kadroMudurlukleriniEsitle(
+      supabase,
+      sicil_no,
+      payload.kadro_sira_no,
+      payload.yeni_gorev_yeri,
+    )
+    if (kadroSync.hata) return { hata: kadroSync.hata }
   }
   await writePersonelAuditLogSafe(supabase, {
     sicil_no,

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { YildizPuan } from '@/components/performans/YildizPuan'
 import {
   PERF_FORM_ETIKET,
+  performansOrtalamaYuvarla,
   performansPuanBandi,
   type PerformansFormTipi,
 } from '@/lib/performans'
@@ -15,6 +16,11 @@ import {
   performansHizliBantToplam,
   type PerformansHizliBant,
 } from '@/lib/performans-hizli-bant'
+import {
+  PERFORMANS_EK2_BOS,
+  performansEk2ZorunluMu,
+  type PerformansEk2Form,
+} from '@/lib/performans-ek2'
 import {
   performansAmir1Kaydet,
   performansAmir2Kaydet,
@@ -65,6 +71,7 @@ export default function PerformansFormClient({
   bbyAmir1Mudur = false,
   bbyAmir2Mod = false,
   baskanMod = false,
+  ek2Baslangic = PERFORMANS_EK2_BOS,
 }: {
   degerlendirme: {
     id: number
@@ -90,6 +97,7 @@ export default function PerformansFormClient({
   bbyAmir1Mudur?: boolean
   bbyAmir2Mod?: boolean
   baskanMod?: boolean
+  ek2Baslangic?: PerformansEk2Form
 }) {
   const router = useRouter()
   const [pending, start] = useTransition()
@@ -122,12 +130,21 @@ export default function PerformansFormClient({
   }, [kriterler, rol])
 
   const [puanlar, setPuanlar] = useState<Record<number, number>>(baslangic)
+  const [ek2, setEk2] = useState<PerformansEk2Form>(ek2Baslangic)
 
   const kriterIdleri = useMemo(() => kriterler.map(k => k.id), [kriterler])
 
   const toplam = Object.values(puanlar).reduce((s, v) => s + (v || 0), 0)
   const toplamAmir1 = kriterler.reduce((s, k) => s + (k.puan_amir1 ?? 0), 0)
   const hepsiDolu = kriterler.every(k => puanlar[k.id] >= 1 && puanlar[k.id] <= 5)
+  const tahminiOrtalama =
+    rol === 'amir2'
+      ? performansOrtalamaYuvarla(toplamAmir1, toplam)
+      : toplam
+  const ek2Goster =
+    kaydedilebilir &&
+    ((rol === 'amir2' && performansEk2ZorunluMu(tahminiOrtalama)) ||
+      (rol === 'amir1' && degerlendirme.tek_amir && performansEk2ZorunluMu(toplam)))
 
   function setPuan(kriterId: number, v: number) {
     if (!kaydedilebilir) return
@@ -194,6 +211,7 @@ export default function PerformansFormClient({
       degerlendirmeId: degerlendirme.id,
       puanlar: puanKaynak,
       gonder: true,
+      ek2: degerlendirme.tek_amir ? ek2 : undefined,
     })
     if (r.hata) return r
 
@@ -286,6 +304,7 @@ export default function PerformansFormClient({
       degerlendirmeId: degerlendirme.id,
       puanlar: puanKaynak,
       islem: 'onayla',
+      ek2,
     })
     if (r.hata) return r
     try {
@@ -317,6 +336,7 @@ export default function PerformansFormClient({
       degerlendirmeId: degerlendirme.id,
       puanlar: puanKaynak,
       islem: 'kaydet',
+      ek2,
     })
     if (r.hata) return r
     return { sonraHref: geriHref }
@@ -441,6 +461,84 @@ export default function PerformansFormClient({
         })}
       </div>
 
+      {ek2Goster && (
+        <section className="rounded-xl border border-amber-200 bg-amber-50/40 p-5 space-y-4">
+          <div>
+            <h2 className="text-base font-semibold text-slate-800">
+              Ek-2 — Performans Değerlendirme Sonuçları Formu
+            </h2>
+            <p className="text-xs text-slate-600 mt-1">
+              Ortalama yetersiz / çok yetersiz (≤59). Onaydan önce aşağıdaki alanlar zorunludur.
+              Tahmini ortalama: <strong className="tabular-nums">{tahminiOrtalama}</strong>
+            </p>
+          </div>
+          <label className="block text-sm space-y-1">
+            <span className="font-medium text-slate-700">Çalışanın güçlü yönleri</span>
+            <textarea
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm min-h-[72px] bg-white"
+              value={ek2.guclu_yonler}
+              disabled={!kaydedilebilir}
+              onChange={e => setEk2(o => ({ ...o, guclu_yonler: e.target.value }))}
+            />
+          </label>
+          <label className="block text-sm space-y-1">
+            <span className="font-medium text-slate-700">Geliştirilmesi gereken yönleri</span>
+            <textarea
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm min-h-[72px] bg-white"
+              value={ek2.gelistirilmesi_gereken}
+              disabled={!kaydedilebilir}
+              onChange={e => setEk2(o => ({ ...o, gelistirilmesi_gereken: e.target.value }))}
+            />
+          </label>
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-slate-700">Çalışanın eğitim ihtiyacı</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(
+                [
+                  ['egitim_is_basinda', 'İş başında eğitim'],
+                  ['egitim_rotasyon', 'Rotasyon'],
+                  ['egitim_is_zenginlestirme', 'İş zenginleştirme'],
+                  ['egitim_is_disinda', 'İş dışında eğitim'],
+                  ['egitim_diger', 'Diğer'],
+                ] as const
+              ).map(([alan, etiket]) => (
+                <label key={alan} className="inline-flex items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={ek2[alan]}
+                    disabled={!kaydedilebilir}
+                    onChange={e => setEk2(o => ({ ...o, [alan]: e.target.checked }))}
+                    className="h-4 w-4 rounded border-slate-300"
+                  />
+                  {etiket}
+                </label>
+              ))}
+            </div>
+            {ek2.egitim_diger && (
+              <input
+                type="text"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                placeholder="Diğer eğitim açıklaması"
+                value={ek2.egitim_diger_metin}
+                disabled={!kaydedilebilir}
+                onChange={e => setEk2(o => ({ ...o, egitim_diger_metin: e.target.value }))}
+              />
+            )}
+          </div>
+          <label className="block text-sm space-y-1">
+            <span className="font-medium text-slate-700">
+              Eğitimle ilgili ifade edilmesi gereken diğer önemli noktalar
+            </span>
+            <textarea
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm min-h-[64px] bg-white"
+              value={ek2.egitim_notlar}
+              disabled={!kaydedilebilir}
+              onChange={e => setEk2(o => ({ ...o, egitim_notlar: e.target.value }))}
+            />
+          </label>
+        </section>
+      )}
+
       <div className="sticky bottom-0 bg-white/95 border-t border-slate-200 py-4 flex flex-wrap items-center gap-3 justify-between">
         <div className="text-sm text-slate-700">
           {ciftSutun ? (
@@ -473,6 +571,7 @@ export default function PerformansFormClient({
                       degerlendirmeId: degerlendirme.id,
                       puanlar,
                       gonder: false,
+                      ek2: degerlendirme.tek_amir ? ek2 : undefined,
                     }),
                   geriHref,
                 )

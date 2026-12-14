@@ -698,7 +698,7 @@ export function performansBbyAmir2MudurGruplariOlustur(
 
     if (!mudurSicil) continue
 
-    const mudAdi = String(r.kadro_mudurlugu ?? r.mudurluk_adi ?? '').trim()
+    const mudAdi = String(r.gorev_mudurlugu ?? r.mudurluk_adi ?? r.kadro_mudurlugu ?? '').trim()
 
     if (!mudAdi) continue
 

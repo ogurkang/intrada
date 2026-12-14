@@ -46,6 +46,12 @@ import {
 } from '@/lib/performans-amir-erisim'
 import type { OrgBirimSatir } from '@/lib/performans-amir'
 import { performansAmirEsle } from '@/lib/performans-amir'
+import {
+  performansUcAyKuraliYukle,
+  performansUcAyListedeMi,
+  performansUcAyListeEtiketi,
+  performansUcAyMudurlukRolu,
+} from '@/lib/performans-uc-ay-kurali'
 
 export default async function PerformansDonemDashboardPage({
   params,
@@ -67,6 +73,17 @@ export default async function PerformansDonemDashboardPage({
   const oturum = await resolvePerformansOturum(supabase, user.id, access, hayaletDurum)
   const admin = oturum.adminBypass
   const currentSicil = oturum.sicil
+
+  let kullaniciAdSoyad = 'Yönetici'
+  if (currentSicil) {
+    const { data: oturumCalisan } = await supabase
+      .from('calisan')
+      .select('ad_soyad')
+      .eq('sicil_no', currentSicil)
+      .maybeSingle()
+    const ad = String(oturumCalisan?.ad_soyad ?? '').trim()
+    if (ad) kullaniciAdSoyad = ad
+  }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any
@@ -194,7 +211,7 @@ export default async function PerformansDonemDashboardPage({
       sicil_no: r.sicil_no,
       durum: r.durum,
       tek_amir: r.tek_amir,
-      mudurluk_adi: r.mudurluk_adi ?? kadro?.mudurluk_adi ?? null,
+      mudurluk_adi: kadro?.mudurluk_adi ?? r.mudurluk_adi ?? null,
       gorev_mudurlugu: kadro?.gorev_mudurlugu ?? null,
       kadro_mudurlugu: kadro?.kadro_mudurlugu ?? null,
       puan_amir1: r.puan_amir1,
@@ -207,13 +224,18 @@ export default async function PerformansDonemDashboardPage({
 
   let amirErisim: PerformansAmirErisim | null = null
 
+  const ucAyMap = await performansUcAyKuraliYukle(supabase)
+
   if (birimler.length > 0) {
     for (const r of liste) {
       const unvan = etkinUnvanMap.get(r.sicil_no)
+      const ucAy = ucAyMap.get(r.sicil_no)
+      // 3 ay kuralı: amirler eski müdürlüğe göre
+      const amirMudurluk = ucAy?.eski_mudurluk ?? r.mudurluk_adi
       const esleme = performansAmirEsle({
         sicilNo: r.sicil_no,
         unvan,
-        mudurlukAdi: r.mudurluk_adi,
+        mudurlukAdi: amirMudurluk,
         birimler,
         kadroRows: kadroRaw,
       })
@@ -315,21 +337,32 @@ export default async function PerformansDonemDashboardPage({
       ? mudurlukAdlari
       : baskanLanding
         ? mudurlukAdlari.filter(m =>
-            baskanPersonelSatirlar.some(r => performansKadroMudurlukEslesir(m, r.kadro_mudurlugu)),
+            baskanPersonelSatirlar.some(r =>
+              performansKadroMudurlukEslesir(m, r.gorev_mudurlugu ?? r.mudurluk_adi),
+            ),
           )
         : bbyAmir2Goster
           ? mudurlukAdlari.filter(m =>
-              bbyAmir2Satirlar.some(r => performansKadroMudurlukEslesir(m, r.kadro_mudurlugu)),
+              bbyAmir2Satirlar.some(r =>
+                performansKadroMudurlukEslesir(m, r.gorev_mudurlugu ?? r.mudurluk_adi),
+              ),
             )
           : mudurlukAdlari.filter(m =>
-              filtreliListe.some(r => performansKadroMudurlukEslesir(m, r.kadro_mudurlugu)),
+              filtreliListe.some(r =>
+                performansKadroMudurlukEslesir(m, r.gorev_mudurlugu ?? r.mudurluk_adi),
+              ),
             )
 
-  const mudurlukEslesir = admin
-    ? (mudurlukAdi: string, r: Pick<PerformansDegOzet, 'mudurluk_adi' | 'gorev_mudurlugu' | 'kadro_mudurlugu'>) =>
-        performansMudurlukEslesir(mudurlukAdi, r)
-    : (mudurlukAdi: string, r: Pick<PerformansDegOzet, 'kadro_mudurlugu'>) =>
-        performansKadroMudurlukEslesir(mudurlukAdi, r.kadro_mudurlugu)
+  const mudurlukEslesir = (
+    mudurlukAdi: string,
+    r: Pick<PerformansDegOzet, 'mudurluk_adi' | 'gorev_mudurlugu' | 'kadro_mudurlugu' | 'sicil_no'>,
+  ) => {
+    const normal = admin
+      ? performansMudurlukEslesir(mudurlukAdi, r)
+      : performansKadroMudurlukEslesir(mudurlukAdi, r.gorev_mudurlugu ?? r.mudurluk_adi)
+    if (normal) return true
+    return performansUcAyListedeMi(ucAyMap.get(r.sicil_no), mudurlukAdi)
+  }
 
   const hubKaynakListe = baskanLanding
     ? baskanPersonelSatirlar
@@ -373,7 +406,9 @@ export default async function PerformansDonemDashboardPage({
     seciliMudurluk &&
     baskanLanding &&
     baskanDetay &&
-    !baskanPersonelSatirlar.some(r => performansKadroMudurlukEslesir(seciliMudurluk, r.kadro_mudurlugu))
+    !baskanPersonelSatirlar.some(r =>
+      performansKadroMudurlukEslesir(seciliMudurluk, r.gorev_mudurlugu ?? r.mudurluk_adi),
+    )
   ) {
     return <PerformansDegerlendirmeYapilamazMesaji />
   }
@@ -384,6 +419,8 @@ export default async function PerformansDonemDashboardPage({
     mudurlukAdi: string,
   ): PersonelSatir {
     const kadroUnvan = etkinUnvanCozucu(r.sicil_no, mudurlukAdi)
+    const ucAy = ucAyMap.get(r.sicil_no)
+    const ucAyRol = ucAy ? performansUcAyMudurlukRolu(ucAy, mudurlukAdi) : null
     return {
       siraNo,
       id: r.id!,
@@ -397,6 +434,8 @@ export default async function PerformansDonemDashboardPage({
       iade_notu: r.iade_notu ?? null,
       amir1_sicil: r.amir1_sicil ?? null,
       amir2_sicil: r.amir2_sicil ?? null,
+      ucAyEtiket: performansUcAyListeEtiketi(ucAyRol),
+      ucAyDegerlendirilebilir: ucAyRol !== 'yeni',
     }
   }
 
@@ -433,7 +472,9 @@ export default async function PerformansDonemDashboardPage({
       bbyAmir2Satirlar.some(r => performansMudurlukKayitEslesir(mudurlukAdi, r))
     const baskanMi =
       baskanLanding &&
-      baskanPersonelSatirlar.some(r => performansKadroMudurlukEslesir(mudurlukAdi, r.kadro_mudurlugu))
+      baskanPersonelSatirlar.some(r =>
+        performansKadroMudurlukEslesir(mudurlukAdi, r.gorev_mudurlugu ?? r.mudurluk_adi),
+      )
     const kaynak = bby2Mi ? bbyAmir2Satirlar : baskanMi ? baskanPersonelSatirlar : filtreliListe
     const filtreli = kaynak.filter(r =>
       bby2Mi || baskanMi
@@ -445,8 +486,10 @@ export default async function PerformansDonemDashboardPage({
 
   if (mudurLanding) {
     mudurlukGruplari = gorulebilirMudurlukAdlari.flatMap(mudurlukAdi => {
-      const filtreli = filtreliListe.filter(r =>
-        performansKadroMudurlukEslesir(mudurlukAdi, r.kadro_mudurlugu),
+      const filtreli = filtreliListe.filter(
+        r =>
+          performansKadroMudurlukEslesir(mudurlukAdi, r.gorev_mudurlugu ?? r.mudurluk_adi) ||
+          performansUcAyListedeMi(ucAyMap.get(r.sicil_no), mudurlukAdi),
       )
       if (filtreli.length === 0) return []
       return [{
@@ -458,7 +501,9 @@ export default async function PerformansDonemDashboardPage({
     const grupAdlari = [
       ...mudurlukler.map(m => m.mudurlukAdi),
       ...(bbyAmir2Goster
-        ? bbyAmir2Satirlar.map(r => r.mudurluk_adi ?? r.kadro_mudurlugu ?? '').filter(Boolean)
+        ? bbyAmir2Satirlar
+            .map(r => r.mudurluk_adi ?? r.gorev_mudurlugu ?? r.kadro_mudurlugu ?? '')
+            .filter(Boolean)
         : []),
     ]
     mudurlukGruplari = [...new Set(grupAdlari)].map(mudurlukAdi => ({
@@ -476,10 +521,10 @@ export default async function PerformansDonemDashboardPage({
   if (!mudurLanding) {
     if (bbyAmir1Goster) {
       bbyMudurListesi = bbyAmir1Satirlar.map((r, i) => {
-        const mud = r.mudurluk_adi ?? r.kadro_mudurlugu ?? ''
+        const mud = r.mudurluk_adi ?? r.gorev_mudurlugu ?? r.kadro_mudurlugu ?? ''
         return {
           ...personelSatirOlustur(r, i + 1, mud),
-          mudurluk_adi: r.mudurluk_adi ?? r.kadro_mudurlugu ?? null,
+          mudurluk_adi: r.mudurluk_adi ?? r.gorev_mudurlugu ?? r.kadro_mudurlugu ?? null,
         }
       })
     }
@@ -488,10 +533,10 @@ export default async function PerformansDonemDashboardPage({
     }
     if (baskanLanding) {
       baskanDogrudanListesi = baskanDogrudanSatirlar.map((r, i) => {
-        const mud = r.mudurluk_adi ?? r.kadro_mudurlugu ?? ''
+        const mud = r.mudurluk_adi ?? r.gorev_mudurlugu ?? r.kadro_mudurlugu ?? ''
         return {
           ...personelSatirOlustur(r, i + 1, mud),
-          mudurluk_adi: r.mudurluk_adi ?? r.kadro_mudurlugu ?? null,
+          mudurluk_adi: r.mudurluk_adi ?? r.gorev_mudurlugu ?? r.kadro_mudurlugu ?? null,
         }
       })
     }
@@ -523,6 +568,7 @@ export default async function PerformansDonemDashboardPage({
       baskanDetay={baskanDetay}
       isAdmin={admin}
       amirErisim={amirErisim}
+      kullaniciAdSoyad={kullaniciAdSoyad}
     />
   )
 }

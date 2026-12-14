@@ -32,6 +32,15 @@ import {
 } from '@/lib/performans-kadro'
 import { writePerformansDegAuditLogSafe } from '@/lib/performans-degerlendirme-audit'
 import { writePerformansImzaAuditLogSafe } from '@/lib/performans-imza-audit'
+import { writeKesintiDonemAuditLogSafe } from '@/lib/kesinti-donem-audit'
+import {
+  performansEk2DbPatch,
+  performansEk2FormDogrula,
+  performansEk2FormNormalize,
+  performansEk2ZorunluMu,
+  PERFORMANS_EK2_SIFIR_PATCH,
+  type PerformansEk2Form,
+} from '@/lib/performans-ek2'
 import { performansAmirImzaHaritasi, PERFORMANS_IMZA_BUCKET } from '@/lib/performans-amir-imza'
 import type { OrgBirimSatir } from '@/lib/performans-amir'
 import { sablonDoldur } from '@/lib/sms-sablon'
@@ -156,6 +165,8 @@ export async function performansAmir1Kaydet(params: {
   degerlendirmeId: number
   puanlar: Record<number, number> // kriter_id → 1..5
   gonder: boolean
+  /** Tek amir tamamlamada ortalama ≤59 ise zorunlu */
+  ek2?: Partial<PerformansEk2Form> | null
 }): Promise<{ hata?: string }> {
   const supabase = await createClient()
   const sicil = await currentSicil(supabase)
@@ -217,6 +228,14 @@ export async function performansAmir1Kaydet(params: {
 
   if (params.gonder) {
     if (tekAmir) {
+      if (performansEk2ZorunluMu(toplam)) {
+        const ek2 = performansEk2FormNormalize(params.ek2)
+        const dogrula = performansEk2FormDogrula(ek2)
+        if (dogrula.hata) return { hata: dogrula.hata }
+        Object.assign(patch, performansEk2DbPatch(ek2))
+      } else {
+        Object.assign(patch, PERFORMANS_EK2_SIFIR_PATCH)
+      }
       patch.durum = 'tamamlandi'
       patch.puan_amir2 = toplam
       patch.ortalama = toplam
@@ -236,6 +255,8 @@ export async function performansAmir1Kaydet(params: {
       patch.amir1_tamam_at = new Date().toISOString()
       patch.iade_notu = null
     }
+  } else if (tekAmir && params.ek2) {
+    Object.assign(patch, performansEk2DbPatch(performansEk2FormNormalize(params.ek2)))
   }
 
   const { error } = await (supabase as Sb)
@@ -287,6 +308,8 @@ export async function performansAmir2Kaydet(params: {
   puanlar: Record<number, number>
   islem: 'kaydet' | 'onayla' | 'iade'
   iadeNotu?: string
+  /** Ortalama ≤59 onayında zorunlu */
+  ek2?: Partial<PerformansEk2Form> | null
 }): Promise<{ hata?: string }> {
   const supabase = await createClient()
   const sicil = await currentSicil(supabase)
@@ -358,12 +381,16 @@ export async function performansAmir2Kaydet(params: {
   )
 
   if (params.islem === 'kaydet') {
+    const kaydetPatch: Record<string, unknown> = {
+      puan_amir2: toplam2,
+      updated_at: new Date().toISOString(),
+    }
+    if (params.ek2) {
+      Object.assign(kaydetPatch, performansEk2DbPatch(performansEk2FormNormalize(params.ek2)))
+    }
     const { error } = await (supabase as Sb)
       .from('performans_degerlendirme')
-      .update({
-        puan_amir2: toplam2,
-        updated_at: new Date().toISOString(),
-      })
+      .update(kaydetPatch)
       .eq('id', params.degerlendirmeId)
     if (error) return { hata: error.message }
     await writePerformansDegAuditLogSafe(supabase, {
@@ -389,15 +416,25 @@ export async function performansAmir2Kaydet(params: {
   )
   const ortalama = performansOrtalamaYuvarla(deg.puan_amir1 ?? 0, toplam2Onay)
 
+  const onayPatch: Record<string, unknown> = {
+    durum: 'amir2_onay',
+    puan_amir2: toplam2Onay,
+    ortalama,
+    amir2_onay_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }
+  if (performansEk2ZorunluMu(ortalama)) {
+    const ek2 = performansEk2FormNormalize(params.ek2)
+    const dogrula = performansEk2FormDogrula(ek2)
+    if (dogrula.hata) return { hata: dogrula.hata }
+    Object.assign(onayPatch, performansEk2DbPatch(ek2))
+  } else {
+    Object.assign(onayPatch, PERFORMANS_EK2_SIFIR_PATCH)
+  }
+
   const { error } = await (supabase as Sb)
     .from('performans_degerlendirme')
-    .update({
-      durum: 'amir2_onay',
-      puan_amir2: toplam2Onay,
-      ortalama,
-      amir2_onay_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    })
+    .update(onayPatch)
     .eq('id', params.degerlendirmeId)
   if (error) return { hata: error.message }
 
@@ -595,7 +632,12 @@ export async function performansSonrakiDegerlendirmeBul(params: {
     params.mudurlukAdi?.trim() ||
     (() => {
       const kadro = kadroIndeks.get(mevcut.sicil_no)
-      return kadro?.kadro_mudurlugu?.trim() || mevcut.mudurluk_adi?.trim() || null
+      return (
+        kadro?.gorev_mudurlugu?.trim() ||
+        kadro?.mudurluk_adi?.trim() ||
+        mevcut.mudurluk_adi?.trim() ||
+        null
+      )
     })()
   const bbyAmir1Mudur = params.bbyAmir1Mudur === true
   const bbyAmir2Mod = params.bbyAmir2Mod === true
@@ -645,8 +687,9 @@ export async function performansSonrakiDegerlendirmeBul(params: {
       if (mudurluk) {
         const kadro = kadroIndeks.get(r.sicil_no)
         if (!performansMudurlukKayitEslesir(mudurluk, {
+          gorev_mudurlugu: kadro?.gorev_mudurlugu,
           kadro_mudurlugu: kadro?.kadro_mudurlugu,
-          mudurluk_adi: r.mudurluk_adi,
+          mudurluk_adi: r.mudurluk_adi ?? kadro?.mudurluk_adi,
         })) {
           return false
         }
@@ -1088,6 +1131,59 @@ export async function performansEk5OnizleVeri(
   }
 }
 
+const SIFIRLA_PATCH = {
+  durum: 'beklemede_1',
+  puan_amir1: null,
+  puan_amir2: null,
+  ortalama: null,
+  iade_notu: null,
+  amir1_tamam_at: null,
+  amir2_onay_at: null,
+  ...PERFORMANS_EK2_SIFIR_PATCH,
+}
+
+async function performansDegerlendirmeIdleriSifirla(
+  supabase: Sb,
+  ids: number[],
+): Promise<{ hata?: string; guncellenen?: number }> {
+  if (ids.length === 0) return { guncellenen: 0 }
+  const now = new Date().toISOString()
+  const chunk = 80
+  for (let i = 0; i < ids.length; i += chunk) {
+    const dilim = ids.slice(i, i + chunk)
+    const { error: puanErr } = await supabase
+      .from('performans_puan')
+      .update({ puan_amir1: null, puan_amir2: null })
+      .in('degerlendirme_id', dilim)
+    if (puanErr) return { hata: puanErr.message }
+    const { error } = await supabase
+      .from('performans_degerlendirme')
+      .update({ ...SIFIRLA_PATCH, updated_at: now })
+      .in('id', dilim)
+    if (error) return { hata: error.message }
+  }
+
+  // Güncellemenin gerçekten yazıldığını doğrula (RLS sessizce 0 satır bırakmasın)
+  let kalan = 0
+  for (let i = 0; i < ids.length; i += chunk) {
+    const dilim = ids.slice(i, i + chunk)
+    const { data: kontrol, error: kontrolErr } = await supabase
+      .from('performans_degerlendirme')
+      .select('id, durum, puan_amir1')
+      .in('id', dilim)
+    if (kontrolErr) return { hata: kontrolErr.message }
+    for (const k of (kontrol ?? []) as { id: number; durum: string; puan_amir1: number | null }[]) {
+      if (k.durum !== 'beklemede_1' || k.puan_amir1 != null) kalan += 1
+    }
+  }
+  if (kalan > 0) {
+    return {
+      hata: `${ids.length} kayıttan ${kalan} tanesi sıfırlanamadı. Yetki veya şema kontrol edin.`,
+    }
+  }
+  return { guncellenen: ids.length }
+}
+
 /** Admin: personelin dönem değerlendirmesini başlangıç durumuna sıfırlar */
 export async function performansDegerlendirmeSifirla(
   degerlendirmeId: number,
@@ -1106,26 +1202,8 @@ export async function performansDegerlendirmeSifirla(
     return { hata: 'Yayınlanmış dönemde değerlendirme sıfırlanamaz.' }
   }
 
-  const { error: puanErr } = await (supabase as Sb)
-    .from('performans_puan')
-    .update({ puan_amir1: null, puan_amir2: null })
-    .eq('degerlendirme_id', degerlendirmeId)
-  if (puanErr) return { hata: puanErr.message }
-
-  const { error } = await (supabase as Sb)
-    .from('performans_degerlendirme')
-    .update({
-      durum: 'beklemede_1',
-      puan_amir1: null,
-      puan_amir2: null,
-      ortalama: null,
-      iade_notu: null,
-      amir1_tamam_at: null,
-      amir2_onay_at: null,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', degerlendirmeId)
-  if (error) return { hata: error.message }
+  const sifir = await performansDegerlendirmeIdleriSifirla(supabase, [degerlendirmeId])
+  if (sifir.hata) return { hata: sifir.hata }
 
   await writePerformansDegAuditLogSafe(supabase, {
     degerlendirmeId,
@@ -1139,6 +1217,120 @@ export async function performansDegerlendirmeSifirla(
   revalidatePath('/performans/degerlendirme')
   revalidatePath(`/performans/degerlendirme/${deg.donem_id}`)
   return {}
+}
+
+/**
+ * Admin: açık dönemde seçili müdürlüklerin (veya tümünün) değerlendirmelerini sıfırlar.
+ * Dönem işlem geçmişine tek kayıt yazar.
+ */
+export async function performansDegerlendirmeTopluSifirla(params: {
+  donemId: number
+  mudurlukAdlari: string[]
+  /** Checkbox’ta tüm müdürlükler seçildiyse belediye geneli */
+  belediyeGeneli?: boolean
+}): Promise<{ hata?: string; sifirlanan?: number }> {
+  const gate = await requireAdmin()
+  if (gate.hata) return { hata: gate.hata }
+  const { supabase } = gate
+
+  const donemId = Number(params.donemId)
+  if (!donemId) return { hata: 'Dönem bulunamadı.' }
+
+  const secilen = [...new Set(
+    (params.mudurlukAdlari ?? [])
+      .map(a => String(a ?? '').trim())
+      .filter(Boolean),
+  )]
+  if (secilen.length === 0) return { hata: 'En az bir müdürlük seçin.' }
+
+  const { data: donem } = await (supabase as Sb)
+    .from('performans_donem')
+    .select('id, durum, donem_adi')
+    .eq('id', donemId)
+    .maybeSingle()
+  if (!donem) return { hata: 'Dönem bulunamadı.' }
+  if (donem.durum !== 'Açık') {
+    return { hata: 'Yalnızca açık dönemde toplu sıfırlama yapılabilir.' }
+  }
+
+  const hepsiSecili = Boolean(params.belediyeGeneli)
+
+  const { data: kayitlar, error: kayitErr } = await (supabase as Sb)
+    .from('performans_degerlendirme')
+    .select('id, sicil_no, mudurluk_adi')
+    .eq('donem_id', donemId)
+  if (kayitErr) return { hata: kayitErr.message }
+
+  // Dashboard ile aynı: mudurluk_adi + kadro/görev müdürlüğü
+  // (statu şartı yok — müdür satırları da dahil; ör. Sıtkı: kayıt İK, görev Afet)
+  const kadroRows = await tumAktifKadroHareketleriYukle<{
+    asil?: string | null
+    vekil?: string | null
+    kadro_mudurlugu?: string | null
+    gorev_mudurlugu?: string | null
+  }>(supabase, 'asil, vekil, kadro_mudurlugu, gorev_mudurlugu')
+  const kadroIndeks = new Map<string, { kadro_mudurlugu: string | null; gorev_mudurlugu: string | null }>()
+  for (const r of kadroRows) {
+    for (const raw of [r.asil, r.vekil]) {
+      const sicil = String(raw ?? '').trim()
+      if (!sicil) continue
+      const gorev = String(r.gorev_mudurlugu ?? '').trim() || null
+      const kadro = String(r.kadro_mudurlugu ?? '').trim() || null
+      const onceki = kadroIndeks.get(sicil)
+      // Görev müdürlüğü dolu olan satırı tercih et
+      if (!onceki || (!onceki.gorev_mudurlugu && gorev)) {
+        kadroIndeks.set(sicil, { kadro_mudurlugu: kadro, gorev_mudurlugu: gorev })
+      }
+    }
+  }
+
+  const hedefler = ((kayitlar ?? []) as {
+    id: number
+    sicil_no: string
+    mudurluk_adi: string | null
+  }[]).filter(k => {
+    if (hepsiSecili) return true
+    const kadro = kadroIndeks.get(String(k.sicil_no ?? '').trim())
+    return secilen.some(m =>
+      performansMudurlukEslesir(m, {
+        mudurluk_adi: k.mudurluk_adi,
+        kadro_mudurlugu: kadro?.kadro_mudurlugu ?? null,
+        gorev_mudurlugu: kadro?.gorev_mudurlugu ?? null,
+      }),
+    )
+  })
+  const ids = hedefler.map(k => k.id)
+  if (ids.length === 0) {
+    return {
+      hata: hepsiSecili
+        ? 'Bu dönemde sıfırlanacak değerlendirme kaydı yok.'
+        : `Seçili müdürlükte eşleşen kayıt bulunamadı: ${secilen.join(', ')}`,
+    }
+  }
+
+  const sifir = await performansDegerlendirmeIdleriSifirla(supabase, ids)
+  if (sifir.hata) return { hata: sifir.hata }
+
+  const adet = sifir.guncellenen ?? ids.length
+  const mudListe = hepsiSecili ? 'tüm müdürlükler (belediye geneli)' : secilen.join(', ')
+  await writeKesintiDonemAuditLogSafe(supabase, {
+    refTable: 'performans_donem',
+    modul: 'PERF',
+    donemId,
+    islem: 'Sıfırla',
+    ozet: `Toplu sıfırlama: ${adet} değerlendirme · ${mudListe}`,
+    onceki: { sifirlanan: 0, mudurlukler: [] },
+    sonraki: {
+      sifirlanan: adet,
+      mudurlukler: secilen,
+      kapsam: hepsiSecili ? 'belediye_geneli' : 'mudurluk',
+    },
+  })
+
+  revalidatePath('/performans/degerlendirme')
+  revalidatePath(`/performans/degerlendirme/${donemId}`)
+  revalidatePath('/performans')
+  return { sifirlanan: adet }
 }
 
 /** 1. amir kendi listesindeki herkes 2.’ye gittiyse SMS gönderir */
