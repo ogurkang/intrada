@@ -45,6 +45,8 @@ type HizliBantModal = {
   bant: PerformansHizliBant
   puanlar: Record<number, number>
   toplam: number
+  /** Input’ta serbest yazım; aralığa sıkıştırılmaz */
+  toplamMetin: string
 }
 
 function GeriLink({ href }: { href: string }) {
@@ -114,6 +116,7 @@ export default function PerformansFormClient({
   const [smsHata, setSmsHata] = useState<string | null>(null)
   const [smsPending, startSms] = useTransition()
   const [hizliBantModal, setHizliBantModal] = useState<HizliBantModal | null>(null)
+  const [hizliAralikUyari, setHizliAralikUyari] = useState(false)
 
   const amir1Baslangic = useMemo(() => {
     const m: Record<number, number> = {}
@@ -185,29 +188,44 @@ export default function PerformansFormClient({
   function hizliBantSec(bant: PerformansHizliBant) {
     if (!kaydedilebilir) return
     const dagitim = performansHizliBantDagit(kriterIdleri, bant)
+    const toplam = performansHizliBantToplam(dagitim)
+    setHizliAralikUyari(false)
     setHizliBantModal({
       bant,
       puanlar: dagitim,
-      toplam: performansHizliBantToplam(dagitim),
+      toplam,
+      toplamMetin: String(toplam),
     })
   }
 
-  function hizliBantElleToplam(raw: string) {
+  function hizliBantMetinDegistir(raw: string) {
     if (!hizliBantModal) return
+    // Yalnızca metni güncelle; ara tuşlarda (ör. "9") aralığa sıkıştırma.
+    setHizliBantModal({ ...hizliBantModal, toplamMetin: raw })
+  }
+
+  function hizliBantMetindenUygula(): HizliBantModal | null {
+    if (!hizliBantModal) return null
     const aralik = performansHizliBantAralik(kriterIdleri.length, hizliBantModal.bant)
-    const sayi = Number.parseInt(raw, 10)
-    if (!Number.isFinite(sayi)) return
-    const hedef = Math.max(aralik.min, Math.min(aralik.max, sayi))
-    const dagitim = performansHizliHedefDagit(kriterIdleri, hedef)
-    setHizliBantModal({
+    const sayi = Number.parseInt(hizliBantModal.toplamMetin.trim(), 10)
+    if (!Number.isFinite(sayi) || sayi < aralik.min || sayi > aralik.max) {
+      return null
+    }
+    if (sayi === hizliBantModal.toplam) return hizliBantModal
+    const dagitim = performansHizliHedefDagit(kriterIdleri, sayi)
+    const guncel: HizliBantModal = {
       bant: hizliBantModal.bant,
       puanlar: dagitim,
       toplam: performansHizliBantToplam(dagitim),
-    })
+      toplamMetin: String(sayi),
+    }
+    setHizliBantModal(guncel)
+    return guncel
   }
 
   function hizliBantModalKapat() {
     setHizliBantModal(null)
+    setHizliAralikUyari(false)
   }
 
   function hizliBantUygulaVe(
@@ -215,9 +233,15 @@ export default function PerformansFormClient({
     href?: string,
   ) {
     if (!hizliBantModal) return
-    const uygulanan = hizliBantModal.puanlar
+    const gecerli = hizliBantMetindenUygula()
+    if (!gecerli) {
+      setHizliAralikUyari(true)
+      return
+    }
+    const uygulanan = gecerli.puanlar
     setPuanlar(uygulanan)
     setHizliBantModal(null)
+    setHizliAralikUyari(false)
     run(() => fn(uygulanan), href)
   }
 
@@ -688,15 +712,21 @@ export default function PerformansFormClient({
               <div className="flex items-center gap-2">
                 <input
                   type="number"
-                  min={aralik.min}
-                  max={aralik.max}
-                  value={hizliBantModal.toplam}
+                  inputMode="numeric"
+                  value={hizliBantModal.toplamMetin}
                   disabled={pending}
-                  onChange={e => hizliBantElleToplam(e.target.value)}
+                  onChange={e => hizliBantMetinDegistir(e.target.value)}
+                  onBlur={() => {
+                    // Aralık içindeyse dağıtımı güncelle; dışıysa metni olduğu gibi bırak
+                    hizliBantMetindenUygula()
+                  }}
                   className="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm tabular-nums disabled:opacity-50"
                 />
                 <span className="text-slate-400 text-sm">
-                  ({performansPuanBandi(hizliBantModal.toplam)}) · {aralik.min}–{aralik.max}
+                  ({performansPuanBandi(
+                    Number.parseInt(hizliBantModal.toplamMetin, 10) || hizliBantModal.toplam,
+                  )}){' '}
+                  · {aralik.min}–{aralik.max}
                 </span>
               </div>
             </label>
@@ -766,6 +796,28 @@ export default function PerformansFormClient({
           </div>
           )
         })()}
+      </Modal>
+
+      <Modal
+        open={hizliAralikUyari}
+        onClose={() => setHizliAralikUyari(false)}
+        title="Puan aralığı"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-700 leading-relaxed">
+            Lütfen ilgili puan aralığında bir değer giriniz.
+          </p>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setHizliAralikUyari(false)}
+              className="rounded-lg bg-slate-800 text-white px-4 py-2 text-sm font-medium hover:bg-slate-700"
+            >
+              Tamam
+            </button>
+          </div>
+        </div>
       </Modal>
 
       {pending && (

@@ -133,6 +133,19 @@ function GeriLink({
   )
 }
 
+/** Şablon birincil (slate-800 / lacivert) — müdürlük ekranı kullanım kılavuzu */
+function KlavuzIndirDugmesi() {
+  return (
+    <a
+      href="/performans/Performans_Kullanim_Kilavuzu_Roller.docx"
+      download="Performans_Kullanim_Kilavuzu_Roller.docx"
+      className="px-4 py-2 text-sm font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-700 inline-flex items-center gap-1.5 shrink-0 transition-colors"
+    >
+      Klavuz İndir
+    </a>
+  )
+}
+
 function YildizDegerlendirmeButon({
   href,
   title,
@@ -678,10 +691,13 @@ export default function PerformansDonemDashboardClient({
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {seciliMudurluk && !grupluGorunum ? (
-            <GeriLink
-              label="Geri"
-              onClick={mudurlukListesineDon}
-            />
+            <>
+              <KlavuzIndirDugmesi />
+              <GeriLink
+                label="Geri"
+                onClick={mudurlukListesineDon}
+              />
+            </>
           ) : (
             <GeriLink href={isAdmin ? '/performans/degerlendirme' : '/performans'} label="Geri" />
           )}
@@ -847,10 +863,13 @@ export default function PerformansDonemDashboardClient({
         <>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <h2 className="text-lg font-semibold text-slate-800">{seciliMudurluk}</h2>
-            <GeriLink
-              label="Geri"
-              onClick={mudurlukListesineDon}
-            />
+            <div className="flex items-center gap-2 shrink-0">
+              <KlavuzIndirDugmesi />
+              <GeriLink
+                label="Geri"
+                onClick={mudurlukListesineDon}
+              />
+            </div>
           </div>
 
           {personelTablosu(seciliMudurluk, gosterilenPersoneller)}
