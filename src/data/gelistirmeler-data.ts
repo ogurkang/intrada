@@ -2,8 +2,20 @@
 import type { GelistirmelerData } from '@/lib/gelistirmeler-shared'
 
 export const gelistirmelerData: GelistirmelerData = {
-  "generatedAt": "2026-12-14T19:03:35.744Z",
+  "generatedAt": "2026-12-14T19:09:05.291Z",
   "commits": [
+    {
+      "hash": "fa426be",
+      "fullHash": "fa426be7e6585a693c93611f7a70753c237d76f8",
+      "date": "2026-12-14",
+      "subject": "Karsilastirma: zabita memur/amir/komiser kiyasinda Adapazari maktu mesai farki (4045 TL / 2026)."
+    },
+    {
+      "hash": "29110ca",
+      "fullHash": "29110ca6c2266d9158dc5d4ec191682d85652548",
+      "date": "2026-12-14",
+      "subject": "Mihenk taslari: karsilastirma xlsx commitini ekle."
+    },
     {
       "hash": "1da4a3c",
       "fullHash": "1da4a3cb699681de4e15ed960a2bfd2181ed050b",
@@ -231,18 +243,6 @@ export const gelistirmelerData: GelistirmelerData = {
       "fullHash": "23af0dd77587eda6d5a318e22d4fe710d9204fe8",
       "date": "2026-12-10",
       "subject": "gitignore: yerel calisma dosyalari (docs, scripts, .temp) takip disi"
-    },
-    {
-      "hash": "7080c85",
-      "fullHash": "7080c85bb176298fb8a1e7f7c5972efd302a7249",
-      "date": "2026-12-10",
-      "subject": "PP: kullanilmayan performansFaaliyetButceKaydet aksiyonu kaldirildi"
-    },
-    {
-      "hash": "9a22ffe",
-      "fullHash": "9a22ffedbf7459b1597675f30fc376605f5cbec3",
-      "date": "2026-12-10",
-      "subject": "PP veri giris: Kaydet ve Butce dugmesi ve butce ekrani kaldirildi"
     }
   ]
 }
