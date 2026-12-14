@@ -152,6 +152,36 @@ export default function KarsilastirmaClient({
     setModalAcik(true)
   }
 
+  function excelIndir() {
+    listeCsvIndir(
+      `karsilastirma-${kayitId}`,
+      [
+        'Sıra No',
+        'Sicil',
+        'Ad Soyad',
+        'Mevcut Unvan',
+        'Kıyas Unvan',
+        ...KAZANC_ALANLARI.map(a => `${a.etiket} Fark`),
+        'Fark (TL)',
+      ],
+      siraliSatirlar.map((s, idx) => [
+        String(idx + 1),
+        s.sicil_no,
+        s.ad_soyad ?? '',
+        s.mevcut_unvan_adi ?? '',
+        s.kiyas_unvan_adi ?? '',
+        ...KAZANC_ALANLARI.map(a => farkGoster(alanBul(s, a.key)?.puanFark ?? null)),
+        tlGoster(s.kiyas_unvan_id ? s.tlToplamFark : null),
+      ]),
+    )
+  }
+
+  function kaydet() {
+    setBilgi('Kayıt güncel.')
+    router.push('/hesaplama/karsilastirma')
+    router.refresh()
+  }
+
   function dahilEt() {
     // Görünen listedeki sırayı koru (ilk seçilen satır kayda da önce yazılsın)
     const liste = filtreli.map(p => p.sicil_no).filter(s => secili.has(s))
@@ -264,6 +294,7 @@ export default function KarsilastirmaClient({
         aciklama="Üst satır mevcut kazanç (kayıt anı), alt satır seçilen unvan. Fark = kıyaslanan − mevcut. Terfi sonradan değişse bu satırlar değişmez."
       >
         <GeriDugmesi hedef="Karşılaştırma" href="/hesaplama/karsilastirma" />
+        <ExcelDugmesi onClick={excelIndir} />
         <BirincilDugme onClick={modalAc}>Dahil Et</BirincilDugme>
       </SayfaBasligi>
 
@@ -363,6 +394,10 @@ export default function KarsilastirmaClient({
         </table>
       </div>
 
+      <div className="mt-6 flex justify-end">
+        <BirincilDugme onClick={kaydet}>Kaydet</BirincilDugme>
+      </div>
+
       <Modal open={modalAcik} onClose={() => setModalAcik(false)} title="Personel Dahil Et" size="lg">
         <div className="space-y-4">
           <p className="text-sm text-slate-600">
@@ -372,15 +407,6 @@ export default function KarsilastirmaClient({
             <div className="min-w-[220px] flex-1">
               <AramaKutusu value={ara} onChange={setAra} placeholder="Sicil, ad soyad veya unvan ara…" />
             </div>
-            <ExcelDugmesi
-              onClick={() =>
-                listeCsvIndir(
-                  'karsilastirma-personel',
-                  ['Sicil', 'Ad Soyad', 'Unvan'],
-                  filtreli.map(p => [p.sicil_no, p.ad_soyad, p.gorev_unvani || '']),
-                )
-              }
-            />
             <IkincilDugme onClick={() => hepsiniSec(true)}>Tümünü seç</IkincilDugme>
             <IkincilDugme onClick={() => hepsiniSec(false)}>Seçimi temizle</IkincilDugme>
           </div>
