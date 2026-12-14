@@ -2,8 +2,20 @@
 import type { GelistirmelerData } from '@/lib/gelistirmeler-shared'
 
 export const gelistirmelerData: GelistirmelerData = {
-  "generatedAt": "2026-12-14T18:11:27.973Z",
+  "generatedAt": "2026-12-14T18:18:37.068Z",
   "commits": [
+    {
+      "hash": "13e78e5",
+      "fullHash": "13e78e55aa2f69a59787b5323a8081a289a7bfc9",
+      "date": "2026-12-14",
+      "subject": "Karsilastirma: listede Toplam Fark; detayda Sira No ve alfabetik sira."
+    },
+    {
+      "hash": "7b1770f",
+      "fullHash": "7b1770fe86a9ad5925f0d5f50a0061a87914764b",
+      "date": "2026-12-14",
+      "subject": "Mihenk taslari: karsilastirma sira ve Excel commitini ekle."
+    },
     {
       "hash": "82a2a2f",
       "fullHash": "82a2a2f45a01f78d5fb1c5563a121ebd4ea6ccd5",
@@ -231,18 +243,6 @@ export const gelistirmelerData: GelistirmelerData = {
       "fullHash": "62e2ef566e1b88a0125d31878fd47b7b083167a2",
       "date": "2026-12-09",
       "subject": "Askerlik sürelerinde bekleyen filtreyi, tarih özetini ve işlem geçmişini düzelt."
-    },
-    {
-      "hash": "2a65af5",
-      "fullHash": "2a65af560cdf6e2cb29715bbef43b0a3276393a0",
-      "date": "2026-12-09",
-      "subject": "Yarı zamanlı AYY YG_eff (Ekim 2026+) kuralını dokümana işle."
-    },
-    {
-      "hash": "f49845f",
-      "fullHash": "f49845ff4aa6433d17051b897568c3279d6f08bb",
-      "date": "2026-12-09",
-      "subject": "Mal bildirimi kopyala destructure’da lint için void kullanımına geç."
     }
   ]
 }
