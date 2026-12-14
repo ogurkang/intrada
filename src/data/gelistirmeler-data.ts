@@ -2,8 +2,20 @@
 import type { GelistirmelerData } from '@/lib/gelistirmeler-shared'
 
 export const gelistirmelerData: GelistirmelerData = {
-  "generatedAt": "2026-12-14T18:24:06.496Z",
+  "generatedAt": "2026-12-14T18:32:50.370Z",
   "commits": [
+    {
+      "hash": "092cde3",
+      "fullHash": "092cde32c826cd6c8189c96af3a395223e193496",
+      "date": "2026-12-14",
+      "subject": "Fix karsilastirma Dahil Et: arama filtresi secimleri dusurmesin."
+    },
+    {
+      "hash": "2e2ee6b",
+      "fullHash": "2e2ee6b3bea819e8b2d77593da3d8c914a0470eb",
+      "date": "2026-12-14",
+      "subject": "Mihenk taslari: karsilastirma Excel/Kaydet commitini ekle."
+    },
     {
       "hash": "78acc51",
       "fullHash": "78acc5186fdab3fddab2840adb75140f18f3266f",
@@ -231,18 +243,6 @@ export const gelistirmelerData: GelistirmelerData = {
       "fullHash": "fcb020991842f0caf8f5d85dd96afbc27a88179d",
       "date": "2026-12-10",
       "subject": "Organizasyon şeması PDF'ini dikey şema görünümüne çevir; Bağlı BY satırını kaldır."
-    },
-    {
-      "hash": "6e09ceb",
-      "fullHash": "6e09ceb67b97d37d87e75029f892d6d5f119e969",
-      "date": "2026-12-10",
-      "subject": "Organizasyon şeması PDF indirmede Türkçe dosya adı başlık hatasını gider."
-    },
-    {
-      "hash": "02e8b0d",
-      "fullHash": "02e8b0ddec88199100eab659e050ba634a23072b",
-      "date": "2026-12-10",
-      "subject": "Geriye dönük org şeması sürümlerinde Başkan Yardımcısı sicilini kopyala."
     }
   ]
 }
