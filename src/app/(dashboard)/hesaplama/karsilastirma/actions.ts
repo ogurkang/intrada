@@ -33,23 +33,27 @@ export type KarsilastirmaSnapshot = {
 }
 
 async function yetkiVeKullanici(): Promise<
-  | { hata: string; supabase?: undefined; user?: undefined }
-  | { hata?: undefined; supabase: Awaited<ReturnType<typeof createClient>>; user: { id: string; email?: string | null } }
+  | { ok: false; hata: string }
+  | {
+      ok: true
+      supabase: Awaited<ReturnType<typeof createClient>>
+      user: { id: string; email?: string | null }
+    }
 > {
   const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) return { hata: 'Oturum gerekli.' }
+  if (!user) return { ok: false, hata: 'Oturum gerekli.' }
   const access = await getAppAccess(supabase, user.id)
-  if (isAdminLike(access)) return { supabase, user }
+  if (isAdminLike(access)) return { ok: true, supabase, user }
   if (
     access.mode === 'kullanici' &&
     kullaniciPathAllowed(PATH, access.sicilNo, access.menuIzinleri)
   ) {
-    return { supabase, user }
+    return { ok: true, supabase, user }
   }
-  return { hata: 'Bu işlem için yetkiniz yok.' }
+  return { ok: false, hata: 'Bu işlem için yetkiniz yok.' }
 }
 
 function revalidateKayit(id?: number) {
@@ -62,7 +66,7 @@ export async function karsilastirmaUnvanListesi(): Promise<{
   unvanlar?: KarsilastirmaUnvanSecenek[]
 }> {
   const gate = await yetkiVeKullanici()
-  if (gate.hata) return { hata: gate.hata }
+  if (!gate.ok) return { hata: gate.hata }
   const { supabase } = gate
 
   const { data: kazancUnvanIds } = await fetchAllPaged<{ unvan_id: number }>((from, to) =>
@@ -91,7 +95,7 @@ export async function karsilastirmaUnvanListesi(): Promise<{
 
 export async function karsilastirmaKayitOlustur(ad: string): Promise<{ hata?: string; id?: number }> {
   const gate = await yetkiVeKullanici()
-  if (gate.hata) return { hata: gate.hata }
+  if (!gate.ok) return { hata: gate.hata }
   const { supabase, user } = gate
   const adTrim = String(ad ?? '').trim()
   if (!adTrim) return { hata: 'Kayıt adı gerekli.' }
@@ -113,6 +117,7 @@ export async function karsilastirmaKayitOlustur(ad: string): Promise<{ hata?: st
     }
     return { hata: m || 'Kayıt oluşturulamadı.' }
   }
+  if (!data?.id) return { hata: 'Kayıt oluşturulamadı.' }
 
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: null,
@@ -125,7 +130,7 @@ export async function karsilastirmaKayitOlustur(ad: string): Promise<{ hata?: st
     sonraki: { ad: adTrim },
   })
 
-  revalidateKayit(data.id)
+  revalidateKayit(data.id as number)
   return { id: data.id as number }
 }
 
@@ -134,7 +139,7 @@ export async function karsilastirmaKayitAdGuncelle(
   ad: string,
 ): Promise<{ hata?: string }> {
   const gate = await yetkiVeKullanici()
-  if (gate.hata) return { hata: gate.hata }
+  if (!gate.ok) return { hata: gate.hata }
   const { supabase } = gate
   const kayitId = Number(id)
   const adTrim = String(ad ?? '').trim()
@@ -172,7 +177,7 @@ export async function karsilastirmaKayitAdGuncelle(
 /** Yalnız içi boş kayıt silinir. */
 export async function karsilastirmaKayitSil(id: number): Promise<{ hata?: string }> {
   const gate = await yetkiVeKullanici()
-  if (gate.hata) return { hata: gate.hata }
+  if (!gate.ok) return { hata: gate.hata }
   const { supabase } = gate
   const kayitId = Number(id)
   if (!Number.isFinite(kayitId) || kayitId <= 0) return { hata: 'Kayıt bulunamadı.' }
@@ -215,7 +220,7 @@ export async function karsilastirmaPersonelDahilEt(
   siciller: string[],
 ): Promise<{ hata?: string; eklenen?: number; atlanan?: string[] }> {
   const gate = await yetkiVeKullanici()
-  if (gate.hata) return { hata: gate.hata }
+  if (!gate.ok) return { hata: gate.hata }
   const { supabase } = gate
   const kid = Number(kayitId)
   if (!Number.isFinite(kid) || kid <= 0) return { hata: 'Kayıt bulunamadı.' }
@@ -302,7 +307,7 @@ export async function karsilastirmaUnvanSec(
   hedefUnvanId: number,
 ): Promise<{ hata?: string; satir?: KarsilastirmaSatir; meta?: KarsilastirmaSonucMeta }> {
   const gate = await yetkiVeKullanici()
-  if (gate.hata) return { hata: gate.hata }
+  if (!gate.ok) return { hata: gate.hata }
   const { supabase } = gate
   const kid = Number(kayitId)
   const sn = String(sicil ?? '').trim()
@@ -398,7 +403,7 @@ export async function karsilastirmaUnvanTemizle(
   sicil: string,
 ): Promise<{ hata?: string; satir?: KarsilastirmaSatir }> {
   const gate = await yetkiVeKullanici()
-  if (gate.hata) return { hata: gate.hata }
+  if (!gate.ok) return { hata: gate.hata }
   const { supabase } = gate
   const kid = Number(kayitId)
   const sn = String(sicil ?? '').trim()
@@ -446,7 +451,7 @@ export async function karsilastirmaSatirSil(
   sicil: string,
 ): Promise<{ hata?: string }> {
   const gate = await yetkiVeKullanici()
-  if (gate.hata) return { hata: gate.hata }
+  if (!gate.ok) return { hata: gate.hata }
   const { supabase } = gate
   const kid = Number(kayitId)
   const sn = String(sicil ?? '').trim()
