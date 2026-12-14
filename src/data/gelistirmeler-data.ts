@@ -2,8 +2,26 @@
 import type { GelistirmelerData } from '@/lib/gelistirmeler-shared'
 
 export const gelistirmelerData: GelistirmelerData = {
-  "generatedAt": "2026-12-14T17:38:01.224Z",
+  "generatedAt": "2026-12-14T17:55:20.396Z",
   "commits": [
+    {
+      "hash": "0a9ce26",
+      "fullHash": "0a9ce2671d8ddf122e4d6a5dac74acc77b3d7cd6",
+      "date": "2026-12-14",
+      "subject": "Karsilastirma: kayit ekledikten sonra listede kal; detaya goz ile gidilir."
+    },
+    {
+      "hash": "d06a1a6",
+      "fullHash": "d06a1a61dbc93468136ac669c4fb6302b76e69cb",
+      "date": "2026-12-14",
+      "subject": "Fix karsilastirma yetki gate: user tip daraltmasi (Vercel build)."
+    },
+    {
+      "hash": "3d95fa7",
+      "fullHash": "3d95fa76eb5d894a5b144b13c54f693b6bd1b9b8",
+      "date": "2026-12-14",
+      "subject": "Mihenk taslari: karsilastirma kalici kayit commitini listeye ekle."
+    },
     {
       "hash": "38c65a9",
       "fullHash": "38c65a9df02ef7b8b27b3d0ea8c4e5c9d0cf16b8",
@@ -225,24 +243,6 @@ export const gelistirmelerData: GelistirmelerData = {
       "fullHash": "cde2b7a8f5af719663ce30138276776cffc0b80d",
       "date": "2026-12-09",
       "subject": "Yetkilendirmede kullanılmayan memo bağımlılıklarını ve calisanVarMi’yi kaldır."
-    },
-    {
-      "hash": "959821a",
-      "fullHash": "959821ac0b0daaf1689269079899f1b03ac1bc7b",
-      "date": "2026-12-09",
-      "subject": "Login duyuru popup’ında hydration uyumsuzluğunu useSyncExternalStore ile gider."
-    },
-    {
-      "hash": "9d0ac20",
-      "fullHash": "9d0ac2031436aeb24d6751fe27bfa8784d953bc5",
-      "date": "2026-12-09",
-      "subject": "Sosyal hak detayda yukle bağımlılığını düzelt; kullanılmayan shakBasMs kaldır."
-    },
-    {
-      "hash": "b9e477f",
-      "fullHash": "b9e477f512c9a6e73b2c064cde9c25df331d17cf",
-      "date": "2026-12-09",
-      "subject": "Arazi/yevmiye puantajda seçili müdürlüğün müdürünü imzaya otomatik getir."
     }
   ]
 }
