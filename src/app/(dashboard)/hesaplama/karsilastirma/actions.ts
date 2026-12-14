@@ -18,10 +18,13 @@ async function yetkiKontrol(): Promise<{ hata?: string }> {
   if (!user) return { hata: 'Oturum gerekli.' }
   const access = await getAppAccess(supabase, user.id)
   if (isAdminLike(access)) return {}
-  if (!kullaniciPathAllowed('/hesaplama/karsilastirma', access.sicilNo, access.menuIzinleri)) {
-    return { hata: 'Bu işlem için yetkiniz yok.' }
+  if (
+    access.mode === 'kullanici' &&
+    kullaniciPathAllowed('/hesaplama/karsilastirma', access.sicilNo, access.menuIzinleri)
+  ) {
+    return {}
   }
-  return {}
+  return { hata: 'Bu işlem için yetkiniz yok.' }
 }
 
 export async function karsilastirmaPersonelListesi(): Promise<{
