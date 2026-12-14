@@ -4,7 +4,6 @@ import { createClient } from '@/lib/supabase/server'
 import { getAppAccess, isAdminLike } from '@/lib/app-access'
 import { kullaniciPathAllowed } from '@/lib/menu-yetki'
 import { listMemurPersonelForMal, type PersonelSecenek } from '@/lib/bildirim-personel'
-import { yukleTerfiEttirKaynakVeKazanc } from '@/lib/terfi-ettir-data'
 import {
   karsilastirmaDonemMeta,
   karsilastirmaMevcutSatir,
@@ -13,6 +12,10 @@ import {
   type KarsilastirmaSonucMeta,
   type KarsilastirmaUnvanSecenek,
 } from '@/lib/hesaplama-karsilastirma'
+import {
+  yukleKarsilastirmaKazancBaglam,
+  yukleKarsilastirmaSicilKaynaklari,
+} from '@/lib/hesaplama-karsilastirma-yukle'
 import { fetchAllPaged } from '@/lib/supabase-sayfala'
 
 async function yetkiKontrol(): Promise<{ hata?: string }> {
@@ -30,15 +33,6 @@ async function yetkiKontrol(): Promise<{ hata?: string }> {
     return {}
   }
   return { hata: 'Bu işlem için yetkiniz yok.' }
-}
-
-function kaynakSec(
-  kaynaklar: Awaited<ReturnType<typeof yukleTerfiEttirKaynakVeKazanc>>['kaynaklar'],
-  sicil: string,
-) {
-  const list = kaynaklar.filter(k => k.sicil_no === sicil)
-  if (!list.length) return null
-  return list.find(k => k.kadro_rolu !== 'Vekil' && !k.vekil_mudur_fark_mi) ?? list[0] ?? null
 }
 
 export async function karsilastirmaUnvanListesi(): Promise<{
@@ -85,13 +79,13 @@ export async function karsilastirmaPersonelDahilEt(siciller: string[]): Promise<
   if (!secilen.length) return { hata: 'En az bir personel seçin.' }
 
   const supabase = await createClient()
-  const { kaynaklar } = await yukleTerfiEttirKaynakVeKazanc(supabase)
+  const kaynakMap = await yukleKarsilastirmaSicilKaynaklari(supabase, secilen)
   const meta = karsilastirmaDonemMeta()
   const satirlar: KarsilastirmaSatir[] = []
   const bulunamayan: string[] = []
 
   for (const sicil of secilen) {
-    const k = kaynakSec(kaynaklar, sicil)
+    const k = kaynakMap.get(sicil)
     if (!k) {
       bulunamayan.push(sicil)
       continue
@@ -119,8 +113,9 @@ export async function karsilastirmaUnvanSec(
   if (!Number.isFinite(uid) || uid <= 0) return { hata: 'Kıyas unvanı seçin.' }
 
   const supabase = await createClient()
-  const [{ kaynaklar, kazancLookup, teknisyenEkGosterge }, unvanRes] = await Promise.all([
-    yukleTerfiEttirKaynakVeKazanc(supabase),
+  const [kaynakMap, baglam, unvanRes] = await Promise.all([
+    yukleKarsilastirmaSicilKaynaklari(supabase, [sn]),
+    yukleKarsilastirmaKazancBaglam(supabase),
     supabase
       .from('tanim_unvan')
       .select('id, unvan_adi, sinif_adi, destek_yardimci_birim')
@@ -128,9 +123,18 @@ export async function karsilastirmaUnvanSec(
       .maybeSingle(),
   ])
 
-  const kaynak = kaynakSec(kaynaklar, sn)
+  const kaynak = kaynakMap.get(sn)
   if (!kaynak) return { hata: 'Personel için terfi/kazanç kaydı bulunamadı.' }
   if (!unvanRes.data) return { hata: 'Unvan bulunamadı.' }
+
+  // Kendi unvan sınıf / destek bayrağını baglamdan tamamla
+  if (kaynak.unvan_id) {
+    const kendi = baglam.unvanlar.find(u => u.id === kaynak.unvan_id)
+    if (kendi) {
+      kaynak.unvan_sinif = kendi.sinif_adi
+      kaynak.destek_yardimci_birim = kendi.destek_yardimci_birim === true
+    }
+  }
 
   const hedef: KarsilastirmaUnvanSecenek = {
     id: unvanRes.data.id,
@@ -143,8 +147,8 @@ export async function karsilastirmaUnvanSec(
   const satir = karsilastirmaUnvanIleHesapla({
     kaynak,
     hedef,
-    kazancLookup,
-    baglam: teknisyenEkGosterge,
+    kazancLookup: baglam.lookup,
+    baglam: baglam.baglam,
   })
   return { satir, meta: karsilastirmaDonemMeta() }
 }
