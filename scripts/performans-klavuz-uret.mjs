@@ -169,21 +169,30 @@ function ekran(ctx, file, caption) {
   }
 
   const maxW = CONTENT_W
-  const maxH = 280
-  // Ölçü: pdfkit image fit
-  ensureSpace(ctx, maxH + 40)
-  const imgY = ctx.y
+  const maxH = 260
+  const captionH = 28
+  let img
   try {
-    ctx.doc.image(full, MARGIN, imgY, { fit: [maxW, maxH], align: 'center' })
-    ctx.y = ctx.doc.y + 6
+    img = ctx.doc.openImage(full)
   } catch {
     note(ctx, `(Görsel okunamadı: ${file})`)
     return
   }
-  ensureSpace(ctx, 24)
+
+  const scale = Math.min(maxW / img.width, maxH / img.height, 1)
+  const w = Math.max(1, img.width * scale)
+  const h = Math.max(1, img.height * scale)
+  const x = MARGIN + (CONTENT_W - w) / 2
+
+  // Görsel + alt yazı için yer yoksa yeni sayfa; cursor'u görsel yüksekliğine göre elle ilerlet
+  ensureSpace(ctx, h + captionH + 16)
+  const imgY = ctx.y
+  ctx.doc.image(img, x, imgY, { width: w, height: h })
+  ctx.y = imgY + h + 8
+
   ctx.doc.font(FONT_OBLIQUE).fontSize(9).fillColor('#475569')
-  ctx.doc.text(label, MARGIN, ctx.y, { width: CONTENT_W, align: 'center' })
-  ctx.y = ctx.doc.y + 14
+  ctx.doc.text(label, MARGIN, ctx.y, { width: CONTENT_W, align: 'center', lineBreak: false })
+  ctx.y += captionH
 }
 
 function yazKapak(doc, baslik, alt) {
