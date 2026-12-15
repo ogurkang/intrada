@@ -20,8 +20,10 @@ export function raporExcelStandartResponse(input: RaporExcelStandartGirdi) {
     ? input.downloadFileName
     : `${input.downloadFileName.replace(/\.csv$/i, '')}.xlsx`
   const encodedFilename = encodeURIComponent(downloadFileName)
+  // NextResponse BodyInit: Buffer yerine Uint8Array
+  const body = new Uint8Array(buf)
 
-  return new NextResponse(buf, {
+  return new NextResponse(body, {
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename="${downloadFileName}"; filename*=UTF-8''${encodedFilename}`,
