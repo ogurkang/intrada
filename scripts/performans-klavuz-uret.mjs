@@ -43,15 +43,13 @@ const ORNEK_BBY_MUDURLER = [
   'Bahattin Çakar',
   'Yadigar Ekerbiçer',
 ]
-/** İKEM personel örnekleri */
+/** İKEM personel örnekleri (kılavuz metni; görseller gerçek ekrandan) */
 const ORNEK_IKEM_PERSONEL = [
-  'Osman Gürkan Gürtemel',
   'Pınar Hergün',
   'Gülten Konuk Ayar',
   'Selma Kuşcan',
   'Vildan Yıldız',
   'Cemil Büyüktaş',
-  'Burak Onurcan Otlaca',
 ]
 
 function tarihTr() {
@@ -203,67 +201,16 @@ async function spliceBand(input, bandTop, bandBot) {
   return base.composite(comps).png().toBuffer()
 }
 
-function svgOverlay({ width, height, sideEnd, rol, listRows, formSubject, maskHeader }) {
-  const emailX = Math.max(sideEnd + 40, width - 320)
-  const parts = []
-  if (maskHeader) {
-    const email =
-      rol === ORNEK_BASKAN ? ORNEK_BASKAN_EPOSTA : rol === ORNEK_BBY ? ORNEK_BBY_EPOSTA : ORNEK_MUDUR_EPOSTA
-    parts.push(
-      `<rect x="${emailX}" y="2" width="${width - emailX - 4}" height="40" fill="#ffffff"/>`,
-      `<text x="${width - 16}" y="28" text-anchor="end" font-family="Arial, sans-serif" font-size="12" fill="#64748b">${escapeXml(email)}</text>`,
-    )
-    if (sideEnd > 40) {
-      parts.push(
-        `<rect x="${sideEnd + 8}" y="2" width="${Math.min(440, emailX - sideEnd - 16)}" height="40" fill="#ffffff"/>`,
-        `<text x="${sideEnd + 16}" y="28" font-family="Arial, sans-serif" font-size="14" fill="#0f172a">Sayın ${escapeXml(rol)}, Hoşgeldiniz.</text>`,
-      )
-    }
-  }
-  if (formSubject) {
-    const fw = Math.min(620, width - sideEnd - 40)
-    parts.push(
-      `<rect x="${sideEnd + 8}" y="${formSubject.y}" width="${fw}" height="${formSubject.h}" fill="#ffffff"/>`,
-      `<text x="${sideEnd + 18}" y="${formSubject.y + 28}" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a">${escapeXml(formSubject.text)}</text>`,
-      `<text x="${sideEnd + 18}" y="${formSubject.y + 52}" font-family="Arial, sans-serif" font-size="13" fill="#64748b">${escapeXml(formSubject.sub || '')}</text>`,
-    )
-  }
-  if (listRows) {
-    const { xSicil, wSicil, xAd, wAd, y0, rowH, count, labels, coverH } = listRows
-    parts.push(
-      `<rect x="${xSicil}" y="${y0}" width="${wSicil}" height="${coverH}" fill="#ffffff"/>`,
-      `<rect x="${xAd}" y="${y0}" width="${wAd}" height="${coverH}" fill="#ffffff"/>`,
-    )
-    for (let i = 0; i < count; i++) {
-      const y = y0 + 8 + i * rowH
-      if (y > y0 + coverH - 12) break
-      parts.push(
-        `<text x="${xSicil + 8}" y="${y + 18}" font-family="Arial, sans-serif" font-size="13" fill="#0f172a">P${String(i + 1).padStart(2, '0')}</text>`,
-        `<text x="${xAd + 8}" y="${y + 18}" font-family="Arial, sans-serif" font-size="13" fill="#0f172a">${escapeXml(labels[i] || `Personel ${i + 1}`)}</text>`,
-      )
-    }
-  }
-  // Sağ alt yüzen avatar / hayalet göstergesi
-  parts.push(
-    `<circle cx="${width - 36}" cy="${height - 36}" r="32" fill="#ffffff"/>`,
-  )
-  // Sol alt kenar çubuğu profil rozeti (hayalet / oturum göstergesi)
-  if (sideEnd > 80) {
-    parts.push(
-      `<rect x="0" y="${height - 70}" width="${sideEnd}" height="70" fill="#0f172a"/>`,
-      `<text x="16" y="${height - 28}" font-family="Arial, sans-serif" font-size="10" fill="#94a3b8">Supabase + Vercel</text>`,
-    )
-  }
-  // Okunaklı «Örnektir» filigranı
+/** Yalnızca «Örnektir» filigranı — isim/mail/unvan gizlenmez. */
+function svgFiligran(width, height) {
   const cx = Math.round(width / 2)
   const cy = Math.round(height / 2)
-  parts.push(
-    `<g transform="translate(${cx},${cy}) rotate(-28)">`,
-    `<text text-anchor="middle" font-family="Arial, sans-serif" font-size="${Math.max(42, Math.round(width / 14))}" font-weight="700" fill="rgba(185,28,28,0.22)" letter-spacing="4">Örnektir</text>`,
-    `</g>`,
-  )
+  const fontSize = Math.max(42, Math.round(width / 14))
   return Buffer.from(
-    `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`,
+    `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">` +
+      `<g transform="translate(${cx},${cy}) rotate(-28)">` +
+      `<text text-anchor="middle" font-family="Arial, sans-serif" font-size="${fontSize}" font-weight="700" fill="rgba(185,28,28,0.22)" letter-spacing="4">Örnektir</text>` +
+      `</g></svg>`,
   )
 }
 
@@ -326,66 +273,21 @@ async function sanitizeEkran(file) {
   const outPath = path.join(anonDir, outName)
 
   let buf = await sharp(raw).ensureAlpha().png().toBuffer()
-  let meta = await sharp(buf).metadata()
   let { data, info } = await sharp(buf).raw().ensureAlpha().toBuffer({ resolveWithObject: true })
   let sideEnd = sideEndBul(data, info.width, info.height, info.channels)
   const bands = uyariBantlari(data, info.width, info.height, info.channels, sideEnd)
-  // Üstteki uyarı bandını (hayalet / yönetici erişimi) çıkar
+  // Üstteki hayalet / yönetici uyarı bandını çıkar (içerik isimleri durur)
   if (bands.length) {
     const [top, bot] = bands[0]
     if (top < info.height * 0.55) {
       buf = await spliceBand(buf, top, bot)
       ;({ data, info } = await sharp(buf).raw().ensureAlpha().toBuffer({ resolveWithObject: true }))
       sideEnd = sideEndBul(data, info.width, info.height, info.channels)
-      meta = await sharp(buf).metadata()
     }
   }
 
-  const rol = rolEtiketi(file)
-  const width = meta.width
-  const height = meta.height
-  let listRows = null
-  let formSubject = null
-  const maskHeader = sideEnd > 40 || width > 1100
-
-  if (listeTipi(file) && sideEnd > 40) {
-    const mudurListe =
-      file.includes('bby') || file.includes('mudur-listesi') || file.includes('bb-liste') || file.startsWith('08-')
-    const labels = mudurListe ? ORNEK_BBY_MUDURLER : ORNEK_IKEM_PERSONEL
-    const y0 = tabloGovdeY(data, info.width, info.height, info.channels, sideEnd)
-    listRows = {
-      xSicil: sideEnd + 52,
-      wSicil: 72,
-      xAd: sideEnd + 128,
-      wAd: mudurListe ? 200 : 200,
-      y0,
-      rowH: 44,
-      count: Math.min(6, Math.max(3, Math.floor((height - y0 - 10) / 44))),
-      coverH: Math.max(80, height - y0 - 6),
-      labels,
-    }
-  }
-
-  if ((file.includes('form-ust') || file.includes('cift-sutun')) && sideEnd > 40) {
-    const y = formBaslikY(data, info.width, info.height, info.channels, sideEnd)
-    const subject =
-      file.includes('2amir') || file.includes('bb-2amir') || file.includes('cift-sutun')
-        ? { text: `${ORNEK_MUDUR}`, sub: `2026 · Yönetici · 2. amir · ${ORNEK_MUDURLUK}` }
-        : file.includes('bby')
-          ? { text: ORNEK_MUDUR, sub: `2026 · Yönetici · 1. amir · ${ORNEK_MUDURLUK}` }
-          : { text: ORNEK_MUDUR, sub: `2026 · Yönetici · 1. amir · ${ORNEK_MUDURLUK}` }
-    formSubject = { y, h: 64, ...subject }
-  }
-
-  const overlay = svgOverlay({
-    width,
-    height,
-    sideEnd: Math.max(sideEnd, 0),
-    rol,
-    listRows,
-    formSubject,
-    maskHeader,
-  })
+  const meta = await sharp(buf).metadata()
+  const overlay = svgFiligran(meta.width, meta.height)
 
   await sharp(buf)
     .composite([{ input: overlay, top: 0, left: 0 }])

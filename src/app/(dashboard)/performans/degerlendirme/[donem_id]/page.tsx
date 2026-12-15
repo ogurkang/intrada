@@ -46,6 +46,7 @@ import {
 } from '@/lib/performans-amir-erisim'
 import { baskanYardimcisiBirimindeMi, performansAmirEsle, type OrgBirimSatir } from '@/lib/performans-amir'
 import { performansBaskanYardimcisiUnvaniMi } from '@/lib/performans-unvan'
+import { performansDegerlendirmeHaricSicilMi } from '@/lib/performans-degerlendirme-haric'
 import {
   performansUcAyKuraliYukle,
   performansUcAyListedeMi,
@@ -187,6 +188,8 @@ export default async function PerformansDonemDashboardPage({
   }
 
   const liste: PerformansDegOzet[] = (rows ?? []).flatMap((r: DegRow) => {
+    if (performansDegerlendirmeHaricSicilMi(r.sicil_no)) return []
+
     const kadroMemur = kadroIndeks.get(r.sicil_no)
     const kadroTam = kadroTamMap.get(r.sicil_no)
 

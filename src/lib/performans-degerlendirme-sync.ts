@@ -13,6 +13,7 @@ import {
   performansMudurlukCoz,
   tumAktifKadroHareketleriYukle,
 } from '@/lib/performans-kadro'
+import { performansDegerlendirmeHaricSicilMi } from '@/lib/performans-degerlendirme-haric'
 import { performansKriterKodlari, type PerformansFormTipi } from '@/lib/performans'
 import { tryCreateServiceRoleClient } from '@/lib/supabase/service-role'
 
@@ -93,6 +94,7 @@ export async function performansDonemKayitlariSenkronize(
 
   for (const [sicil, k] of performansKadroSatirlariIndeksi(kadrolar)) {
     if (mevcutSet.has(sicil)) continue
+    if (performansDegerlendirmeHaricSicilMi(sicil)) continue
 
     const mudurlukAdi = performansMudurlukCoz(k, mudurlukByNorm)
     const unvan = performansPersonelEtkinUnvan(sicil, mudurlukAdi, kadrolar, mudurlukByNorm)
