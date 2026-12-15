@@ -72,6 +72,8 @@ export async function grupYenidenAdlandir(id: number, ad: string, aciklama?: str
   return { ok: true, id }
 }
 
+const FIRMA_UYE_AYAR = (grupId: number) => `sms_grup_uye_firma:${grupId}`
+
 export async function grupSil(id: number): Promise<GrupActionSonuc> {
   const ctx = await yetkiKontrol()
   if ('hata' in ctx) return { hata: ctx.hata }
@@ -80,6 +82,8 @@ export async function grupSil(id: number): Promise<GrupActionSonuc> {
   const { data: mevcut } = await supabase.from('iletisim_sms_grup').select('ad').eq('id', id).maybeSingle()
   const { error } = await supabase.from('iletisim_sms_grup').delete().eq('id', id)
   if (error) return { hata: error.message }
+
+  await supabase.from('uygulama_ayar').delete().eq('anahtar', FIRMA_UYE_AYAR(id))
 
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: null,
@@ -103,18 +107,34 @@ export async function grupUyeleriKaydet(id: number, sicilNolar: string[]): Promi
 
   const aday = [...new Set((sicilNolar ?? []).map(s => String(s).trim()).filter(Boolean))]
 
-  // Geçersiz sicilleri ele (FK patlamasın diye); önce hepsini silip sonra insert etmek
-  // insert hata verirse grubu boş bırakıyordu.
-  let temiz = aday
+  // Belediye (calisan) + ADABEL (firma_calisanlar). Eski kod yalnızca calisan
+  // doğruladığı için SAĞLIK TARAMASI gibi gruplar 0 kişi olarak «kaydediliyordu».
+  const calisanSet = new Set<string>()
+  const firmaSet = new Set<string>()
   if (aday.length) {
-    const gecerli = new Set<string>()
     for (let i = 0; i < aday.length; i += 200) {
       const chunk = aday.slice(i, i + 200)
-      const { data } = await supabase.from('calisan').select('sicil_no').in('sicil_no', chunk)
-      for (const c of data ?? []) gecerli.add(String(c.sicil_no))
+      const [{ data: cal }, { data: firma }] = await Promise.all([
+        supabase.from('calisan').select('sicil_no').in('sicil_no', chunk),
+        supabase.from('firma_calisanlar').select('sicil_no').in('sicil_no', chunk),
+      ])
+      for (const c of cal ?? []) calisanSet.add(String(c.sicil_no))
+      for (const f of firma ?? []) {
+        const s = String(f.sicil_no ?? '').trim()
+        if (s) firmaSet.add(s)
+      }
     }
-    temiz = aday.filter(s => gecerli.has(s))
   }
+
+  const temiz = aday.filter(s => calisanSet.has(s) || firmaSet.has(s))
+  if (aday.length && temiz.length === 0) {
+    return { hata: 'Seçilen personelin hiçbiri kayıtlı sicil olarak bulunamadı.' }
+  }
+
+  // Tablo FK hâlâ calisan'a bağlı olabilir → belediye üyeleri tabloda,
+  // yalnızca ADABEL olanlar uygulama_ayar yedek anahtarında tutulur.
+  const tabloHedef = temiz.filter(s => calisanSet.has(s))
+  const firmaHedef = temiz.filter(s => !calisanSet.has(s) && firmaSet.has(s))
 
   const { data: mevcutRaw, error: mevcutErr } = await supabase
     .from('iletisim_sms_grup_uye')
@@ -123,9 +143,9 @@ export async function grupUyeleriKaydet(id: number, sicilNolar: string[]): Promi
   if (mevcutErr) return { hata: mevcutErr.message }
 
   const mevcut = new Set((mevcutRaw ?? []).map(r => String(r.sicil_no)))
-  const hedef = new Set(temiz)
-  const eklenecek = temiz.filter(s => !mevcut.has(s))
-  const silinecek = [...mevcut].filter(s => !hedef.has(s))
+  const tabloSet = new Set(tabloHedef)
+  const eklenecek = tabloHedef.filter(s => !mevcut.has(s))
+  const silinecek = [...mevcut].filter(s => !tabloSet.has(s))
 
   if (silinecek.length) {
     const { error: silErr } = await supabase
@@ -137,10 +157,33 @@ export async function grupUyeleriKaydet(id: number, sicilNolar: string[]): Promi
   }
 
   if (eklenecek.length) {
+    // Önce toplu dene; FK/partial hata olursa tek tek (firma sızmışsa)
     const { error: ekleErr } = await supabase
       .from('iletisim_sms_grup_uye')
       .insert(eklenecek.map(s => ({ grup_id: id, sicil_no: s })))
-    if (ekleErr) return { hata: ekleErr.message }
+    if (ekleErr) {
+      for (const s of eklenecek) {
+        const { error: tekErr } = await supabase
+          .from('iletisim_sms_grup_uye')
+          .insert({ grup_id: id, sicil_no: s })
+        if (tekErr) {
+          // FK: calisan'da yok → firma yedeğine taşı
+          if (!firmaHedef.includes(s)) firmaHedef.push(s)
+        }
+      }
+    }
+  }
+
+  // ADABEL (ve FK'ya takılan) üyeler
+  const ayarKey = FIRMA_UYE_AYAR(id)
+  if (firmaHedef.length) {
+    const { error: ayarErr } = await supabase.from('uygulama_ayar').upsert(
+      { anahtar: ayarKey, deger: JSON.stringify(firmaHedef) },
+      { onConflict: 'anahtar' },
+    )
+    if (ayarErr) return { hata: ayarErr.message }
+  } else {
+    await supabase.from('uygulama_ayar').delete().eq('anahtar', ayarKey)
   }
 
   await writePersonelAuditLogSafe(supabase, {
@@ -151,7 +194,7 @@ export async function grupUyeleriKaydet(id: number, sicilNolar: string[]): Promi
     ref_table: 'iletisim_sms_grup',
     ref_id: String(id),
     onceki: { uye_sayisi: mevcut.size },
-    sonraki: { uye_sayisi: temiz.length },
+    sonraki: { uye_sayisi: temiz.length, belediye: tabloHedef.length, adabel: firmaHedef.length },
   })
 
   revalidatePath(SAYFA)

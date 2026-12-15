@@ -108,7 +108,8 @@ export default async function DashboardPage() {
     fetchAllFirmaCalisanlar<{ ayrilis_tarihi: string | null }>(supabase, 'ayrilis_tarihi'),
   ])
 
-  // 7b) Görev bitiş hatırlatıcıları: gorev_turu_bitis_tarihi veya engelli_bitis bugün+15 gün içinde
+  // 7b) Görev bitiş hatırlatıcıları: bugün+15 gün içinde + süresi geçmiş Aylıksız İzin
+  // (İşe Döndü düğmesi bugünden sonra da kalsın)
   type HatirlaticiRow = {
     sicil_no: string; ad_soyad: string | null
     gorev_turu: string | null; gorev_turu_bitis_tarihi: string | null
@@ -118,10 +119,9 @@ export default async function DashboardPage() {
   hatirlaticiGun.setDate(hatirlaticiGun.getDate() + 15)
   const hatirlaticiSon = hatirlaticiGun.toISOString().split('T')[0]
 
-  // İki ayrı sorgu: gorev bitiş ve engelli bitiş — sonra JS'te filtrele
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = supabase as any
-  const [gorevBitisResult, engeliBitisResult] = await Promise.all([
+  const [gorevBitisResult, engeliBitisResult, ayliksizGecikmisResult] = await Promise.all([
     sb.from('calisan')
       .select('sicil_no, ad_soyad, gorev_turu, gorev_turu_bitis_tarihi, engelli_bitis')
       .not('gorev_turu_bitis_tarihi', 'is', null)
@@ -132,15 +132,23 @@ export default async function DashboardPage() {
       .not('engelli_bitis', 'is', null)
       .gte('engelli_bitis', bugun)
       .lte('engelli_bitis', hatirlaticiSon),
+    // Bitiş geçmiş ama hâlâ Aylıksız İzin — İşe Döndü bekliyor
+    sb.from('calisan')
+      .select('sicil_no, ad_soyad, gorev_turu, gorev_turu_bitis_tarihi, engelli_bitis')
+      .eq('gorev_turu', 'Aylıksız İzin')
+      .not('gorev_turu_bitis_tarihi', 'is', null)
+      .lt('gorev_turu_bitis_tarihi', bugun),
   ])
 
-  // Dedup by sicil_no — birleştir
   const hatirlaticiMap = new Map<string, HatirlaticiRow>()
-  for (const r of [...(gorevBitisResult.data ?? []), ...(engeliBitisResult.data ?? [])]) {
+  for (const r of [
+    ...(gorevBitisResult.data ?? []),
+    ...(engeliBitisResult.data ?? []),
+    ...(ayliksizGecikmisResult.data ?? []),
+  ]) {
     const key = r.sicil_no
     if (!hatirlaticiMap.has(key)) hatirlaticiMap.set(key, r)
     else {
-      // Birleştir: her iki bitiş tarihini de koru
       const cur = hatirlaticiMap.get(key)!
       if (!cur.gorev_turu_bitis_tarihi) cur.gorev_turu_bitis_tarihi = r.gorev_turu_bitis_tarihi
       if (!cur.engelli_bitis) cur.engelli_bitis = r.engelli_bitis
@@ -155,7 +163,8 @@ export default async function DashboardPage() {
     if (r.gorev_turu_bitis_tarihi) {
       const bitisMs = new Date(r.gorev_turu_bitis_tarihi).getTime()
       const kalanGun = Math.round((bitisMs - bugunMs) / 86_400_000)
-      if (kalanGun >= 0 && kalanGun <= 15) {
+      const ayliksizGecikmis = r.gorev_turu === 'Aylıksız İzin' && kalanGun < 0
+      if ((kalanGun >= 0 && kalanGun <= 15) || ayliksizGecikmis) {
         gorevHatirlaticilar.push({
           sicil_no: r.sicil_no,
           ad_soyad: r.ad_soyad ?? r.sicil_no,

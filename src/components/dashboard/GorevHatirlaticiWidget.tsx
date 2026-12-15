@@ -42,11 +42,13 @@ export default function GorevHatirlaticiWidget({ items }: Props) {
         <div className="divide-y divide-slate-100">
           {items.map((item, i) => {
             const renk =
-              item.kalan_gun <= 3
+              item.kalan_gun <= 0
                 ? 'text-red-600 bg-red-50'
-                : item.kalan_gun <= 7
-                  ? 'text-orange-600 bg-orange-50'
-                  : 'text-amber-600 bg-amber-50'
+                : item.kalan_gun <= 3
+                  ? 'text-red-600 bg-red-50'
+                  : item.kalan_gun <= 7
+                    ? 'text-orange-600 bg-orange-50'
+                    : 'text-amber-600 bg-amber-50'
 
             return (
               <div
@@ -71,18 +73,19 @@ export default function GorevHatirlaticiWidget({ items }: Props) {
                     <span className="text-xs text-slate-500">{tarihFormatla(item.bitis_tarihi)}</span>
                   </div>
                 </div>
-                {item.kalan_gun === 0 &&
-                item.bitis_turu === 'gorev' &&
-                item.gorev_turu === 'Aylıksız İzin' ? (
+                {item.bitis_turu === 'gorev' &&
+                item.gorev_turu === 'Aylıksız İzin' &&
+                item.kalan_gun <= 0 ? (
                   <Link
                     href={`/bildirim/gorevlendirme/${encodeURIComponent(item.sicil_no)}`}
                     className="text-xs font-semibold px-3 py-1.5 rounded-lg shrink-0 bg-amber-600 text-white hover:bg-amber-700 transition-colors"
+                    title={item.kalan_gun < 0 ? `Bitiş ${Math.abs(item.kalan_gun)} gün geçti` : 'Bugün'}
                   >
                     İşe Döndü
                   </Link>
                 ) : (
                   <span className={`text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 ${renk}`}>
-                    {item.kalan_gun === 0 ? 'Bugün' : `${item.kalan_gun} gün`}
+                    {item.kalan_gun === 0 ? 'Bugün' : item.kalan_gun < 0 ? `${Math.abs(item.kalan_gun)} gün geçti` : `${item.kalan_gun} gün`}
                   </span>
                 )}
               </div>

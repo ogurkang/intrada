@@ -27,13 +27,27 @@ export default function SmsGrupListeClient({ gruplar, personeller, sablonlar, or
   const personelById = useMemo(() => new Map(personeller.map(p => [p.sicil_no, p])), [personeller])
   const seciliGrup = useMemo(() => gruplar.find(g => g.id === seciliGrupId) ?? null, [gruplar, seciliGrupId])
 
-  const gecerliUyeler = useMemo(() => {
-    if (!seciliGrup) return [] as string[]
-    return seciliGrup.uyeler
-      .map(s => personelById.get(s))
-      .filter((p): p is SmsPersonelSatir => !!p && p.telefon_gecerli)
-      .map(p => p.sicil_no)
+  const grupUyeSatirlari = useMemo(() => {
+    if (!seciliGrup) return [] as SmsPersonelSatir[]
+    return seciliGrup.uyeler.map(s => {
+      const p = personelById.get(s)
+      if (p) return p
+      return {
+        sicil_no: s,
+        ad_soyad: `Sicil ${s}`,
+        mudurluk: '',
+        telefon: '',
+        telefon_gecerli: false,
+        dogum_tarihi: null,
+        statu: '',
+      } satisfies SmsPersonelSatir
+    })
   }, [seciliGrup, personelById])
+
+  const gecerliUyeler = useMemo(
+    () => grupUyeSatirlari.filter(p => p.telefon_gecerli).map(p => p.sicil_no),
+    [grupUyeSatirlari],
+  )
 
   function olustur() {
     const ad = yeniAd.trim()
@@ -134,6 +148,22 @@ export default function SmsGrupListeClient({ gruplar, personeller, sablonlar, or
               <p className="text-xs text-slate-500">
                 <strong>{seciliGrup.ad}</strong> · {seciliGrup.uyeler.length} üye · {gecerliUyeler.length} geçerli numara
               </p>
+              {grupUyeSatirlari.length > 0 ? (
+                <div className="max-h-40 overflow-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
+                  {grupUyeSatirlari.map(p => (
+                    <div key={p.sicil_no} className="px-3 py-1.5 text-sm text-slate-700 flex justify-between gap-2">
+                      <span className="truncate">
+                        {p.ad_soyad} <span className="text-slate-400">({p.sicil_no})</span>
+                      </span>
+                      {!p.telefon_gecerli && <span className="text-xs text-red-500 shrink-0">telefon yok</span>}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
+                  Bu grupta henüz personel yok. Detay ekranından üye ekleyip kaydedin.
+                </p>
+              )}
               <SmsMesajGonderKutusu
                 key={seciliGrup.id}
                 sablonlar={sablonlar}

@@ -25,11 +25,34 @@ const PAGE_H = 841.89
 const CONTENT_W = PAGE_W - MARGIN * 2
 
 const IKEM_ADI = 'İnsan Kaynakları ve Eğitim Müdürlüğü'
-/** Kılavuz örnekleri (görsellerde / metinde) */
+/** Kılavuz örnekleri — gerçek personel (Örnektir filigranı ile) */
 const ORNEK_MUDURLUK = 'İnsan Kaynakları ve Eğitim Müdürlüğü'
 const ORNEK_MUDUR = 'Osman Gürkan Gürtemel'
+const ORNEK_MUDUR_EPOSTA = 'gurkan.gurtemel@adapazari.bel.tr'
 const ORNEK_BBY = 'Hilmi Kızılcık'
+const ORNEK_BBY_EPOSTA = 'hilmi_kizilcik@hotmail.com'
 const ORNEK_BASKAN = 'Mutlu Işıksu'
+const ORNEK_BASKAN_EPOSTA = 'mutluisiksu@gmail.com'
+/** Hilmi Kızılcık’a bağlı müdürler (organizasyon şeması) */
+const ORNEK_BBY_MUDURLER = [
+  'Osman Gürkan Gürtemel',
+  'Yusuf Gümüş',
+  'Osman Nuri Eker',
+  'Sıtkı Meyvalı',
+  'Emine Yiğit',
+  'Bahattin Çakar',
+  'Yadigar Ekerbiçer',
+]
+/** İKEM personel örnekleri */
+const ORNEK_IKEM_PERSONEL = [
+  'Osman Gürkan Gürtemel',
+  'Pınar Hergün',
+  'Gülten Konuk Ayar',
+  'Selma Kuşcan',
+  'Vildan Yıldız',
+  'Cemil Büyüktaş',
+  'Burak Onurcan Otlaca',
+]
 
 function tarihTr() {
   return new Date().toLocaleDateString('tr-TR', {
@@ -184,9 +207,11 @@ function svgOverlay({ width, height, sideEnd, rol, listRows, formSubject, maskHe
   const emailX = Math.max(sideEnd + 40, width - 320)
   const parts = []
   if (maskHeader) {
+    const email =
+      rol === ORNEK_BASKAN ? ORNEK_BASKAN_EPOSTA : rol === ORNEK_BBY ? ORNEK_BBY_EPOSTA : ORNEK_MUDUR_EPOSTA
     parts.push(
       `<rect x="${emailX}" y="2" width="${width - emailX - 4}" height="40" fill="#ffffff"/>`,
-      `<text x="${width - 16}" y="28" text-anchor="end" font-family="Arial, sans-serif" font-size="12" fill="#64748b">ornek@belediye.bel.tr</text>`,
+      `<text x="${width - 16}" y="28" text-anchor="end" font-family="Arial, sans-serif" font-size="12" fill="#64748b">${escapeXml(email)}</text>`,
     )
     if (sideEnd > 40) {
       parts.push(
@@ -326,9 +351,7 @@ async function sanitizeEkran(file) {
   if (listeTipi(file) && sideEnd > 40) {
     const mudurListe =
       file.includes('bby') || file.includes('mudur-listesi') || file.includes('bb-liste') || file.startsWith('08-')
-    const labels = mudurListe
-      ? [ORNEK_MUDUR, 'Ayşe Yılmaz', 'Mehmet Demir', 'Zeynep Kaya', 'Ali Çelik', 'Fatma Arslan']
-      : ['Personel A', 'Personel B', 'Personel C', 'Personel D', 'Personel E', 'Personel F']
+    const labels = mudurListe ? ORNEK_BBY_MUDURLER : ORNEK_IKEM_PERSONEL
     const y0 = tabloGovdeY(data, info.width, info.height, info.channels, sideEnd)
     listRows = {
       xSicil: sideEnd + 52,

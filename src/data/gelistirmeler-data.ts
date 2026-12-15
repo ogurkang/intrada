@@ -2,8 +2,68 @@
 import type { GelistirmelerData } from '@/lib/gelistirmeler-shared'
 
 export const gelistirmelerData: GelistirmelerData = {
-  "generatedAt": "2026-12-15T04:52:00.717Z",
+  "generatedAt": "2026-12-15T14:33:07.082Z",
   "commits": [
+    {
+      "hash": "d843ce4",
+      "fullHash": "d843ce48f426667ae3c09a9d0c818a9a701e49b4",
+      "date": "2026-12-15",
+      "subject": "Performans kılavuz PDF: görsel sonrası imleci elle ilerlet, metin ust uste binmesin."
+    },
+    {
+      "hash": "bfccb3e",
+      "fullHash": "bfccb3ed2da9d05bb238bb763ee42b9c85f56d1f",
+      "date": "2026-12-15",
+      "subject": "Tanımlar: Müdürlük Birimleri sayfası (liste, coklu ekle, duzenle, goruntule)."
+    },
+    {
+      "hash": "e66498c",
+      "fullHash": "e66498c4f940afc4ec60f4ecbed27740289e7cc9",
+      "date": "2026-12-15",
+      "subject": "Fix: rapor Excel NextResponse body icin Uint8Array kullan."
+    },
+    {
+      "hash": "2de5cf0",
+      "fullHash": "2de5cf0e45bbfb1157b22232468a6118adb05df7",
+      "date": "2026-12-15",
+      "subject": "Liste Excel: CSV yerine Rapor Yonetimi standartinda gercek xlsx."
+    },
+    {
+      "hash": "6b1bbd8",
+      "fullHash": "6b1bbd8ddef122ad9f9297bd60615b01c5fc33fa",
+      "date": "2026-12-15",
+      "subject": "Performans kılavuzlari PDF: baslik, icindekiler, Sekil 1..N ve Sonuc Mesaji."
+    },
+    {
+      "hash": "5947be5",
+      "fullHash": "5947be56ec48943dd6011d7a8159a2d1bb52cbba",
+      "date": "2026-12-15",
+      "subject": "Migration yorumlarinda İK yerine İKEM."
+    },
+    {
+      "hash": "c1d46c1",
+      "fullHash": "c1d46c11dddaaa9cb071325b56b83a5ad429c29f",
+      "date": "2026-12-15",
+      "subject": "Adlandirma: İK yerine İKEM; kural ve metinler."
+    },
+    {
+      "hash": "0eb837c",
+      "fullHash": "0eb837c5d9a07e70b22107970b23bdbe842cd4f8",
+      "date": "2026-12-15",
+      "subject": "Performans: alici kaydinda bekleyen sonuc SMS denemesi."
+    },
+    {
+      "hash": "d71cf12",
+      "fullHash": "d71cf126d2a93662a257e81c8be2ec908edae2dd",
+      "date": "2026-12-15",
+      "subject": "Performans: Sonuç Mesajı Tanımı ekranı ve İK SMS alıcı listesi."
+    },
+    {
+      "hash": "637e72a",
+      "fullHash": "637e72a32b792bc048fba0efd8e9c5316fd294a4",
+      "date": "2026-12-15",
+      "subject": "Mihenk taslari: mudur 4. derece fallback commitini ekle."
+    },
     {
       "hash": "9249b88",
       "fullHash": "9249b88b9448a3bb458bd42f89e6182cf9cff4d9",
@@ -183,66 +243,6 @@ export const gelistirmelerData: GelistirmelerData = {
       "fullHash": "2a14f9f5b28f49327d8d64fa8d46d865b16b4e83",
       "date": "2026-12-14",
       "subject": "Performans kılavuz: yeni ekran görüntüleri (Klavuz İndir, elle puan, aralık uyarısı) ve public indirme."
-    },
-    {
-      "hash": "e6b7107",
-      "fullHash": "e6b7107c32cd3df24ad7444f547878143275dfab",
-      "date": "2026-12-14",
-      "subject": "Performans: hizli puan elle yazim, aralik uyarisi ve mudurluk Klavuz Indir."
-    },
-    {
-      "hash": "89046ca",
-      "fullHash": "89046ca24d832b05c137fa27276cca20e1d23a90",
-      "date": "2026-12-14",
-      "subject": "Performans: kaydet hizini artir (paralel puan update, sonraki bulda senkronu kaldir, SMS arka plan)."
-    },
-    {
-      "hash": "8820af2",
-      "fullHash": "8820af2905c756b7642b5bab3b3022114a010905",
-      "date": "2026-12-14",
-      "subject": "Performans: hizli puan elle giris, dugme sirasi, kaydet animasyonu ve SMS basligi yedeklemesi."
-    },
-    {
-      "hash": "1b82395",
-      "fullHash": "1b823958a71b8bbf1d828a2d5d133c601f13d946",
-      "date": "2026-12-14",
-      "subject": "fix(performans): deploy TypeScript hatalarını gider"
-    },
-    {
-      "hash": "f3f1e80",
-      "fullHash": "f3f1e807930896bd6a72c4c781e6c424407720da",
-      "date": "2026-12-14",
-      "subject": "Performans: müdürlük eşlemesini görev müdürlüğüne al; Ek-2, 3 ay kuralı ve toplu sıfırlama"
-    },
-    {
-      "hash": "8af937e",
-      "fullHash": "8af937e7ed75eb643bb6a854fd8e5231ca90529a",
-      "date": "2026-12-11",
-      "subject": "AYY: kapalı döneme kapanış sonrası izin ekleme (admin, düzeltme işaretli, devir özeti güncellenir)"
-    },
-    {
-      "hash": "8e6e225",
-      "fullHash": "8e6e2254bf72bea76474bc1a465206124346903f",
-      "date": "2026-12-11",
-      "subject": "İKEP SMS: test modu kapatıldı, SMS ilgililerin kendi numarasına gider"
-    },
-    {
-      "hash": "4358b93",
-      "fullHash": "4358b93bddda894bc125bc8d9ac0f72661995098",
-      "date": "2026-12-11",
-      "subject": "Performans: senkronizasyon ve personel listesinde unvan çözümü hızlandırıldı (indeks bir kez kurulur)"
-    },
-    {
-      "hash": "23c4641",
-      "fullHash": "23c4641bba3a19fc3160292eb82cd26676329fac",
-      "date": "2026-12-10",
-      "subject": "Performans: müdürlük 1. amiri organizasyondaki müdürlük birimine göre belirlenir (asil/vekil fark etmez)"
-    },
-    {
-      "hash": "e9d1a18",
-      "fullHash": "e9d1a18a5e906a6538655b5c11b5dc83aab9b3eb",
-      "date": "2026-12-10",
-      "subject": "ic-kontrol: Gonderilecek SMS ekrani onayli gonderim ve test modu"
     }
   ]
 }
