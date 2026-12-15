@@ -137,8 +137,8 @@ function GeriLink({
 function KlavuzIndirDugmesi() {
   return (
     <a
-      href="/performans/Performans_Kullanim_Kilavuzu_Roller.docx"
-      download="Performans_Kullanim_Kilavuzu_Roller.docx"
+      href="/performans/Performans_Kullanim_Kilavuzu_Roller.pdf"
+      download="Performans_Kullanim_Kilavuzu_Roller.pdf"
       className="px-4 py-2 text-sm font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-700 inline-flex items-center gap-1.5 shrink-0 transition-colors"
     >
       Klavuz İndir

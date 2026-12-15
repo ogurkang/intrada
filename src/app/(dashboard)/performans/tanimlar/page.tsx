@@ -67,10 +67,21 @@ export default async function PerformansTanimlarHubPage() {
         >
           ← Performans Yönetimi
         </Link>
-        <h1 className="text-2xl font-bold text-slate-800">Tanımlar</h1>
-        <p className="text-sm text-slate-500 mt-0.5">
-          Performans modülü kriter, SMS, sonuç mesajı ve imza tanımları.
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-800">Tanımlar</h1>
+            <p className="text-sm text-slate-500 mt-0.5">
+              Performans modülü kriter, SMS, sonuç mesajı ve imza tanımları.
+            </p>
+          </div>
+          <a
+            href="/performans/Performans_Kilavuzu_IKEM.pdf"
+            download="Performans_Kilavuzu_IKEM.pdf"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 text-white text-sm font-medium hover:bg-slate-700"
+          >
+            İKEM Kılavuzu (PDF)
+          </a>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
