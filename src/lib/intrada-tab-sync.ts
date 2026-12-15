@@ -20,6 +20,7 @@ export type IntradaTabScope =
   | 'tasinir-gorev'
   | 'sablon'
   | 'kunye'
+  | 'mudurluk-birimleri'
 
 export type IntradaTabMsg = { type: 'router-refresh'; scope: IntradaTabScope }
 

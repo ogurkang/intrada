@@ -586,6 +586,7 @@ function buildMenuGroups(
       { href: '/tanimlar/kazanc-bilgi', label: 'Kazanç Bilgileri' },
       { href: '/tanimlar/unvan',      label: 'Unvan'         },
       { href: '/tanimlar/mudurluk',   label: 'Müdürlük'      },
+      { href: '/tanimlar/mudurluk-birimleri', label: 'Müdürlük Birimleri' },
       { href: '/tanimlar/yerleske-adresi', label: 'Yerleşke Adresleri' },
       { href: '/tanimlar/sendika-bilgileri', label: 'Sendika Bilgileri' },
       { href: '/tanimlar/adres', label: 'Adres' },
