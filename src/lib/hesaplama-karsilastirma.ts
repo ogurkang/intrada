@@ -14,6 +14,7 @@ import {
   type ZabitaMaktuMesaiFark,
 } from '@/lib/zabita-maktu-mesai'
 import {
+  karsilastirmaMudurKazancDerecesi,
   karsilastirmaMudurKiyasMi,
   karsilastirmaMudurSartUyari,
 } from '@/lib/karsilastirma-mudur-sart'
@@ -252,14 +253,10 @@ export function karsilastirmaUnvanIleHesapla(input: {
   const mevcut = mevcutPuanlar(kaynak)
   const base = karsilastirmaMevcutSatir(kaynak, input.tarihIso)
 
-  const mudurUyari = karsilastirmaMudurSartUyari({
-    kiyasUnvanAdi: hedef.unvan_adi,
-    ogrenimTuru: kaynak.ogrenim_turu,
-  })
   /** Kıyas müdür ise asil müdür kariyer overlay’i uygulanır (senaryo). */
   const kiyasAsilMudur = karsilastirmaMudurKiyasMi(hedef.unvan_adi)
 
-  const maktuHataIle = (hata: string): KarsilastirmaSatir => {
+  const maktuHataIle = (hata: string, dereceDortNotu?: string | null): KarsilastirmaSatir => {
     const maktu = zabitaMaktuMesaiFarki({
       mevcutUnvanAdi: kaynak.unvan_adi,
       kiyasUnvanAdi: hedef.unvan_adi,
@@ -271,7 +268,11 @@ export function karsilastirmaUnvanIleHesapla(input: {
       kiyas_unvan_adi: hedef.unvan_adi,
       maktu_mesai: maktu,
       tlToplamFark: tlToplamaMaktuEkle(null, maktu),
-      uyari: mudurUyari,
+      uyari: karsilastirmaMudurSartUyari({
+        kiyasUnvanAdi: hedef.unvan_adi,
+        ogrenimTuru: kaynak.ogrenim_turu,
+        dereceDortNotu,
+      }),
       hata,
     }
   }
@@ -285,14 +286,27 @@ export function karsilastirmaUnvanIleHesapla(input: {
     return maktuHataIle('KHA derecesi okunamadı; kıyaslanamadı.')
   }
 
-  const derece = kazancTanimiDerecesi(hedef.unvan_adi, kha)
+  const mudurDerece = karsilastirmaMudurKazancDerecesi({
+    kiyasUnvanAdi: hedef.unvan_adi,
+    khaDerece: kha,
+    kadroDerecesi: kaynak.kadro_derecesi,
+  })
+  const dereceHam = kazancTanimiDerecesi(hedef.unvan_adi, mudurDerece.derece)
+  const derece = dereceHam
   const tanimHamRaw = kazancLookup(hedef.id, ogrenimId, derece)
   if (!tanimHamRaw) {
     return maktuHataIle(
       `«${hedef.unvan_adi}» + öğrenim + ${derece}. derece için kazanç tanımı yok.`,
+      mudurDerece.dortNotu,
     )
   }
   const tanimHam = kazancSatirToPuan(tanimHamRaw)
+
+  const mudurUyari = karsilastirmaMudurSartUyari({
+    kiyasUnvanAdi: hedef.unvan_adi,
+    ogrenimTuru: kaynak.ogrenim_turu,
+    dereceDortNotu: mudurDerece.dortNotu,
+  })
 
   const tanim = kazancTaniminiKuralla(tanimHam, kazancLookup, {
     ...terfiKaynaktanKuralOpts(
@@ -311,7 +325,7 @@ export function karsilastirmaUnvanIleHesapla(input: {
         ogrenim_bolum: kaynak.ogrenim_bolum,
         ek_gosterge_43b_taban: kaynak.ek_gosterge_43b_taban,
       },
-      kha,
+      derece,
       baglam,
     ),
   })
