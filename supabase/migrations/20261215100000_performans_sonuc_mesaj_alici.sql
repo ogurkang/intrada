@@ -1,4 +1,4 @@
--- Performans: sonuç (İK tamamlanma) SMS alıcı listesi
+-- Performans: sonuç (İKEM tamamlanma) SMS alıcı listesi
 -- Tanımlar → Sonuç Mesajı Tanımı ekranından yönetilir.
 
 create table if not exists public.performans_sonuc_mesaj_alici (
@@ -10,7 +10,7 @@ create table if not exists public.performans_sonuc_mesaj_alici (
 );
 
 comment on table public.performans_sonuc_mesaj_alici is
-  'Müdürlük / tek amir değerlendirmesi tamamlanınca sonuç SMS alan personeller (İnsan Kaynakları vb.).';
+  'Müdürlük / tek amir değerlendirmesi tamamlanınca sonuç SMS alan personeller (İKEM vb.).';
 
 create index if not exists idx_perf_sonuc_mesaj_alici_sira
   on public.performans_sonuc_mesaj_alici (sira_no, sicil_no);
