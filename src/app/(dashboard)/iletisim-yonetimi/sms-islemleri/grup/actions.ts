@@ -101,15 +101,45 @@ export async function grupUyeleriKaydet(id: number, sicilNolar: string[]): Promi
   if ('hata' in ctx) return { hata: ctx.hata }
   const { supabase } = ctx
 
-  const temiz = [...new Set((sicilNolar ?? []).map(s => String(s).trim()).filter(Boolean))]
+  const aday = [...new Set((sicilNolar ?? []).map(s => String(s).trim()).filter(Boolean))]
 
-  const { error: silErr } = await supabase.from('iletisim_sms_grup_uye').delete().eq('grup_id', id)
-  if (silErr) return { hata: silErr.message }
+  // Geçersiz sicilleri ele (FK patlamasın diye); önce hepsini silip sonra insert etmek
+  // insert hata verirse grubu boş bırakıyordu.
+  let temiz = aday
+  if (aday.length) {
+    const gecerli = new Set<string>()
+    for (let i = 0; i < aday.length; i += 200) {
+      const chunk = aday.slice(i, i + 200)
+      const { data } = await supabase.from('calisan').select('sicil_no').in('sicil_no', chunk)
+      for (const c of data ?? []) gecerli.add(String(c.sicil_no))
+    }
+    temiz = aday.filter(s => gecerli.has(s))
+  }
 
-  if (temiz.length) {
+  const { data: mevcutRaw, error: mevcutErr } = await supabase
+    .from('iletisim_sms_grup_uye')
+    .select('sicil_no')
+    .eq('grup_id', id)
+  if (mevcutErr) return { hata: mevcutErr.message }
+
+  const mevcut = new Set((mevcutRaw ?? []).map(r => String(r.sicil_no)))
+  const hedef = new Set(temiz)
+  const eklenecek = temiz.filter(s => !mevcut.has(s))
+  const silinecek = [...mevcut].filter(s => !hedef.has(s))
+
+  if (silinecek.length) {
+    const { error: silErr } = await supabase
+      .from('iletisim_sms_grup_uye')
+      .delete()
+      .eq('grup_id', id)
+      .in('sicil_no', silinecek)
+    if (silErr) return { hata: silErr.message }
+  }
+
+  if (eklenecek.length) {
     const { error: ekleErr } = await supabase
       .from('iletisim_sms_grup_uye')
-      .insert(temiz.map(s => ({ grup_id: id, sicil_no: s })))
+      .insert(eklenecek.map(s => ({ grup_id: id, sicil_no: s })))
     if (ekleErr) return { hata: ekleErr.message }
   }
 
@@ -120,10 +150,11 @@ export async function grupUyeleriKaydet(id: number, sicilNolar: string[]): Promi
     ozet: `Grup üyeleri güncellendi (${temiz.length} kişi).`,
     ref_table: 'iletisim_sms_grup',
     ref_id: String(id),
-    onceki: null,
+    onceki: { uye_sayisi: mevcut.size },
     sonraki: { uye_sayisi: temiz.length },
   })
 
   revalidatePath(SAYFA)
+  revalidatePath(`${SAYFA}/${id}`)
   return { ok: true }
 }

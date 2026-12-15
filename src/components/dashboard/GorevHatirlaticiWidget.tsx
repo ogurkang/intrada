@@ -71,9 +71,20 @@ export default function GorevHatirlaticiWidget({ items }: Props) {
                     <span className="text-xs text-slate-500">{tarihFormatla(item.bitis_tarihi)}</span>
                   </div>
                 </div>
-                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 ${renk}`}>
-                  {item.kalan_gun === 0 ? 'Bugün' : `${item.kalan_gun} gün`}
-                </span>
+                {item.kalan_gun === 0 &&
+                item.bitis_turu === 'gorev' &&
+                item.gorev_turu === 'Aylıksız İzin' ? (
+                  <Link
+                    href={`/bildirim/gorevlendirme/${encodeURIComponent(item.sicil_no)}`}
+                    className="text-xs font-semibold px-3 py-1.5 rounded-lg shrink-0 bg-amber-600 text-white hover:bg-amber-700 transition-colors"
+                  >
+                    İşe Döndü
+                  </Link>
+                ) : (
+                  <span className={`text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 ${renk}`}>
+                    {item.kalan_gun === 0 ? 'Bugün' : `${item.kalan_gun} gün`}
+                  </span>
+                )}
               </div>
             )
           })}

@@ -25,6 +25,11 @@ const PAGE_H = 841.89
 const CONTENT_W = PAGE_W - MARGIN * 2
 
 const IKEM_ADI = 'İnsan Kaynakları ve Eğitim Müdürlüğü'
+/** Kılavuz örnekleri (görsellerde / metinde) */
+const ORNEK_MUDURLUK = 'İnsan Kaynakları ve Eğitim Müdürlüğü'
+const ORNEK_MUDUR = 'Osman Gürkan Gürtemel'
+const ORNEK_BBY = 'Hilmi Kızılcık'
+const ORNEK_BASKAN = 'Mutlu Işıksu'
 
 function tarihTr() {
   return new Date().toLocaleDateString('tr-TR', {
@@ -74,16 +79,15 @@ function findEkranRaw(file) {
 
 function rolEtiketi(file) {
   const f = file.toLowerCase()
-  if (f.includes('bby') || f.includes('1amir')) return 'Başkan Yardımcısı'
-  if (f.includes('mudur') || f.includes('mudurluk')) return 'Müdür'
+  if (f.includes('bby') || f.includes('1amir')) return ORNEK_BBY
+  if (f.includes('mudur') || f.includes('mudurluk')) return ORNEK_MUDUR
   if (f.includes('-bb-') || f.includes('2amir') || f.startsWith('07-') || f.startsWith('08-') || f.startsWith('09-') || f.startsWith('10-') || f.startsWith('11-')) {
-    return 'Belediye Başkanı'
+    return ORNEK_BASKAN
   }
   if (f.includes('ikem') || f.includes('sonuc-mesaji') || f.includes('sms-sablonu') || f.includes('raporlama') || f.includes('tanimlar') || f.includes('donem')) {
-    return IKEM_ADI
+    return ORNEK_MUDUR
   }
-  if (f.includes('calisan')) return 'Personel 1'
-  return 'Personel 1'
+  return ORNEK_MUDUR
 }
 
 function listeTipi(file) {
@@ -225,6 +229,14 @@ function svgOverlay({ width, height, sideEnd, rol, listRows, formSubject, maskHe
       `<text x="16" y="${height - 28}" font-family="Arial, sans-serif" font-size="10" fill="#94a3b8">Supabase + Vercel</text>`,
     )
   }
+  // Okunaklı «Örnektir» filigranı
+  const cx = Math.round(width / 2)
+  const cy = Math.round(height / 2)
+  parts.push(
+    `<g transform="translate(${cx},${cy}) rotate(-28)">`,
+    `<text text-anchor="middle" font-family="Arial, sans-serif" font-size="${Math.max(42, Math.round(width / 14))}" font-weight="700" fill="rgba(185,28,28,0.22)" letter-spacing="4">Örnektir</text>`,
+    `</g>`,
+  )
   return Buffer.from(
     `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`,
   )
@@ -315,15 +327,14 @@ async function sanitizeEkran(file) {
     const mudurListe =
       file.includes('bby') || file.includes('mudur-listesi') || file.includes('bb-liste') || file.startsWith('08-')
     const labels = mudurListe
-      ? ['Müdür 1', 'Müdür 2', 'Müdür 3', 'Müdür 4', 'Müdür 5', 'Müdür 6']
-      : ['Personel 1', 'Personel 2', 'Personel 3', 'Personel 4', 'Personel 5', 'Personel 6']
+      ? [ORNEK_MUDUR, 'Ayşe Yılmaz', 'Mehmet Demir', 'Zeynep Kaya', 'Ali Çelik', 'Fatma Arslan']
+      : ['Personel A', 'Personel B', 'Personel C', 'Personel D', 'Personel E', 'Personel F']
     const y0 = tabloGovdeY(data, info.width, info.height, info.channels, sideEnd)
-    // Sicil + Ad Soyad kolonları (Müdürlük/unvan kolonuna taşma)
     listRows = {
       xSicil: sideEnd + 52,
       wSicil: 72,
       xAd: sideEnd + 128,
-      wAd: mudurListe ? 168 : 200,
+      wAd: mudurListe ? 200 : 200,
       y0,
       rowH: 44,
       count: Math.min(6, Math.max(3, Math.floor((height - y0 - 10) / 44))),
@@ -336,26 +347,18 @@ async function sanitizeEkran(file) {
     const y = formBaslikY(data, info.width, info.height, info.channels, sideEnd)
     const subject =
       file.includes('2amir') || file.includes('bb-2amir') || file.includes('cift-sutun')
-        ? { text: 'Müdür 1 (P01)', sub: '2026 · Yönetici · 2. amir' }
-        : { text: 'Müdür 1 (P01)', sub: '2026 · Yönetici · 1. amir' }
+        ? { text: `${ORNEK_MUDUR}`, sub: `2026 · Yönetici · 2. amir · ${ORNEK_MUDURLUK}` }
+        : file.includes('bby')
+          ? { text: ORNEK_MUDUR, sub: `2026 · Yönetici · 1. amir · ${ORNEK_MUDURLUK}` }
+          : { text: ORNEK_MUDUR, sub: `2026 · Yönetici · 1. amir · ${ORNEK_MUDURLUK}` }
     formSubject = { y, h: 64, ...subject }
-  }
-
-  if (file.includes('calisan')) {
-    // Breadcrumb (~y100) + başlık (~y148–164)
-    formSubject = {
-      y: 98,
-      h: 78,
-      text: 'Personel Görüntüle — Sicil No: P01',
-      sub: 'Personel 1',
-    }
   }
 
   const overlay = svgOverlay({
     width,
     height,
     sideEnd: Math.max(sideEnd, 0),
-    rol: rol.includes('İnsan Kaynakları') ? 'Yetkili' : rol,
+    rol,
     listRows,
     formSubject,
     maskHeader,
@@ -647,7 +650,7 @@ async function yazRollerPdf() {
   yazKapak(
     doc,
     baslikYap('Kullanım Kılavuzu'),
-    'Çalışan / Şef · 1. Amir · 2. Amir (Başkan Yardımcısı ve Belediye Başkanı dahil)',
+    'Değerlendiriciler: 1. Amir · 2. Amir (Müdür, Başkan Yardımcısı, Belediye Başkanı)',
   )
 
   doc.addPage()
@@ -659,7 +662,11 @@ async function yazRollerPdf() {
   h1(ctx, '1. Genel bakış')
   p(
     ctx,
-    'Personel performans değerlendirmesi Intrada üzerinden yürütülür. Açık bir değerlendirme döneminde 1. amir puan verir ve (çoğu durumda) 2. amire gönderir; 2. amir puanları gözden geçirir, gerekirse iade eder veya onaylar. Nihai not, 1. ve 2. amir toplamlarının ortalamasının yönetmelikteki gibi tam sayıya yuvarlanmasıyla oluşur.',
+    'Bu kılavuz yalnızca değerlendiriciler içindir. Personel performans değerlendirmesi Intrada üzerinden yürütülür. Açık bir değerlendirme döneminde 1. amir puan verir ve (çoğu durumda) 2. amire gönderir; 2. amir puanları gözden geçirir, gerekirse iade eder veya onaylar. Nihai not, 1. ve 2. amir toplamlarının ortalamasının yönetmelikteki gibi tam sayıya yuvarlanmasıyla oluşur.',
+  )
+  note(
+    ctx,
+    `Ekran görüntüleri örnektir. Örnek müdürlük: ${ORNEK_MUDURLUK}. Örnek müdür: ${ORNEK_MUDUR}. Örnek belediye başkan yardımcısı: ${ORNEK_BBY}. Örnek belediye başkanı: ${ORNEK_BASKAN}.`,
   )
   p(ctx, 'Puan bantları:')
   bullet(ctx, '0–34 Çok Yetersiz')
@@ -672,45 +679,12 @@ async function yazRollerPdf() {
     'Ortalama ≤59 olduğunda Ek-2 (Performans Değerlendirme Sonuçları Formu) alanlarının doldurulması zorunludur; onay tamamlanamaz.',
   )
 
-  h1(ctx, '2. Çalışan ve şef (değerlendirilen personel)')
+  h1(ctx, '2. 1. amir — müdür')
   p(
     ctx,
-    'Şef ile memur aynı seviyede değerlendirilen taraftır; fark yalnızca formdaki kriter setindedir (şef formu / memur formu). Değerlendirilen personel, başkalarının formunu doldurmaz.',
+    `Müdür, kendi müdürlüğündeki değerlendirilebilir personel (memur, şef ve gerektiğinde müdürlük yöneticisi satırları) için 1. amirdir. Liste, görev müdürlüğüne göre oluşur. Örnek: ${ORNEK_MUDURLUK} müdürü ${ORNEK_MUDUR}.`,
   )
-  h2(ctx, '2.1 Ne yapabilir / ne göremez?')
-  bullet(
-    ctx,
-    'Menüden Performans → Değerlendirme yoluna giderse amir yetkisi yoksa “Değerlendirme yapamazsınız.” uyarısını görür.',
-  )
-  bullet(
-    ctx,
-    'Kendi performans sonucuna personel kartından (Personel detay) “Performans Bilgileri” sekmesinden ulaşır.',
-  )
-  bullet(
-    ctx,
-    'Bu sekmede tamamlanmış dönemler için yalnızca dönem (yıl) ve not ortalaması listelenir. Kriter kriter yıldız puanları veya amir isimleri burada gösterilmez.',
-  )
-  bullet(
-    ctx,
-    'Değerlendirme henüz tamamlanmamışsa “Tamamlanmış performans değerlendirmesi bulunmuyor.” metni görünür.',
-  )
-  h2(ctx, '2.2 Önerilen kullanım sırası')
-  num(ctx, 1, 'Intrada’ya giriş yapın.')
-  num(ctx, 2, 'Kendi personel kaydınızı açın.')
-  num(ctx, 3, '“Performans Bilgileri” sekmesine geçin.')
-  num(ctx, 4, 'İlgili yılın not ortalamasını kontrol edin.')
-  await ekran(
-    ctx,
-    '12-calisan-performans-bilgileri.png',
-    'Çalışan / şef: Personel kartı → Performans Bilgileri (yalnızca dönem ve ortalama)',
-  )
-
-  h1(ctx, '3. 1. amir — müdür')
-  p(
-    ctx,
-    'Müdür, kendi müdürlüğündeki değerlendirilebilir personel (memur, şef ve gerektiğinde müdürlük yöneticisi satırları) için 1. amirdir. Liste, görev müdürlüğüne göre oluşur.',
-  )
-  h2(ctx, '3.1 Ekrana giriş ve liste')
+  h2(ctx, '2.1 Ekrana giriş ve liste')
   num(ctx, 1, 'Performans → Değerlendirme (açık dönem otomatik açılır).')
   num(ctx, 2, 'Müdürlük kartından kendi müdürlüğünü seçin; personel listesi gelir.')
   num(
@@ -728,15 +702,15 @@ async function yazRollerPdf() {
     5,
     'Tamamlanan satırlar yeşilimsi arka planla görünür. Ek-5 önizleme simgesiyle form özeti açılabilir.',
   )
-  await ekran(ctx, '05-mudur-landing.png', 'Müdür (1. amir): Değerlendirme giriş / müdürlük kartı')
-  await ekran(ctx, '06-mudur-personel-listesi.png', 'Müdür (1. amir): Müdürlük personel listesi ve durumlar')
+  await ekran(ctx, '05-mudur-landing.png', `Müdür (1. amir, örn. ${ORNEK_MUDUR}): Değerlendirme giriş / müdürlük kartı`)
+  await ekran(ctx, '06-mudur-personel-listesi.png', `Müdür (1. amir): ${ORNEK_MUDURLUK} personel listesi ve durumlar`)
   await ekran(
     ctx,
     '15-mudurluk-klavuz-indir.png',
     'Müdürlük ekranı: Geri’nin solunda lacivert «Klavuz İndir» (rol kullanım kılavuzu PDF)',
   )
 
-  h2(ctx, '3.2 Formda puanlama')
+  h2(ctx, '2.2 Formda puanlama')
   bullet(ctx, 'Her kritere 1–5 yıldız verilir; tüm kriterler doldurulmadan gönderme düğmeleri pasif kalır.')
   bullet(
     ctx,
@@ -750,7 +724,7 @@ async function yazRollerPdf() {
   await ekran(ctx, '17-hizli-puan-elle-93.png', 'Hızlı puanlama: aralık içinde elle toplam (ör. 93)')
   await ekran(ctx, '16-hizli-puan-aralik-uyari.png', 'Hızlı puanlama: aralık dışı kayıtta uyarı penceresi')
 
-  h2(ctx, '3.3 Kaydetme ve 2. amire gönderme')
+  h2(ctx, '2.3 Kaydetme ve 2. amire gönderme')
   bullet(
     ctx,
     'Kaydet>Kapat: Puanları kaydeder, listede kalır / listeye döner; 2. amire iletmez.',
@@ -764,17 +738,17 @@ async function yazRollerPdf() {
     'Kaydet>Devam Et: İşlev olarak “Kaydet>2. Amire Gönder” ile aynı kaydet-gönder akışıdır; sıradaki personele geçmeye odaklanır. Son kayıtta yine SMS sorusu çıkabilir.',
   )
 
-  h1(ctx, '4. 1. amir — başkan yardımcısı (BBY)')
+  h1(ctx, '3. 1. amir — başkan yardımcısı (BBY)')
   p(
     ctx,
-    'Başkan yardımcısı, bağlı müdürleri 1. amir olarak değerlendirir. Liste, organizasyondaki bağlılık ilişkisine göre gelir.',
+    `Başkan yardımcısı, bağlı müdürleri 1. amir olarak değerlendirir. Liste, organizasyondaki bağlılık ilişkisine göre gelir. Örnek: ${ORNEK_BBY}.`,
   )
   bullet(
     ctx,
     'Bağlı müdürlerin 1. amir değerlendirmesi bitince 2. amire (başkan) SMS bildirimi teklif edilebilir; metin “X için değerlendirmesi … tarafından tamamlanmış olup tarafınızca değerlendirme yapılması beklenmektedir” kalıbındadır.',
   )
-  await ekran(ctx, '01-bby-1amir-landing.png', 'Başkan yardımcısı (1. amir): Değerlendirme giriş ekranı')
-  await ekran(ctx, '02-bby-1amir-mudur-listesi.png', 'Başkan yardımcısı (1. amir): Bağlı müdür listesi')
+  await ekran(ctx, '01-bby-1amir-landing.png', `Başkan yardımcısı (1. amir, örn. ${ORNEK_BBY}): Değerlendirme giriş ekranı`)
+  await ekran(ctx, '02-bby-1amir-mudur-listesi.png', `Başkan yardımcısı (1. amir): Bağlı müdür listesi (örn. ${ORNEK_MUDUR})`)
   await ekran(ctx, '03-bby-1amir-form-ust.png', 'Başkan yardımcısı (1. amir): Form üst bilgisi ve kriterler')
   await ekran(
     ctx,
@@ -782,7 +756,7 @@ async function yazRollerPdf() {
     'Başkan yardımcısı (1. amir): Kaydet>Kapat / Kaydet>Devam Et / Kaydet>2. Amire Gönder',
   )
 
-  h1(ctx, '5. 2. amir — başkan yardımcısı / başkan')
+  h1(ctx, '4. 2. amir — başkan yardımcısı / başkan')
   p(
     ctx,
     '2. amir, 1. amirin gönderdiği kayıtları inceler. Formda sol sütunda 1. amir puanları (salt okunur), sağ sütunda 2. amir puanları düzenlenir. Başlangıçta 1. amir puanları kopyalanır; değiştirmek serbesttir.',
@@ -791,12 +765,12 @@ async function yazRollerPdf() {
   bullet(ctx, 'Onayla>Devam Et: 2. amir onayını verir; sıradaki kayda geçer veya listeye döner.')
   bullet(ctx, '1. Amire İade Et: Kaydı 1. amire geri gönderir (iade notu ile); satır amber vurgulanır.')
 
-  h1(ctx, '6. Belediye Başkanı')
+  h1(ctx, '5. Belediye Başkanı')
   p(
     ctx,
-    'Belediye Başkanı hem 1. amir (bağlı başkan yardımcıları / özel satırlar) hem 2. amir (BBY’den gelen müdür değerlendirmeleri) rollerinde olabilir. Ekranlar aynı değerlendirme menüsünden açılır.',
+    `Belediye Başkanı hem 1. amir (bağlı başkan yardımcıları / özel satırlar) hem 2. amir (BBY’den gelen müdür değerlendirmeleri) rollerinde olabilir. Ekranlar aynı değerlendirme menüsünden açılır. Örnek: ${ORNEK_BASKAN}.`,
   )
-  await ekran(ctx, '07-bb-landing.png', 'Belediye Başkanı: Değerlendirme giriş ekranı')
+  await ekran(ctx, '07-bb-landing.png', `Belediye Başkanı (örn. ${ORNEK_BASKAN}): Değerlendirme giriş ekranı`)
   await ekran(ctx, '08-bb-liste.png', 'Belediye Başkanı: Değerlendirme listesi')
   await ekran(ctx, '09-bb-2amir-form-ust.png', 'Belediye Başkanı (2. amir): Form üst bilgisi')
   await ekran(ctx, '10-bb-2amir-cift-sutun.png', 'Belediye Başkanı (2. amir): 1. amir (sol) / 2. amir (sağ) çift sütun')
@@ -806,10 +780,10 @@ async function yazRollerPdf() {
     'Belediye Başkanı (2. amir): Kaydet>Kapat, Onayla>Devam Et, 1. Amire İade Et',
   )
 
-  h1(ctx, '7. SMS bildirimleri (numara yazılmaz)')
+  h1(ctx, '6. SMS bildirimleri (numara yazılmaz)')
   p(ctx, 'Sistem iki ana bildirim üretir. Alıcı, ilgili kişinin Intrada’daki telefonundan çözülür.')
 
-  h2(ctx, '7.1 2. amire bildirim SMS’i')
+  h2(ctx, '6.1 2. amire bildirim SMS’i')
   bullet(
     ctx,
     'Ne zaman: Bir müdürlükte (veya BBY’nin bağlı müdür sırasının sonunda) 1. amir işi tamamlanıp 2. amire gidecek kayıt kalmadığında, 1. amire “2. Amire Mesaj Gönderilsin mi?” sorulur; Evet derse gider.',
@@ -828,7 +802,7 @@ async function yazRollerPdf() {
   )
   bullet(ctx, 'Hayır seçilirse SMS gitmez; değerlendirme kaydı zaten 2. amire iletilmiş durumdadır.')
 
-  h2(ctx, `7.2 ${IKEM_ADI} tamamlanma (sonuç) SMS’i`)
+  h2(ctx, `6.2 ${IKEM_ADI} tamamlanma (sonuç) SMS’i`)
   bullet(
     ctx,
     'Ne zaman (müdürlük): Bir müdürlüğün tüm değerlendirmeleri onaylanıp tamamlandığında otomatik denenir (aynı müdürlük için dönemde bir kez).',
@@ -850,7 +824,7 @@ async function yazRollerPdf() {
     `Alıcı ekleme/çıkarma yöntemi, Görev Yerine Göre Personel Listesi ile aynıdır (Toplu Güncelle: soldan ekle, sağdan çıkar). Ayrıntı ${IKEM_ADI} kılavuzundadır.`,
   )
 
-  h1(ctx, '8. Sık sorulanlar')
+  h1(ctx, '7. Sık sorulanlar')
   bullet(
     ctx,
     '“Kaydet>2. Amire Gönder” ile “Kaydet>Devam Et” farkı nedir? İkisi de kaydı 2. amire iletir; Devam Et vurgusu sıradaki personele geçmektir. Son kayıtta ikisi de SMS sorusunu tetikleyebilir.',

@@ -14,7 +14,6 @@ import { tasinirTutarBul, yanOdemeTasinirToplamGoster } from '@/lib/kazanc-tasin
 import { vekilMudurUnvaniMi } from '@/lib/kazanc-vekil-mudur-fark'
 import { terfiRolEtiketi } from '@/lib/terfi-kadro-esleme'
 import { malBildirimDetayHrefPersonelSaltOkunur } from '@/lib/mal-bildirim-route'
-import { ayliksizIzindenDon } from '@/app/(dashboard)/personel/[sicil_no]/actions'
 import { terfiAuditDiffSatirlari, terfiAuditDegerGoster } from '@/lib/terfi-audit'
 import { izinAuditDiffSatirlari, izinAuditDegerGoster } from '@/lib/izin-audit'
 import { thHizmetSuresiEtiket, thHizmetAlaniGosterMi } from '@/lib/th-hizmet-yili'
@@ -191,7 +190,6 @@ function GorevlendirmeTab({
   yuruttuguUnvanAdi?: string | null
   kadroDereceCanli?: { yil: number; ay: number; gun: number } | null
 }) {
-  const router = useRouter()
   const sicil = (calisan.sicil_no ?? '').trim()
   const anaK = anaKadroSec(kadrolar, sicil)
   const memuriyetGoster = anaK?.memuriyet_tarihi ?? calisan.memuriyet_tarihi
@@ -203,26 +201,6 @@ function GorevlendirmeTab({
   const kda = kadroDereceCanli?.ay ?? calisan.kadro_derece_suresi_ay ?? 0
   const kdg = kadroDereceCanli?.gun ?? calisan.kadro_derece_suresi_gun ?? 0
   const tasinirGorevi = (calisan as Calisan & { tasinir_gorevi?: string | null }).tasinir_gorevi ?? null
-
-  const [donuModalAcik, setDonuModalAcik] = useState(false)
-  const [iseDonus, setIseDonus] = useState('')
-  const [donuKayit, setDonuKayit] = useState(false)
-  const [donuHata, setDonuHata] = useState<string | null>(null)
-
-  async function iseDon() {
-    if (!iseDonus) { setDonuHata('İşe dönüş tarihi zorunludur.'); return }
-    setDonuKayit(true); setDonuHata(null)
-    const sonuc = await ayliksizIzindenDon(sicil, iseDonus)
-    setDonuKayit(false)
-    if (sonuc.hata) { setDonuHata(sonuc.hata); return }
-    setDonuModalAcik(false)
-    setIseDonus('')
-    router.refresh()
-  }
-
-  const onizleBitis = iseDonus
-    ? (() => { const d = new Date(iseDonus); d.setDate(d.getDate() - 1); return d.toLocaleDateString('tr-TR') })()
-    : null
 
   return (
     <>
@@ -269,20 +247,10 @@ function GorevlendirmeTab({
       <div>
         <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3">Hizmet Bilgileri</p>
         {(calisan.gorev_turu ?? 'Çalışan') === 'Aylıksız İzin' && (
-          <div className="flex flex-col gap-2 mb-3">
-            <p className="text-xs text-amber-800 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
-              Aylıksız izin: hizmet süresi bu kayıt değiştirilene kadar güncellenmez (ilerleme durur).
-            </p>
-            <div>
-              <button
-                type="button"
-                onClick={() => { setDonuModalAcik(true); setDonuHata(null); setIseDonus('') }}
-                className="px-4 py-2 text-sm font-medium bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition-colors"
-              >
-                İşe Döndü
-              </button>
-            </div>
-          </div>
+          <p className="text-xs text-amber-800 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-3">
+            Aylıksız izin: hizmet süresi bu kayıt değiştirilene kadar güncellenmez (ilerleme durur). İşe dönüş için
+            Bildirim → Görevlendirme Bildirimi → Düzenle ekranındaki «İşe Döndü» düğmesini kullanın.
+          </p>
         )}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
           <Alan etiket="Memuriyete giriş" deger={tarihFormatla(memuriyetGoster)} />
@@ -312,61 +280,6 @@ function GorevlendirmeTab({
       </div>
     </div>
 
-    {donuModalAcik && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-        <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
-          <h3 className="text-base font-semibold text-slate-800">İşe Dönüş Tarihi</h3>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">İşe başladığı gün</label>
-            <input
-              type="date"
-              value={iseDonus}
-              onChange={e => setIseDonus(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-            />
-          </div>
-
-          {onizleBitis && (
-            <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
-              Sisteme kaydedilecek aylıksız izin bitiş tarihi: <span className="font-medium text-slate-700">{onizleBitis}</span>
-            </p>
-          )}
-
-          <div className="text-xs text-blue-700 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 space-y-1">
-            <p className="font-semibold">Aylık Yemek (+1 Kuralı)</p>
-            <p>
-              Girilen tarih personelin işe başladığı gündür. Sisteme bu tarihten bir önceki gün
-              aylıksız iznin bitiş tarihi olarak kaydedilir. Dönüş bugün veya daha önceyse görev
-              türü Çalışan olur; aylık yemek hakkı işe dönüş gününden itibaren hesaplanır.
-            </p>
-          </div>
-
-          {donuHata && (
-            <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{donuHata}</p>
-          )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setDonuModalAcik(false)}
-              disabled={donuKayit}
-              className="px-4 py-2 text-sm border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50"
-            >
-              İptal
-            </button>
-            <button
-              type="button"
-              onClick={iseDon}
-              disabled={donuKayit || !iseDonus}
-              className="px-4 py-2 text-sm font-medium bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50"
-            >
-              {donuKayit ? 'Kaydediliyor…' : 'Kaydet'}
-            </button>
-          </div>
-        </div>
-      </div>
-    )}
     </>
   )
 }

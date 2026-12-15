@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { grupSil, grupUyeleriKaydet, grupYenidenAdlandir } from '@/app/(dashboard)/iletisim-yonetimi/sms-islemleri/grup/actions'
 import type { SmsGrup } from '@/lib/sms-grup'
@@ -21,6 +21,11 @@ export default function SmsGrupDetayClient({ grup, personeller }: Props) {
   const [mesaj, setMesaj] = useState<string | null>(null)
 
   const [uyeler, setUyeler] = useState<string[]>(grup.uyeler)
+  const uyelerImza = grup.uyeler.join('\0')
+  useEffect(() => {
+    setUyeler(grup.uyeler)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- imza ile senkron
+  }, [grup.id, uyelerImza])
   const [solArama, setSolArama] = useState('')
   const [sagArama, setSagArama] = useState('')
   const [solMudurluk, setSolMudurluk] = useState('')
@@ -47,7 +52,20 @@ export default function SmsGrupDetayClient({ grup, personeller }: Props) {
 
   const sagUyeler = useMemo(() => {
     const q = sagArama.trim().toLocaleLowerCase('tr-TR')
-    const list = uyeler.map(s => personelById.get(s)).filter((p): p is SmsPersonelSatir => !!p)
+    const list = uyeler.map(s => {
+      const p = personelById.get(s)
+      if (p) return p
+      // Listede yoksa (ayrılmış vb.) yine göster — kayıt kaybolmuş gibi görünmesin
+      return {
+        sicil_no: s,
+        ad_soyad: `Sicil ${s}`,
+        mudurluk: '',
+        telefon: '',
+        telefon_gecerli: false,
+        dogum_tarihi: null,
+        statu: '',
+      } satisfies SmsPersonelSatir
+    })
     if (!q) return list
     return list.filter(p => p.ad_soyad.toLocaleLowerCase('tr-TR').includes(q) || p.sicil_no.includes(q))
   }, [uyeler, personelById, sagArama])

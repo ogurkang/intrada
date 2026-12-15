@@ -7,6 +7,7 @@ import type { Tables } from '@/types/database'
 import { personelDetayHref } from '@/lib/personel-link'
 import type { MahalleTanimSatir } from '@/lib/personel-adres'
 import PersonelAdresAlanlari from '@/components/personel/PersonelAdresAlanlari'
+import { ayliksizIzindenDon } from '@/app/(dashboard)/personel/[sicil_no]/actions'
 import {
   GOREV_DURUMU_OPTIONS,
   GOREV_TURU_OPTIONS,
@@ -75,6 +76,10 @@ export default function PersonelKisiselDuzenleClient({
   const [hata, setHata] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const [gorevTuru, setGorevTuru] = useState(() => (calisan.gorev_turu?.trim() || 'Çalışan'))
+  const [donuModalAcik, setDonuModalAcik] = useState(false)
+  const [iseDonus, setIseDonus] = useState('')
+  const [donuKayit, setDonuKayit] = useState(false)
+  const [donuHata, setDonuHata] = useState<string | null>(null)
   const [cinsiyetState] = useState(calisan.cinsiyet ?? '')
   const [askerlikDurumu, setAskerlikDurumu] = useState(calisan.askerlik_durumu ?? '')
   const [askerlikBaslama, setAskerlikBaslama] = useState(
@@ -95,6 +100,34 @@ export default function PersonelKisiselDuzenleClient({
       ...(gorevlendirmeModu ? { sekme: 'gorevlendirme' } : {}),
     })
   const hizmetKilitli = gorevTuru === 'Aylıksız İzin'
+  const iseDonGoster = gorevlendirmeModu && (calisan.gorev_turu ?? '').trim() === 'Aylıksız İzin'
+  const onizleBitis = iseDonus
+    ? (() => {
+        const d = new Date(iseDonus)
+        d.setDate(d.getDate() - 1)
+        return d.toLocaleDateString('tr-TR')
+      })()
+    : null
+
+  async function iseDon() {
+    if (!iseDonus) {
+      setDonuHata('İşe dönüş tarihi zorunludur.')
+      return
+    }
+    setDonuKayit(true)
+    setDonuHata(null)
+    const sonuc = await ayliksizIzindenDon(calisan.sicil_no, iseDonus)
+    setDonuKayit(false)
+    if (sonuc.hata) {
+      setDonuHata(sonuc.hata)
+      return
+    }
+    setDonuModalAcik(false)
+    setIseDonus('')
+    router.push(iptalHref || '/bildirim/gorevlendirme')
+    router.refresh()
+  }
+
   const gorevTarihGoster = gorevTuruBitisGoster(gorevTuru)
   const gorevTarihZorunlu = gorevTuruTarihZorunlu(gorevTuru)
   const gorevBitisGoster = gorevTuruBitisGoster(gorevTuru)
@@ -118,6 +151,7 @@ export default function PersonelKisiselDuzenleClient({
     : `Kişisel Bilgileri Düzenle — ${calisan.ad_soyad}`
 
   return (
+    <>
     <div>
       <div className="mb-6 flex items-center gap-4">
         <Link href={detayLink}
@@ -438,6 +472,21 @@ export default function PersonelKisiselDuzenleClient({
                 Aylıksız izin seçili: hizmet süresi bu kayıt güncellenene kadar değiştirilmez (ilerleme durur). Görev türü veya tarihi değiştiğinde tekrar düzenlenebilir.
               </p>
             )}
+            {iseDonGoster && (
+              <div className="mb-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDonuModalAcik(true)
+                    setDonuHata(null)
+                    setIseDonus('')
+                  }}
+                  className="px-4 py-2 text-sm font-medium bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition-colors"
+                >
+                  İşe Döndü
+                </button>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-4 mb-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">Memuriyete giriş</label>
@@ -590,5 +639,58 @@ export default function PersonelKisiselDuzenleClient({
         </form>
       </div>
     </div>
+
+    {donuModalAcik && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
+          <h3 className="text-base font-semibold text-slate-800">İşe Dönüş Tarihi</h3>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">İşe başladığı gün</label>
+            <input
+              type="date"
+              value={iseDonus}
+              onChange={e => setIseDonus(e.target.value)}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+            />
+          </div>
+          {onizleBitis && (
+            <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+              Sisteme kaydedilecek aylıksız izin bitiş tarihi:{' '}
+              <span className="font-medium text-slate-700">{onizleBitis}</span>
+            </p>
+          )}
+          <div className="text-xs text-blue-700 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 space-y-1">
+            <p className="font-semibold">Aylık Yemek (+1 Kuralı)</p>
+            <p>
+              Girilen tarih personelin işe başladığı gündür. Sisteme bu tarihten bir önceki gün aylıksız
+              iznin bitiş tarihi olarak kaydedilir. Dönüş bugün veya daha önceyse görev türü Çalışan olur;
+              aylık yemek hakkı işe dönüş gününden itibaren hesaplanır.
+            </p>
+          </div>
+          {donuHata && (
+            <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{donuHata}</p>
+          )}
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setDonuModalAcik(false)}
+              disabled={donuKayit}
+              className="px-4 py-2 text-sm border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50"
+            >
+              İptal
+            </button>
+            <button
+              type="button"
+              onClick={iseDon}
+              disabled={donuKayit || !iseDonus}
+              className="px-4 py-2 text-sm font-medium bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50"
+            >
+              {donuKayit ? 'Kaydediliyor…' : 'Kaydet'}
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   )
 }
