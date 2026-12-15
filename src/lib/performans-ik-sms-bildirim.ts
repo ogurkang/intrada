@@ -21,6 +21,12 @@ const TAMAM_DURUMLAR = ['amir2_onay', 'tamamlandi'] as const
 const VARSAYILAN_IK_METIN =
   'Sayın {ad_soyad}, {hedef} değerlendirmesi tamamlanmıştır. Değerlendirme Formuna ait Müdürlüğünüzce yapılacak işlemleri tamamlayabilirsiniz.'
 
+export type PerformansSonucMesajAlici = {
+  sicil: string
+  ad: string
+  telefon: string
+}
+
 function mudurlukHedefMetni(mudurlukAdi: string): string {
   const ad = mudurlukAdi.trim()
   if (!ad) return 'Müdürlüğünün'
@@ -44,7 +50,7 @@ function mudurlukReferans(mudurlukAdi: string): string {
 async function ikMuduruBul(
   supabase: SupabaseClient,
   baglam: PerformansOrgBaglam,
-): Promise<{ sicil: string; ad: string; telefon: string } | null> {
+): Promise<PerformansSonucMesajAlici | null> {
   const hedefBaz = mudurlukEslesmeBaz(PERFORMANS_IK_MUDURLUK_ADI)
 
   for (const b of baglam.birimler) {
@@ -79,6 +85,64 @@ async function ikMuduruBul(
   const telefon = gsmNormalize(cal?.telefon)
   if (!telefon) return null
   return { sicil, ad: cal?.ad_soyad?.trim() || sicil, telefon }
+}
+
+/**
+ * Sonuç Mesajı Tanımı listesindeki alıcılar (telefonu olanlar).
+ * Liste boşsa org/kadro üzerinden İK müdürüne düşer (geriye uyumluluk).
+ */
+export async function performansSonucMesajAlicilari(
+  supabase: SupabaseClient,
+  baglam?: PerformansOrgBaglam,
+): Promise<PerformansSonucMesajAlici[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: rows, error } = await (supabase as any)
+    .from('performans_sonuc_mesaj_alici')
+    .select('sicil_no, sira_no')
+    .order('sira_no', { ascending: true })
+    .order('sicil_no', { ascending: true })
+
+  if (error) {
+    console.error('PERFORMANS_IK_SMS: alıcı listesi okunamadı.', error.message)
+  }
+
+  const siciller = Array.from(
+    new Set(
+      (rows ?? [])
+        .map((r: { sicil_no?: string | null }) => String(r.sicil_no ?? '').trim())
+        .filter(Boolean),
+    ),
+  ) as string[]
+
+  if (siciller.length > 0) {
+    const { data: calisanlar } = await supabase
+      .from('calisan')
+      .select('sicil_no, ad_soyad, telefon')
+      .in('sicil_no', siciller)
+
+    const bySicil = new Map(
+      (calisanlar ?? []).map(c => [c.sicil_no, c] as const),
+    )
+    const out: PerformansSonucMesajAlici[] = []
+    for (const sicil of siciller) {
+      const cal = bySicil.get(sicil)
+      const telefon = gsmNormalize(cal?.telefon)
+      if (!telefon) {
+        console.error(`PERFORMANS_IK_SMS: ${sicil} için telefon yok, atlandı.`)
+        continue
+      }
+      out.push({
+        sicil,
+        ad: cal?.ad_soyad?.trim() || sicil,
+        telefon,
+      })
+    }
+    return out
+  }
+
+  const org = baglam ?? (await performansOrgBaglamiYukle(supabase))
+  const ik = await ikMuduruBul(supabase, org)
+  return ik ? [ik] : []
 }
 
 async function mudurlukTamamlandiMi(
@@ -127,9 +191,11 @@ async function ikSmsGonder(
 ): Promise<void> {
   const yazici = tryCreateServiceRoleClient() ?? supabase
   const baglam = await performansOrgBaglamiYukle(yazici)
-  const ikMudur = await ikMuduruBul(yazici, baglam)
-  if (!ikMudur) {
-    console.error('PERFORMANS_IK_SMS: İK müdürü veya telefon bulunamadı.')
+  const alicilar = await performansSonucMesajAlicilari(yazici, baglam)
+  if (alicilar.length === 0) {
+    console.error(
+      'PERFORMANS_IK_SMS: Sonuç mesajı alıcısı yok. Tanımlar → Sonuç Mesajı Tanımı ekranından personel ekleyin veya İK müdürü / telefonunu kontrol edin.',
+    )
     return
   }
 
@@ -153,29 +219,41 @@ async function ikSmsGonder(
     .maybeSingle()
 
   const sablon = smsSablon?.ik_tamamlanma_metin?.trim() || VARSAYILAN_IK_METIN
-  const metin = sablonDoldur(sablon, {
-    ad_soyad: ikMudur.ad,
-    hedef: params.hedef,
-  })
-
   const config = smsAyarToConfig(smsAyar)
   config.originator = originatorSec.originator
 
-  const sonuc = await smsGonderTekMetin(config, metin, [ikMudur.telefon])
-  const logId = await smsLogTekKayit(yazici, {
-    actorId: params.actorId,
-    actorEmail: params.actorEmail,
-    aliciAd: ikMudur.ad,
-    aliciSicil: ikMudur.sicil,
-    telefon: ikMudur.telefon,
-    mesaj: metin,
-    originator: config.originator,
-    baglam: 'performans_ik_tamamlanma',
-    sonuc,
-  })
+  let basariliSay = 0
+  let sonLogId: number | null = null
 
-  if (!sonuc.ok) {
-    console.error('PERFORMANS_IK_SMS:', sonuc.hata ?? 'Gönderim başarısız.')
+  for (const alici of alicilar) {
+    const metin = sablonDoldur(sablon, {
+      ad_soyad: alici.ad,
+      hedef: params.hedef,
+    })
+
+    const sonuc = await smsGonderTekMetin(config, metin, [alici.telefon])
+    const logId = await smsLogTekKayit(yazici, {
+      actorId: params.actorId,
+      actorEmail: params.actorEmail,
+      aliciAd: alici.ad,
+      aliciSicil: alici.sicil,
+      telefon: alici.telefon,
+      mesaj: metin,
+      originator: config.originator,
+      baglam: 'performans_ik_tamamlanma',
+      sonuc,
+    })
+
+    if (!sonuc.ok) {
+      console.error('PERFORMANS_IK_SMS:', alici.sicil, sonuc.hata ?? 'Gönderim başarısız.')
+      continue
+    }
+    basariliSay += 1
+    if (logId != null) sonLogId = logId
+  }
+
+  if (basariliSay === 0) {
+    console.error('PERFORMANS_IK_SMS: Hiçbir alıcıya SMS gönderilemedi.')
     return
   }
 
@@ -184,13 +262,14 @@ async function ikSmsGonder(
     donem_id: params.donemId,
     bildirim_tipi: params.bildirimTipi,
     referans: params.referans,
-    sms_log_id: logId,
+    sms_log_id: sonLogId,
   })
   if (kayitErr) console.error('PERFORMANS_IK_SMS_BILDIRIM_INSERT', kayitErr.message)
 }
 
 /**
- * Değerlendirme tamamlandığında İK müdürüne otomatik SMS dener (hata ana akışı kesmez).
+ * Değerlendirme tamamlandığında sonuç mesajı alıcılarına otomatik SMS dener (hata ana akışı kesmez).
+ * Müdürlük senaryosunda: o müdürlükteki tüm değerlendirmeler amir2_onay/tamamlandi olunca bir kez gider.
  */
 export async function performansTamamlanmaIkSmsDene(
   supabase: SupabaseClient,

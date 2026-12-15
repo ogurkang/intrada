@@ -17,6 +17,14 @@ const KARTLAR = [
     renk: 'border-sky-200 bg-sky-50',
   },
   {
+    kod: 'SNU',
+    href: '/performans/tanimlar/sonuc-mesaji',
+    baslik: 'Sonuç Mesajı Tanımı',
+    aciklama:
+      'Müdürlük değerlendirmesi bitince İK’ya gidecek sonuç SMS metni ve alıcı personel listesi.',
+    renk: 'border-emerald-200 bg-emerald-50',
+  },
+  {
     kod: 'IMZ',
     href: '/performans/tanimlar/imzalar',
     baslik: 'Amir İmzaları',
@@ -30,9 +38,10 @@ export default async function PerformansTanimlarHubPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any
 
-  const [{ count: kriterSay }, { count: imzaSay }, amirRes] = await Promise.all([
+  const [{ count: kriterSay }, { count: imzaSay }, { count: aliciSay }, amirRes] = await Promise.all([
     db.from('performans_kriter').select('id', { count: 'exact', head: true }).eq('aktif', true),
     db.from('performans_amir_imza').select('sicil_no', { count: 'exact', head: true }),
+    db.from('performans_sonuc_mesaj_alici').select('id', { count: 'exact', head: true }),
     db.from('performans_degerlendirme').select('amir1_sicil, amir2_sicil'),
   ])
 
@@ -45,6 +54,7 @@ export default async function PerformansTanimlarHubPage() {
   const sayilar: Record<string, string> = {
     KRT: `${kriterSay ?? 0} aktif kriter`,
     SMS: '1 şablon',
+    SNU: `${aliciSay ?? 0} alıcı`,
     IMZ: `${imzaSay ?? 0} / ${amirSet.size} amir imzalı`,
   }
 
@@ -59,7 +69,7 @@ export default async function PerformansTanimlarHubPage() {
         </Link>
         <h1 className="text-2xl font-bold text-slate-800">Tanımlar</h1>
         <p className="text-sm text-slate-500 mt-0.5">
-          Performans modülü kriter, SMS ve imza tanımları.
+          Performans modülü kriter, SMS, sonuç mesajı ve imza tanımları.
         </p>
       </div>
 
