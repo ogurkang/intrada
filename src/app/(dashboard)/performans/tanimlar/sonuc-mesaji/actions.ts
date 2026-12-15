@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { performansSonucMesajBekleyenleriDene } from '@/lib/performans-ik-sms-bildirim'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Sb = any
@@ -15,10 +16,10 @@ async function requireAdmin() {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) return { supabase, hata: 'Oturum gerekli.' as const }
+  if (!user) return { supabase, hata: 'Oturum gerekli.' as const, user: null }
   const access = await getAppAccess(supabase, user.id)
-  if (!isAdminLike(access)) return { supabase, hata: 'Bu işlem için yetkiniz yok.' as const }
-  return { supabase, hata: null as null }
+  if (!isAdminLike(access)) return { supabase, hata: 'Bu işlem için yetkiniz yok.' as const, user: null }
+  return { supabase, hata: null as null, user }
 }
 
 export async function performansSonucMesajMetinKaydet(metin: string): Promise<{ hata?: string }> {
@@ -43,7 +44,7 @@ export async function performansSonucMesajMetinKaydet(metin: string): Promise<{ 
 
 export async function performansSonucMesajAliciKaydet(
   siciller: string[],
-): Promise<{ hata?: string; kayitSayisi?: number }> {
+): Promise<{ hata?: string; kayitSayisi?: number; bekleyenDenenen?: number }> {
   const gate = await requireAdmin()
   if (gate.hata) return { hata: gate.hata }
   const sb = gate.supabase as Sb
@@ -65,7 +66,16 @@ export async function performansSonucMesajAliciKaydet(
     if (insErr) return { hata: insErr.message }
   }
 
+  let bekleyenDenenen = 0
+  if (temiz.length && gate.user) {
+    const bekleyen = await performansSonucMesajBekleyenleriDene(gate.supabase, {
+      actorId: gate.user.id,
+      actorEmail: gate.user.email ?? null,
+    })
+    bekleyenDenenen = bekleyen.denenen
+  }
+
   revalidatePath(PATH)
   revalidatePath(HUB)
-  return { kayitSayisi: temiz.length }
+  return { kayitSayisi: temiz.length, bekleyenDenenen }
 }

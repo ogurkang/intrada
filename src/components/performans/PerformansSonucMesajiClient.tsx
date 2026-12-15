@@ -148,11 +148,17 @@ export default function PerformansSonucMesajiClient({
       const r = await performansSonucMesajAliciKaydet(seciliListKeyler)
       if (r.hata) setHata(r.hata)
       else {
-        setMesaj(
+        const parcalar = [
           r.kayitSayisi != null
             ? `Alıcı listesi kaydedildi (${r.kayitSayisi} kişi).`
             : 'Alıcı listesi kaydedildi.',
-        )
+        ]
+        if (r.bekleyenDenenen && r.bekleyenDenenen > 0) {
+          parcalar.push(
+            `Tamamlanmış ${r.bekleyenDenenen} müdürlük/personel için sonuç SMS denemesi yapıldı.`,
+          )
+        }
+        setMesaj(parcalar.join(' '))
         router.refresh()
       }
     })

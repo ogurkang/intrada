@@ -328,3 +328,86 @@ export async function performansTamamlanmaIkSmsDene(
     console.error('PERFORMANS_IK_SMS', e)
   }
 }
+
+/**
+ * Açık dönemdeki tamamlanmış müdürlük / tek amir kayıtları için henüz gitmemiş sonuç SMS’lerini dener.
+ * Alıcı listesi kaydedildikten sonra Emlak gibi kaçmış bildirimleri tamamlamak için kullanılır.
+ */
+export async function performansSonucMesajBekleyenleriDene(
+  supabase: SupabaseClient,
+  params: { actorId: string; actorEmail: string | null },
+): Promise<{ denenen: number; hata?: string }> {
+  try {
+    const { data: donem } = await supabase
+      .from('performans_donem')
+      .select('id')
+      .eq('durum', 'Açık')
+      .order('id', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (!donem?.id) return { denenen: 0 }
+
+    const donemId = donem.id as number
+    const { data: rows } = await supabase
+      .from('performans_degerlendirme')
+      .select('sicil_no, mudurluk_adi, durum, tek_amir')
+      .eq('donem_id', donemId)
+
+    const liste = rows ?? []
+    let denenen = 0
+
+    const mudGrup = new Map<string, { ad: string; tamam: boolean }>()
+    for (const r of liste) {
+      if (r.tek_amir) continue
+      const ad = String(r.mudurluk_adi ?? '').trim()
+      if (!ad) continue
+      const ref = mudurlukReferans(ad)
+      const prev = mudGrup.get(ref)
+      const ok = TAMAM_DURUMLAR.includes(r.durum as (typeof TAMAM_DURUMLAR)[number])
+      if (!prev) mudGrup.set(ref, { ad, tamam: ok })
+      else mudGrup.set(ref, { ad: prev.ad, tamam: prev.tamam && ok })
+    }
+
+    for (const [referans, g] of mudGrup) {
+      if (!g.tamam) continue
+      if (await bildirimGonderildiMi(supabase, donemId, 'mudurluk', referans)) continue
+      await ikSmsGonder(supabase, {
+        donemId,
+        bildirimTipi: 'mudurluk',
+        referans,
+        hedef: mudurlukHedefMetni(g.ad),
+        actorId: params.actorId,
+        actorEmail: params.actorEmail,
+      })
+      denenen += 1
+    }
+
+    for (const r of liste) {
+      if (!r.tek_amir) continue
+      if (!TAMAM_DURUMLAR.includes(r.durum as (typeof TAMAM_DURUMLAR)[number])) continue
+      const referans = String(r.sicil_no ?? '').trim()
+      if (!referans) continue
+      if (await bildirimGonderildiMi(supabase, donemId, 'tek_amir', referans)) continue
+      const { data: cal } = await supabase
+        .from('calisan')
+        .select('ad_soyad')
+        .eq('sicil_no', referans)
+        .maybeSingle()
+      await ikSmsGonder(supabase, {
+        donemId,
+        bildirimTipi: 'tek_amir',
+        referans,
+        hedef: tekAmirHedefMetni(cal?.ad_soyad ?? referans),
+        actorId: params.actorId,
+        actorEmail: params.actorEmail,
+      })
+      denenen += 1
+    }
+
+    return { denenen }
+  } catch (e) {
+    console.error('PERFORMANS_IK_SMS_BEKLEYEN', e)
+    return { denenen: 0, hata: e instanceof Error ? e.message : 'Bekleyen SMS denemesi başarısız.' }
+  }
+}
