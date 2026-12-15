@@ -350,8 +350,8 @@ export default function KadroListClient({ data, personeller, statuler, mudurlule
     setSayfa(1)
   }
 
-  function csvExcelIndir() {
-    listeCsvIndir(
+  function listeExcelIndir() {
+    void listeCsvIndir(
       'kadro-hareketleri',
       [
         'Kadro Sıra No',
@@ -381,6 +381,7 @@ export default function KadroListClient({ data, personeller, statuler, mudurlule
           kadroDurumEtiketi(k),
         ]
       }),
+      { baslik: 'Kadro Hareketleri', sheetName: 'Kadro' },
     )
   }
 
@@ -512,7 +513,7 @@ export default function KadroListClient({ data, personeller, statuler, mudurlule
   return (
     <div>
       <SayfaBasligi baslik="Kadro Hareketleri" aciklama="Pozisyon atama ve görev kayıtları">
-        <ExcelDugmesi onClick={csvExcelIndir} />
+        <ExcelDugmesi onClick={listeExcelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
         <BirincilDugme onClick={() => void memurDbExcelIndir(data, unvanlar)}>Memur DB</BirincilDugme>
         <BirincilDugme onClick={() => void isciDbExcelIndir(data, unvanlar)}>İşçi DB</BirincilDugme>

@@ -33,6 +33,7 @@ import {
 import { IntradaLoader } from '@/components/ui/IntradaLoader'
 import SayfaTanitimTuru from '@/components/ui/SayfaTanitimTuru'
 import { kaydetSonrasiKapatVeYenile } from '@/lib/intrada-tab-sync'
+import { listeExcelIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
 import { LISTE_OTOMATIK_YENILE_MS, useListeOtomatikYenile } from '@/lib/use-liste-otomatik-yenile'
 
 type OrnekSatir = { sicil_no: string; ad_soyad: string; unvan: string; mudurluk: string; gecmis: number }
@@ -92,6 +93,7 @@ const EKLEME_TURLERI: {
 /** Şablonda tamamlanması gereken standartlar — sistem entegrasyonundan önce eksik kalmasın. */
 const STANDART_KONTROL: { id: string; baslik: string }[] = [
   { id: 'dugme-sira', baslik: 'Düğme sırası: Geri → Excel → PDF → sayfa düğmesi' },
+  { id: 'excel-xlsx', baslik: 'Excel: gerçek .xlsx (listeExcelIndir / raporExcelStandart; CSV yok)' },
   { id: 'pdf-renk', baslik: 'PDF Adobe kırmızısı (#EB1000, inline stil)' },
   { id: 'islemler-orta', baslik: 'İşlemler başlık + ikonlar ortalı' },
   { id: 'siralama', baslik: 'Sütun sıralama' },
@@ -142,6 +144,11 @@ const TUR_ADIMLARI: { hedef: string; baslik: string; metin: string }[] = [
 
 const KURALLAR: { konu: string; kural: string }[] = [
   { konu: 'Düğme sırası', kural: 'Geri → Excel → PDF → sayfa düğmesi (en sağ).' },
+  {
+    konu: 'Excel',
+    kural:
+      'listeExcelIndir / raporExcelStandart — gerçek .xlsx (Rapor Yönetimi teması). CSV uzantısı veya text/csv yok.',
+  },
   { konu: 'Renk', kural: 'Slate-800 dolu. Excel emerald-700. PDF #EB1000 (inline). Düzenle/Vazgeç/Yazdır çerçeveli.' },
   { konu: 'Yeni sekme', kural: 'Yeni, Düzenle, Detay yeni sekmede. Kaydet → kaydetSonrasiKapatVeYenile.' },
   { konu: 'İşlemler', kural: 'Ortalı. Saat → Kalem → Göz → Çöp. Silmeden önce onay modalı.' },
@@ -233,6 +240,15 @@ export default function SablonSayfaClient() {
 
   const bildir = (tur: 'basari' | 'hata' | 'bilgi', metin: string) => setBand({ tur, metin })
 
+  function sablonExcelIndir() {
+    void listeExcelIndir(
+      'sablon-ornek-liste',
+      ['Sicil No', 'Adı Soyadı', 'Unvan', 'Müdürlük'],
+      filtreli.map(r => [r.sicil_no, r.ad_soyad, r.unvan, r.mudurluk]),
+      { baslik: 'Şablon Örnek Liste', sheetName: 'Liste' },
+    )
+  }
+
   const ornekKaydet = () => {
     if (formMod === 'tekli' && !formAd.trim()) {
       bildir('hata', 'Adı alanı zorunludur.')
@@ -276,8 +292,8 @@ export default function SablonSayfaClient() {
         <div data-tur="tur-baslik">
           <SayfaBasligi baslik="Örnek Liste" aciklama="Liste ekranı standardı — işlev düğmeleri yeni sekmede">
             <GeriDugmesi hedef="Tanımlar" href="/tanimlar" />
-            <ExcelDugmesi onClick={() => bildir('bilgi', 'Excel İndir tıklandı')} />
-            <PdfDugmesi onClick={() => bildir('bilgi', 'PDF İndir tıklandı (Adobe kırmızı)')} />
+            <ExcelDugmesi onClick={sablonExcelIndir} />
+            <PdfDugmesi onClick={listeYazdir} />
             {!saltOkunur ? (
               <YeniKayitDugmesi onClick={() => bildir('bilgi', '+ Yeni Kayıt → yeni sekmede açılır')} />
             ) : null}
@@ -449,8 +465,8 @@ export default function SablonSayfaClient() {
         <div className="bg-white rounded-xl border border-slate-200 p-5">
           <SayfaBasligi baslik="Ayşe Yılmaz" aciklama="Sicil 1001 — Örnek Detay">
             <GeriDugmesi hedef="Örnek Liste" href="/tanimlar/sablon" />
-            <ExcelDugmesi onClick={() => bildir('bilgi', 'Excel İndir')} />
-            <PdfDugmesi onClick={() => bildir('bilgi', 'PDF İndir (Adobe kırmızı)')} />
+            <ExcelDugmesi onClick={sablonExcelIndir} />
+            <PdfDugmesi onClick={listeYazdir} />
             {!saltOkunur ? (
               <IkincilDugme onClick={() => bildir('bilgi', 'Düzenle → yeni sekme')}>Düzenle</IkincilDugme>
             ) : null}
