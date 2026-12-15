@@ -44,8 +44,8 @@ import {
   performansMudurLandingMi,
   type PerformansAmirErisim,
 } from '@/lib/performans-amir-erisim'
-import type { OrgBirimSatir } from '@/lib/performans-amir'
-import { performansAmirEsle } from '@/lib/performans-amir'
+import { baskanYardimcisiBirimindeMi, performansAmirEsle, type OrgBirimSatir } from '@/lib/performans-amir'
+import { performansBaskanYardimcisiUnvaniMi } from '@/lib/performans-unvan'
 import {
   performansUcAyKuraliYukle,
   performansUcAyListedeMi,
@@ -193,7 +193,13 @@ export default async function PerformansDonemDashboardPage({
     if (!admin) {
       if (!kadroMemur) return []
       const unvan = etkinUnvanMap.get(r.sicil_no)
+      // BY satırları müdürlük personel filtresinde elenir; başkanın
+      // «Müdür ve Başkan Yardımcısı Değerlendirmeleri» listesinde kalmalı.
+      const baskanYardimcisiSatiri =
+        performansBaskanYardimcisiUnvaniMi(unvan ?? '') ||
+        (birimler.length > 0 && baskanYardimcisiBirimindeMi(r.sicil_no, birimler))
       if (
+        !baskanYardimcisiSatiri &&
         !performansMudurlukPersonelSatirindaMi({
           unvan,
           sicilNo: r.sicil_no,
