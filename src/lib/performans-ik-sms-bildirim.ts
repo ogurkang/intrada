@@ -47,7 +47,7 @@ function mudurlukReferans(mudurlukAdi: string): string {
   return mudurlukEslesmeBaz(mudurlukAdi) || trNormalize(mudurlukAdi)
 }
 
-async function ikMuduruBul(
+async function ikemMuduruBul(
   supabase: SupabaseClient,
   baglam: PerformansOrgBaglam,
 ): Promise<PerformansSonucMesajAlici | null> {
@@ -89,7 +89,7 @@ async function ikMuduruBul(
 
 /**
  * Sonuç Mesajı Tanımı listesindeki alıcılar (telefonu olanlar).
- * Liste boşsa org/kadro üzerinden İK müdürüne düşer (geriye uyumluluk).
+ * Liste boşsa org/kadro üzerinden İKEM müdürüne düşer (geriye uyumluluk).
  */
 export async function performansSonucMesajAlicilari(
   supabase: SupabaseClient,
@@ -103,7 +103,7 @@ export async function performansSonucMesajAlicilari(
     .order('sicil_no', { ascending: true })
 
   if (error) {
-    console.error('PERFORMANS_IK_SMS: alıcı listesi okunamadı.', error.message)
+    console.error('PERFORMANS_IKEM_SMS: alıcı listesi okunamadı.', error.message)
   }
 
   const siciller = Array.from(
@@ -128,7 +128,7 @@ export async function performansSonucMesajAlicilari(
       const cal = bySicil.get(sicil)
       const telefon = gsmNormalize(cal?.telefon)
       if (!telefon) {
-        console.error(`PERFORMANS_IK_SMS: ${sicil} için telefon yok, atlandı.`)
+        console.error(`PERFORMANS_IKEM_SMS: ${sicil} için telefon yok, atlandı.`)
         continue
       }
       out.push({
@@ -141,8 +141,8 @@ export async function performansSonucMesajAlicilari(
   }
 
   const org = baglam ?? (await performansOrgBaglamiYukle(supabase))
-  const ik = await ikMuduruBul(supabase, org)
-  return ik ? [ik] : []
+  const ikem = await ikemMuduruBul(supabase, org)
+  return ikem ? [ikem] : []
 }
 
 async function mudurlukTamamlandiMi(
@@ -194,20 +194,20 @@ async function ikSmsGonder(
   const alicilar = await performansSonucMesajAlicilari(yazici, baglam)
   if (alicilar.length === 0) {
     console.error(
-      'PERFORMANS_IK_SMS: Sonuç mesajı alıcısı yok. Tanımlar → Sonuç Mesajı Tanımı ekranından personel ekleyin veya İK müdürü / telefonunu kontrol edin.',
+      'PERFORMANS_IKEM_SMS: Sonuç mesajı alıcısı yok. Tanımlar → Sonuç Mesajı Tanımı ekranından personel ekleyin veya İKEM müdürü / telefonunu kontrol edin.',
     )
     return
   }
 
   const smsAyar = await fetchSmsAyar(yazici)
   if (!smsAyarHazirMi(smsAyar)) {
-    console.error('PERFORMANS_IK_SMS: SMS ayarları hazır değil.')
+    console.error('PERFORMANS_IKEM_SMS: SMS ayarları hazır değil.')
     return
   }
 
   const originatorSec = performansAmir2SmsOriginator(smsAyar)
   if (originatorSec.hata || !originatorSec.originator) {
-    console.error('PERFORMANS_IK_SMS:', originatorSec.hata ?? 'Originator seçilemedi.')
+    console.error('PERFORMANS_IKEM_SMS:', originatorSec.hata ?? 'Originator seçilemedi.')
     return
   }
 
@@ -245,7 +245,7 @@ async function ikSmsGonder(
     })
 
     if (!sonuc.ok) {
-      console.error('PERFORMANS_IK_SMS:', alici.sicil, sonuc.hata ?? 'Gönderim başarısız.')
+      console.error('PERFORMANS_IKEM_SMS:', alici.sicil, sonuc.hata ?? 'Gönderim başarısız.')
       continue
     }
     basariliSay += 1
@@ -253,7 +253,7 @@ async function ikSmsGonder(
   }
 
   if (basariliSay === 0) {
-    console.error('PERFORMANS_IK_SMS: Hiçbir alıcıya SMS gönderilemedi.')
+    console.error('PERFORMANS_IKEM_SMS: Hiçbir alıcıya SMS gönderilemedi.')
     return
   }
 
@@ -264,7 +264,7 @@ async function ikSmsGonder(
     referans: params.referans,
     sms_log_id: sonLogId,
   })
-  if (kayitErr) console.error('PERFORMANS_IK_SMS_BILDIRIM_INSERT', kayitErr.message)
+  if (kayitErr) console.error('PERFORMANS_IKEM_SMS_BILDIRIM_INSERT', kayitErr.message)
 }
 
 /**
@@ -325,7 +325,7 @@ export async function performansTamamlanmaIkSmsDene(
       actorEmail: params.actorEmail,
     })
   } catch (e) {
-    console.error('PERFORMANS_IK_SMS', e)
+    console.error('PERFORMANS_IKEM_SMS', e)
   }
 }
 
@@ -407,7 +407,7 @@ export async function performansSonucMesajBekleyenleriDene(
 
     return { denenen }
   } catch (e) {
-    console.error('PERFORMANS_IK_SMS_BEKLEYEN', e)
+    console.error('PERFORMANS_IKEM_SMS_BEKLEYEN', e)
     return { denenen: 0, hata: e instanceof Error ? e.message : 'Bekleyen SMS denemesi başarısız.' }
   }
 }

@@ -21,7 +21,7 @@ const KARTLAR = [
     href: '/performans/tanimlar/sonuc-mesaji',
     baslik: 'Sonuç Mesajı Tanımı',
     aciklama:
-      'Müdürlük değerlendirmesi bitince İK’ya gidecek sonuç SMS metni ve alıcı personel listesi.',
+      'Müdürlük değerlendirmesi bitince İKEM’e gidecek sonuç SMS metni ve alıcı personel listesi.',
     renk: 'border-emerald-200 bg-emerald-50',
   },
   {

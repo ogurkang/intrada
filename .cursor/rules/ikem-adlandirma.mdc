@@ -1,0 +1,13 @@
+---
+description: İKEM adlandırması — İK kısaltması kullanılmaz
+alwaysApply: true
+---
+
+# İKEM adlandırması
+
+- **İK** yazma. Kullanıcı bu kısaltmayı istemiyor.
+- **İK** = yalnızca «insan kaynakları» anlamına gelir; kurum birimi için doğru değildir.
+- Doğru birim adı: **İnsan Kaynakları ve Eğitim Müdürlüğü**
+- Kısa biçim: **İKEM** veya **ikem** (bağlama göre)
+- Kullanıcıya, UI metinlerine, yorumlara, commit/PR özetlerine ve sohbet cevaplarına «İK müdürü», «İK’ya», «İK SMS» vb. yazma.
+- Tercih sırası: uzun ad → **İKEM** / **ikem**. «İK» asla.

@@ -1321,7 +1321,7 @@ export async function performansDegerlendirmeTopluSifirla(params: {
   if (kayitErr) return { hata: kayitErr.message }
 
   // Dashboard ile aynı: mudurluk_adi + kadro/görev müdürlüğü
-  // (statu şartı yok — müdür satırları da dahil; ör. Sıtkı: kayıt İK, görev Afet)
+  // (statu şartı yok — müdür satırları da dahil; ör. Sıtkı: kayıt İKEM, görev Afet)
   const kadroRows = await tumAktifKadroHareketleriYukle<{
     asil?: string | null
     vekil?: string | null
