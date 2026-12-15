@@ -2,8 +2,20 @@
 import type { GelistirmelerData } from '@/lib/gelistirmeler-shared'
 
 export const gelistirmelerData: GelistirmelerData = {
-  "generatedAt": "2026-12-14T20:03:11.337Z",
+  "generatedAt": "2026-12-15T04:52:00.717Z",
   "commits": [
+    {
+      "hash": "9249b88",
+      "fullHash": "9249b88b9448a3bb458bd42f89e6182cf9cff4d9",
+      "date": "2026-12-15",
+      "subject": "Karsilastirma: mudur kiyasinda KHA/kadro >4 ise 4. derece kazanc tanimi."
+    },
+    {
+      "hash": "d3e1f56",
+      "fullHash": "d3e1f562eca444fe3eb7e7432dbe0c7036fdc4bf",
+      "date": "2026-12-14",
+      "subject": "Mihenk taslari: karsilastirma mudur sart commitini ekle."
+    },
     {
       "hash": "23271af",
       "fullHash": "23271af7352c5ead7490fd6a138c98c6afaefc13",
@@ -231,18 +243,6 @@ export const gelistirmelerData: GelistirmelerData = {
       "fullHash": "e9d1a18a5e906a6538655b5c11b5dc83aab9b3eb",
       "date": "2026-12-10",
       "subject": "ic-kontrol: Gonderilecek SMS ekrani onayli gonderim ve test modu"
-    },
-    {
-      "hash": "17d9db8",
-      "fullHash": "17d9db8678d4db51d54595850793b9357e3389eb",
-      "date": "2026-12-10",
-      "subject": "ic-kontrol: SMS onayla gonderim, test modu, otomatik cron kaldirildi"
-    },
-    {
-      "hash": "36f148e",
-      "fullHash": "36f148e35d90fc3a3245b7a0ee76b38f5d345d1d",
-      "date": "2026-12-10",
-      "subject": "ic-kontrol: Gonderilecek SMS tablosu (onizleme) ve ADPZRIBLD baslik"
     }
   ]
 }
