@@ -54,6 +54,7 @@ supabase/.temp/
 /docs/saglik/
 /docs/görev yeri/
 /docs/iş akışları/
+/docs/perperf/ekranlar/_anon/
 /scripts/gyl-sira-excelden.mjs
 /scripts/org-sema-by-onar.mjs
 /scripts/tr-baslik-yazim-migrate.mjs
