@@ -2224,6 +2224,7 @@ export interface Database {
           ad_soyad: string | null
           kurum_adi: string | null
           e_posta: string | null
+          ana_sayfa_gorunum: 'detayli' | 'ozet'
         }
         Insert: {
           id: string
@@ -2239,6 +2240,7 @@ export interface Database {
           ad_soyad?: string | null
           kurum_adi?: string | null
           e_posta?: string | null
+          ana_sayfa_gorunum?: 'detayli' | 'ozet'
         }
         Update: {
           id?: string
@@ -2254,6 +2256,7 @@ export interface Database {
           ad_soyad?: string | null
           kurum_adi?: string | null
           e_posta?: string | null
+          ana_sayfa_gorunum?: 'detayli' | 'ozet'
         }
         Relationships: []
       }

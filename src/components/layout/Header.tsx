@@ -1,19 +1,37 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useEffect, useState, useTransition } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { disDenetciSentetikEmailMi } from '@/lib/kullanici-adi'
+import {
+  anaSayfaGorunumKaydet,
+  type AnaSayfaGorunum,
+} from '@/app/(dashboard)/hesap/ana-sayfa-gorunum/actions'
 
 interface HeaderProps {
   userEmail?: string
   onMenuClick?: () => void
   /** Kullanıcı rolü: üst şeritte "Sayın …, Hoşgeldiniz." */
   kullaniciKarsilamaAd?: string | null
+  /** Ana sayfa görünüm tercihi */
+  anaSayfaGorunum?: AnaSayfaGorunum
 }
 
-export default function Header({ userEmail, onMenuClick, kullaniciKarsilamaAd }: HeaderProps) {
+export default function Header({
+  userEmail,
+  onMenuClick,
+  kullaniciKarsilamaAd,
+  anaSayfaGorunum = 'detayli',
+}: HeaderProps) {
+  const router = useRouter()
   const [cikisYapiliyor, setCikisYapiliyor] = useState(false)
+  const [gorunum, setGorunum] = useState<AnaSayfaGorunum>(anaSayfaGorunum)
+  const [pending, startTransition] = useTransition()
+  useEffect(() => {
+    setGorunum(anaSayfaGorunum)
+  }, [anaSayfaGorunum])
   const sagKimlik = disDenetciSentetikEmailMi(userEmail)
     ? kullaniciKarsilamaAd?.trim() || null
     : userEmail
@@ -27,9 +45,29 @@ export default function Header({ userEmail, onMenuClick, kullaniciKarsilamaAd }:
     } catch {
       /* yine login'e git */
     }
-    // Soft router.push oturum çerezini bazen temizlemeden geri döndürüyordu; hard redirect şart.
     window.location.assign('/login')
   }
+
+  function gorunumDegistir(yeni: AnaSayfaGorunum) {
+    if (yeni === gorunum || pending) return
+    const onceki = gorunum
+    setGorunum(yeni)
+    startTransition(async () => {
+      const sonuc = await anaSayfaGorunumKaydet(yeni)
+      if (!sonuc.ok) {
+        setGorunum(onceki)
+        return
+      }
+      router.refresh()
+      if (typeof window !== 'undefined' && window.location.pathname === '/') {
+        /* ana sayfa zaten refresh ile güncellenir */
+      } else {
+        router.push('/')
+      }
+    })
+  }
+
+  const ozetAktif = gorunum === 'ozet'
 
   return (
     <header className="border-b border-slate-200 bg-white">
@@ -57,14 +95,47 @@ export default function Header({ userEmail, onMenuClick, kullaniciKarsilamaAd }:
           ) : null}
         </div>
 
-        {/* Orta: şifre değiştir */}
-        <div className="flex justify-center justify-self-center lg:px-4">
+        {/* Orta: şifre değiştir + görünüm anahtarı */}
+        <div className="flex flex-col items-center justify-self-center gap-2 lg:px-4">
           <Link
             href="/hesap/sifre"
             className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 shadow-sm transition-colors hover:bg-slate-50"
           >
             Şifre değiştir
           </Link>
+
+          <div
+            className="inline-flex items-center gap-2"
+            role="group"
+            aria-label="Ana sayfa görünümü"
+          >
+            <span
+              className={`text-xs font-medium ${!ozetAktif ? 'text-slate-900' : 'text-slate-400'}`}
+            >
+              Detaylı
+            </span>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => gorunumDegistir(ozetAktif ? 'detayli' : 'ozet')}
+              className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60 ${
+                ozetAktif ? 'bg-teal-700' : 'bg-slate-300'
+              }`}
+              aria-pressed={ozetAktif}
+              aria-label={ozetAktif ? 'Özet görünüm açık' : 'Detaylı görünüm açık'}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${
+                  ozetAktif ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+            <span
+              className={`text-xs font-medium ${ozetAktif ? 'text-slate-900' : 'text-slate-400'}`}
+            >
+              Özet
+            </span>
+          </div>
         </div>
 
         {/* Sağ: kimlik + çıkış */}

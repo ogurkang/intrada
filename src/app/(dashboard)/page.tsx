@@ -1,10 +1,12 @@
 import { createClient } from '@/lib/supabase/server'
 import DashboardClient from '@/components/dashboard/DashboardClient'
 import KullaniciAnaSayfa from '@/components/dashboard/KullaniciAnaSayfa'
+import KullaniciAnaSayfaDeneme from '@/components/dashboard/KullaniciAnaSayfaDeneme'
 import AdabelAnaSayfa from '@/components/dashboard/AdabelAnaSayfa'
 import type { GorevHatirlaticiItem } from '@/components/dashboard/GorevHatirlaticiWidget'
 import { getGelistirmelerCount } from '@/lib/gelistirmeler-server'
 import { getAppAccess } from '@/lib/app-access'
+import { anaSayfaOzetYukle } from '@/lib/ana-sayfa-ozet-yukle'
 import { dashboardStatuSayilariHesapla, dashboardKadroSatirlariYukle } from '@/lib/dashboard-statu-sayilari'
 import { fetchAllIzinHareketleriByYil } from '@/lib/izin-hareketleri-load'
 import { fetchAllFirmaCalisanlar, fetchAllPaged } from '@/lib/supabase-sayfala'
@@ -29,6 +31,29 @@ export default async function DashboardPage() {
     data: { user },
   } = await supabase.auth.getUser()
   const access = user ? await getAppAccess(supabase, user.id) : { mode: 'full' as const }
+
+  if (user) {
+    const { data: pref } = await supabase
+      .from('app_profiles')
+      .select('ana_sayfa_gorunum')
+      .eq('id', user.id)
+      .maybeSingle()
+    if (pref?.ana_sayfa_gorunum === 'ozet') {
+      const ozet = await anaSayfaOzetYukle(supabase, access)
+      return (
+        <KullaniciAnaSayfaDeneme
+          sicilNo={ozet.sicilNo}
+          menuIzinleri={ozet.menuIzinleri}
+          tumModuller={ozet.tumModuller}
+          karsilamaAd={ozet.karsilamaAd}
+          izinOzet={ozet.izinOzet}
+          organizasyon={ozet.organizasyon}
+          orgZincir={ozet.orgZincir}
+          egitimOzet={ozet.egitimOzet}
+        />
+      )
+    }
+  }
 
   if (user && access.mode === 'kullanici') {
     return (

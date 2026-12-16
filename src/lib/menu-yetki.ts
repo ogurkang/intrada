@@ -103,6 +103,9 @@ export function kullaniciPathAllowed(
   /** Ana sayfa KPI — git geliştirme listesi (modül izni gerekmez) */
   if (path === '/mihenk-taslari') return true
 
+  /** Local ana sayfa UI denemesi (http://localhost:3000/1) */
+  if (path === '/1') return true
+
   // İlk kurulum: modül seçimi olmadan da tamamlanabilmeli (PermissionGate ile çakışmasın)
   if (path === '/hesap/ilk-kurulum' || path.startsWith('/hesap/ilk-kurulum/')) return true
 

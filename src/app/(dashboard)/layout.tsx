@@ -63,6 +63,7 @@ export default async function DashboardLayout({
   let profil = cached.profil
   let access = cached.access
   let kullaniciKarsilamaAd = cached.kullaniciKarsilamaAd
+  const anaSayfaGorunum = cached.anaSayfaGorunum ?? 'detayli'
 
   // Önbellekte profil yoksa: oluştur / taze oku (null’u 90 sn kilitlememek için cache’e güvenme)
   if (!profil) {
@@ -159,6 +160,7 @@ export default async function DashboardLayout({
         thHizmetYiliMenuAcik={thHizmetYiliMenuAcik}
         askerlikSureleriMenuAcik={askerlikSureleriMenuAcik}
         performansDegerlendirmeHref={performansDegerlendirmeHref}
+        anaSayfaGorunum={anaSayfaGorunum}
       >
         {children}
       </DashboardShell>

@@ -9,14 +9,18 @@ import { getAppAccess, isAdminLike, type AppAccess } from '@/lib/app-access'
 import type { AppProfileEnsure } from '@/lib/app-profile-ensure'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
 
+export type AnaSayfaGorunum = 'detayli' | 'ozet'
+
 export type DashboardUserShell = {
   profil: AppProfileEnsure | null
   access: AppAccess
   kullaniciKarsilamaAd: string | null
+  anaSayfaGorunum: AnaSayfaGorunum
 }
 
-const SELECT_PROFIL_TAM = 'id, sicil_no, ilk_giris_tamam, profil_turu, ad_soyad'
-const SELECT_PROFIL_ESKI = 'id, sicil_no, ilk_giris_tamam'
+const SELECT_PROFIL_TAM =
+  'id, sicil_no, ilk_giris_tamam, profil_turu, ad_soyad, ana_sayfa_gorunum'
+const SELECT_PROFIL_ESKI = 'id, sicil_no, ilk_giris_tamam, profil_turu, ad_soyad'
 
 function profilNormalize(row: {
   id: string
@@ -34,10 +38,15 @@ function profilNormalize(row: {
   }
 }
 
+function gorunumCoz(v: unknown): AnaSayfaGorunum {
+  return v === 'ozet' ? 'ozet' : 'detayli'
+}
+
 async function fetchUserShell(userId: string): Promise<DashboardUserShell> {
   const supabase = createServiceRoleClient()
 
   let profil: AppProfileEnsure | null = null
+  let anaSayfaGorunum: AnaSayfaGorunum = 'detayli'
   const tam = await supabase
     .from('app_profiles')
     .select(SELECT_PROFIL_TAM)
@@ -45,6 +54,9 @@ async function fetchUserShell(userId: string): Promise<DashboardUserShell> {
     .maybeSingle()
   if (!tam.error && tam.data) {
     profil = profilNormalize(tam.data)
+    anaSayfaGorunum = gorunumCoz(
+      (tam.data as { ana_sayfa_gorunum?: string }).ana_sayfa_gorunum,
+    )
   } else if (tam.error) {
     const eski = await supabase
       .from('app_profiles')
@@ -76,7 +88,7 @@ async function fetchUserShell(userId: string): Promise<DashboardUserShell> {
     }
   }
 
-  return { profil, access, kullaniciKarsilamaAd }
+  return { profil, access, kullaniciKarsilamaAd, anaSayfaGorunum }
 }
 
 /** Kullanıcı kabuğu: ~90 sn. Yetki iptali en geç bu süre sonra yansır. */

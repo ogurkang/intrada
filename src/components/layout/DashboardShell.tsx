@@ -30,6 +30,8 @@ interface DashboardShellProps {
   askerlikSureleriMenuAcik?: boolean
   /** Amir/hayalet için güncel dönem URL’si; admin için dönem listesi. */
   performansDegerlendirmeHref?: string
+  /** Ana sayfa: detayli | ozet */
+  anaSayfaGorunum?: 'detayli' | 'ozet'
 }
 
 export default function DashboardShell({
@@ -46,6 +48,7 @@ export default function DashboardShell({
   thHizmetYiliMenuAcik = false,
   askerlikSureleriMenuAcik = false,
   performansDegerlendirmeHref = '/performans/degerlendirme',
+  anaSayfaGorunum = 'detayli',
 }: DashboardShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
@@ -90,6 +93,7 @@ export default function DashboardShell({
           userEmail={userEmail}
           kullaniciKarsilamaAd={hayaletDurum?.aktif ? hayaletDurum.hedefAdSoyad : kullaniciKarsilamaAd}
           onMenuClick={() => setSidebarOpen((o) => !o)}
+          anaSayfaGorunum={anaSayfaGorunum}
         />
         <main className="flex-1 p-6 overflow-auto">
           {hayaletDurum?.aktif ? (
