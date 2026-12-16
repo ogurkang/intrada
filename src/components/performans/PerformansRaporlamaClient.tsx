@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
@@ -9,6 +9,8 @@ import {
   type PerformansEk3Satir,
 } from '@/lib/performans-ek3-rapor'
 import type { PerformansDonemOzet } from '@/lib/performans-raporlama-yukle'
+import { performansEk5OnizleVeri } from '@/app/(dashboard)/performans/actions'
+import { performansEk5YazdirVeri } from '@/lib/performans-ek5-yazdir-veri'
 
 type Props = {
   donemler: PerformansDonemOzet[]
@@ -169,6 +171,43 @@ export default function PerformansRaporlamaClient({
   )
 }
 
+function Ek5YazdirIkonDugmesi({ degerlendirmeId }: { degerlendirmeId: number }) {
+  const [pending, start] = useTransition()
+  const [hata, setHata] = useState<string | null>(null)
+
+  function tikla() {
+    setHata(null)
+    start(async () => {
+      const res = await performansEk5OnizleVeri(degerlendirmeId)
+      if (res.hata || !res.veri) {
+        setHata(res.hata ?? 'Form yüklenemedi.')
+        return
+      }
+      await performansEk5YazdirVeri(res.veri)
+    })
+  }
+
+  return (
+    <span className="inline-flex flex-col items-end gap-0.5">
+      <button
+        type="button"
+        onClick={tikla}
+        disabled={pending}
+        title="Ek-5 formu yazdır / PDF kaydet"
+        aria-label="Ek-5 formu yazdır"
+        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-emerald-600 hover:bg-emerald-50 disabled:opacity-50"
+      >
+        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M7 10l5 5 5-5" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 15V3" />
+        </svg>
+      </button>
+      {hata ? <span className="max-w-[140px] text-[10px] text-red-600 text-right">{hata}</span> : null}
+    </span>
+  )
+}
+
 function Ek3Tablo({ satirlar }: { satirlar: PerformansEk3Satir[] }) {
   return (
     <table className="min-w-full text-sm">
@@ -184,7 +223,7 @@ function Ek3Tablo({ satirlar }: { satirlar: PerformansEk3Satir[] }) {
           <th className="px-3 py-2 whitespace-nowrap text-center">Genel Toplam Not Ort.</th>
           <th className="px-3 py-2 whitespace-nowrap">1. Amir</th>
           <th className="px-3 py-2 whitespace-nowrap">2. Amir</th>
-          <th className="px-3 py-2 whitespace-nowrap text-right">İşlem</th>
+          <th className="px-3 py-2 whitespace-nowrap text-right w-12" />
         </tr>
       </thead>
       <tbody>
@@ -203,13 +242,7 @@ function Ek3Tablo({ satirlar }: { satirlar: PerformansEk3Satir[] }) {
             <td className="px-3 py-2 text-xs text-slate-600">{s.amir1_ad ?? '—'}</td>
             <td className="px-3 py-2 text-xs text-slate-600">{s.amir2_ad ?? '—'}</td>
             <td className="px-3 py-2 text-right">
-              <a
-                href={`/api/performans/raporlama/ek5/pdf?degerlendirme_id=${s.degerlendirme_id}`}
-                className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                title="Ek-5 Performans Değerlendirme Formu (imzalı PDF)"
-              >
-                İndir
-              </a>
+              <Ek5YazdirIkonDugmesi degerlendirmeId={s.degerlendirme_id} />
             </td>
           </tr>
         ))}
