@@ -56,10 +56,18 @@ export default function PerformansRaporlamaClient({
     [filtreliEk3],
   )
 
+  const [pdfOlarakIndir, setPdfOlarakIndir] = useState(true)
+
   const excelHref = useMemo(() => {
     const p = new URLSearchParams({ donem_id: String(seciliDonemId) })
     if (seciliMudurluk) p.set('mudurluk', seciliMudurluk)
     return `/api/performans/raporlama/ek3/excel?${p.toString()}`
+  }, [seciliDonemId, seciliMudurluk])
+
+  const pdfHref = useMemo(() => {
+    const p = new URLSearchParams({ donem_id: String(seciliDonemId) })
+    if (seciliMudurluk) p.set('mudurluk', seciliMudurluk)
+    return `/api/performans/raporlama/ek3/pdf?${p.toString()}`
   }, [seciliDonemId, seciliMudurluk])
 
   const geriHref = hayaletAktif ? degerlendirmeHref : '/performans'
@@ -163,6 +171,34 @@ export default function PerformansRaporlamaClient({
               <Ek2Kart key={s.degerlendirme_id} satir={s} hayaletAktif={hayaletAktif} />
             ))}
           </div>
+        </section>
+      )}
+
+      {gosterilenEk3.length > 0 && (
+        <section className="rounded-xl border border-slate-200 bg-white p-4 flex flex-wrap items-center justify-between gap-3">
+          <label className="inline-flex items-center gap-2 text-sm text-slate-700 select-none">
+            <input
+              type="checkbox"
+              checked={pdfOlarakIndir}
+              onChange={e => setPdfOlarakIndir(e.target.checked)}
+              className="h-4 w-4 rounded border-slate-300"
+            />
+            PDF olarak indir
+          </label>
+          <a
+            href={pdfOlarakIndir ? pdfHref : undefined}
+            aria-disabled={!pdfOlarakIndir}
+            onClick={e => {
+              if (!pdfOlarakIndir) e.preventDefault()
+            }}
+            className={`rounded-lg px-4 py-2 text-sm font-medium ${
+              pdfOlarakIndir
+                ? 'bg-slate-800 text-white hover:bg-slate-700'
+                : 'bg-slate-100 text-slate-400 pointer-events-none'
+            }`}
+          >
+            Ek-3 PDF İndir
+          </a>
         </section>
       )}
     </div>

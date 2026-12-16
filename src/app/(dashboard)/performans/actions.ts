@@ -42,6 +42,7 @@ import {
   type PerformansEk2Form,
 } from '@/lib/performans-ek2'
 import { performansAmirImzaHaritasi, PERFORMANS_IMZA_BUCKET } from '@/lib/performans-amir-imza'
+import { performansEk3TamamlanmisMi } from '@/lib/performans-ek3-rapor'
 import type { OrgBirimSatir } from '@/lib/performans-amir'
 import { sablonDoldur } from '@/lib/sms-sablon'
 import { fetchSmsAyar, smsAyarHazirMi, smsAyarToConfig } from '@/lib/sms-ayar'
@@ -1161,6 +1162,8 @@ export async function performansEk5OnizleVeri(
     deg.amir2_onay_at ?? deg.amir1_tamam_at ?? deg.updated_at ?? null
 
   const imzaMap = await performansAmirImzaHaritasi(supabase, amirSiciller)
+  // İmza görselleri yalnızca personelin değerlendirmesi tamamlandığında (amir2_onay / tamamlandi)
+  const imzaGoster = performansEk3TamamlanmisMi(String(deg.durum ?? ''))
 
   return {
     veri: {
@@ -1183,8 +1186,10 @@ export async function performansEk5OnizleVeri(
       amir2_unvan: deg.amir2_sicil ? (amirUnvanMap[deg.amir2_sicil] ?? null) : null,
       amir1_tarih: performansTarihGgAaYyyy(deg.amir1_tamam_at),
       amir2_tarih: performansTarihGgAaYyyy(deg.amir2_onay_at),
-      amir1_imza_url: deg.amir1_sicil ? (imzaMap[deg.amir1_sicil]?.imza_url ?? null) : null,
-      amir2_imza_url: deg.amir2_sicil ? (imzaMap[deg.amir2_sicil]?.imza_url ?? null) : null,
+      amir1_imza_url:
+        imzaGoster && deg.amir1_sicil ? (imzaMap[deg.amir1_sicil]?.imza_url ?? null) : null,
+      amir2_imza_url:
+        imzaGoster && deg.amir2_sicil ? (imzaMap[deg.amir2_sicil]?.imza_url ?? null) : null,
       kriterler,
     },
   }
