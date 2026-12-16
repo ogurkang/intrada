@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, useState, useTransition } from 'react'
+import { useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import type { Tables } from '@/types/database'
@@ -10,12 +10,7 @@ import {
   performansImzaAuditDegerGoster,
 } from '@/lib/performans-imza-audit'
 import { performansAmirImzaYukle } from '@/app/(dashboard)/performans/actions'
-import PerformansEk5FormIcerik from '@/components/performans/PerformansEk5FormIcerik'
-import {
-  performansEk5TaslakVeri,
-  type Ek5TaslakKriter,
-} from '@/lib/performans-ek5-taslak'
-import { performansEk5Yazdir } from '@/lib/performans-ek5-print'
+import { GozDetayLink, SaatGecmisDugmesi } from '@/components/ui/TabloIslemIkonlari'
 
 export type PerformansAmirImzaSatir = {
   sicil_no: string
@@ -31,12 +26,10 @@ export default function PerformansImzalarClient({
   amirler,
   isAdmin,
   auditLoglarBySicil,
-  taslakKriterler,
 }: {
   amirler: PerformansAmirImzaSatir[]
   isAdmin: boolean
   auditLoglarBySicil: Record<string, Tables<'personel_audit_log'>[]>
-  taslakKriterler: Ek5TaslakKriter[]
 }) {
   const router = useRouter()
   const [pending, start] = useTransition()
@@ -44,44 +37,6 @@ export default function PerformansImzalarClient({
   const [mesaj, setMesaj] = useState<string | null>(null)
   const [gecmisSicil, setGecmisSicil] = useState<string | null>(null)
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({})
-
-  const varsayilanAmir1 =
-    amirler.find(a => a.roller.includes('1. amir') && a.imza_url)?.sicil_no ??
-    amirler.find(a => a.roller.includes('1. amir'))?.sicil_no ??
-    amirler[0]?.sicil_no ??
-    ''
-  const varsayilanAmir2 =
-    amirler.find(a => a.roller.includes('2. amir') && a.imza_url && a.sicil_no !== varsayilanAmir1)
-      ?.sicil_no ??
-    amirler.find(a => a.roller.includes('2. amir') && a.sicil_no !== varsayilanAmir1)?.sicil_no ??
-    ''
-
-  const [taslakAmir1, setTaslakAmir1] = useState(varsayilanAmir1)
-  const [taslakAmir2, setTaslakAmir2] = useState(varsayilanAmir2)
-
-  const taslakVeri = useMemo(() => {
-    const a1 = amirler.find(a => a.sicil_no === taslakAmir1) ?? null
-    const a2 = amirler.find(a => a.sicil_no === taslakAmir2) ?? null
-    return performansEk5TaslakVeri({
-      kriterler: taslakKriterler,
-      amir1: a1
-        ? {
-            sicil_no: a1.sicil_no,
-            ad_soyad: a1.ad_soyad,
-            unvan: a1.unvan,
-            imza_url: a1.imza_url,
-          }
-        : null,
-      amir2: a2
-        ? {
-            sicil_no: a2.sicil_no,
-            ad_soyad: a2.ad_soyad,
-            unvan: a2.unvan,
-            imza_url: a2.imza_url,
-          }
-        : null,
-    })
-  }, [amirler, taslakAmir1, taslakAmir2, taslakKriterler])
 
   function yukle(sicil: string) {
     const input = fileRefs.current[sicil]
@@ -119,8 +74,8 @@ export default function PerformansImzalarClient({
         </Link>
         <h1 className="text-2xl font-bold text-slate-800">Amir İmzaları</h1>
         <p className="text-sm text-slate-600 mt-1">
-          1. ve 2. amir personellerin Ek-5 formlarında kullanılacak imza görselleri. Yükleme ve
-          değiştirme işlemleri log kaydına alınır.
+          1. ve 2. amir personellerin Ek-5 formlarında kullanılacak imza görselleri. Göz ikonu ile
+          örnek Ek-5 PDF’yi yeni sekmede inceleyin; saat ikonu log kaydını açar.
         </p>
       </div>
 
@@ -136,75 +91,6 @@ export default function PerformansImzalarClient({
         </div>
       )}
 
-      <section className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/40 p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold text-slate-800">Ek-5 taslak önizleme</h2>
-            <p className="text-xs text-slate-600 mt-0.5">
-              Yüklediğiniz imzaların formda nasıl görüneceğini örnek veriyle kontrol edin. Gerçek
-              değerlendirme değildir.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              const root = document.getElementById('performans-ek5-taslak')
-              if (root) performansEk5Yazdir(root)
-            }}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-50"
-          >
-            Yazdır
-          </button>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <label className="text-sm">
-            <span className="block text-xs text-slate-500 mb-1">1. Amir</span>
-            <select
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm min-w-[200px]"
-              value={taslakAmir1}
-              onChange={e => setTaslakAmir1(e.target.value)}
-            >
-              <option value="">— Seçin —</option>
-              {amirler.map(a => (
-                <option key={a.sicil_no} value={a.sicil_no}>
-                  {a.ad_soyad} ({a.sicil_no})
-                  {a.imza_url ? '' : ' · imza yok'}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm">
-            <span className="block text-xs text-slate-500 mb-1">2. Amir</span>
-            <select
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm min-w-[200px]"
-              value={taslakAmir2}
-              onChange={e => setTaslakAmir2(e.target.value)}
-            >
-              <option value="">— Yok (tek amir) —</option>
-              {amirler.map(a => (
-                <option key={a.sicil_no} value={a.sicil_no}>
-                  {a.ad_soyad} ({a.sicil_no})
-                  {a.imza_url ? '' : ' · imza yok'}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        {taslakKriterler.length === 0 ? (
-          <p className="text-sm text-slate-500 py-6 text-center">
-            Aktif kriter bulunamadı. Önce Tanımlar → Kriterler ekranından kriter ekleyin.
-          </p>
-        ) : (
-          <div className="rounded-lg border border-dashed border-amber-300 bg-white p-3 overflow-x-auto">
-            <PerformansEk5FormIcerik
-              veri={taslakVeri}
-              rootId="performans-ek5-taslak"
-              taslakEtiket
-            />
-          </div>
-        )}
-      </section>
-
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table className="min-w-full text-sm">
           <thead className="bg-slate-50 text-left text-slate-600">
@@ -215,7 +101,7 @@ export default function PerformansImzalarClient({
               <th className="px-4 py-3">Rol</th>
               <th className="px-4 py-3">İmza</th>
               {isAdmin && <th className="px-4 py-3">Yükle / Değiştir</th>}
-              <th className="px-4 py-3" />
+              <th className="px-4 py-3 text-right">İşlem</th>
             </tr>
           </thead>
           <tbody>
@@ -226,72 +112,77 @@ export default function PerformansImzalarClient({
                 </td>
               </tr>
             ) : (
-              amirler.map(a => (
-                <tr key={a.sicil_no} className="border-t border-slate-100">
-                  <td className="px-4 py-3 font-mono text-xs">{a.sicil_no}</td>
-                  <td className="px-4 py-3">{a.ad_soyad}</td>
-                  <td className="px-4 py-3 text-slate-600">{a.unvan ?? '—'}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-1">
-                      {a.roller.map(r => (
-                        <span
-                          key={r}
-                          className="text-xs px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800"
-                        >
-                          {r}
-                        </span>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    {a.imza_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={a.imza_url}
-                        alt={`${a.ad_soyad} imzası`}
-                        className="h-10 max-w-[120px] object-contain"
-                      />
-                    ) : (
-                      <span className="text-slate-400 text-xs">Yüklenmedi</span>
-                    )}
-                  </td>
-                  {isAdmin && (
+              amirler.map(a => {
+                const logSayisi = auditLoglarBySicil[a.sicil_no]?.length ?? 0
+                return (
+                  <tr key={a.sicil_no} className="border-t border-slate-100">
+                    <td className="px-4 py-3 font-mono text-xs">{a.sicil_no}</td>
+                    <td className="px-4 py-3">{a.ad_soyad}</td>
+                    <td className="px-4 py-3 text-slate-600">{a.unvan ?? '—'}</td>
                     <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <input
-                          ref={el => {
-                            fileRefs.current[a.sicil_no] = el
-                          }}
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp"
-                          className="text-xs max-w-[160px]"
-                          disabled={pending}
-                        />
-                        <button
-                          type="button"
-                          disabled={pending}
-                          onClick={() => yukle(a.sicil_no)}
-                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs hover:bg-slate-50 disabled:opacity-50"
-                        >
-                          {a.imza_url ? 'Değiştir' : 'Yükle'}
-                        </button>
+                      <div className="flex flex-wrap gap-1">
+                        {a.roller.map(r => (
+                          <span
+                            key={r}
+                            className="text-xs px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800"
+                          >
+                            {r}
+                          </span>
+                        ))}
                       </div>
                     </td>
-                  )}
-                  <td className="px-4 py-3 text-right">
-                    {(auditLoglarBySicil[a.sicil_no]?.length ?? 0) > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setGecmisSicil(a.sicil_no)}
-                        className="text-xs text-sky-700 hover:underline"
-                        title="İmza geçmişi"
-                      >
-                        Geçmiş ({auditLoglarBySicil[a.sicil_no]?.length})
-                      </button>
+                    <td className="px-4 py-3">
+                      {a.imza_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={a.imza_url}
+                          alt={`${a.ad_soyad} imzası`}
+                          className="h-10 max-w-[120px] object-contain"
+                        />
+                      ) : (
+                        <span className="text-slate-400 text-xs">Yüklenmedi</span>
+                      )}
+                    </td>
+                    {isAdmin && (
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <input
+                            ref={el => {
+                              fileRefs.current[a.sicil_no] = el
+                            }}
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            className="text-xs max-w-[160px]"
+                            disabled={pending}
+                          />
+                          <button
+                            type="button"
+                            disabled={pending}
+                            onClick={() => yukle(a.sicil_no)}
+                            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs hover:bg-slate-50 disabled:opacity-50"
+                          >
+                            {a.imza_url ? 'Değiştir' : 'Yükle'}
+                          </button>
+                        </div>
+                      </td>
                     )}
-                  </td>
-                </tr>
-              ))
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-1">
+                        <GozDetayLink
+                          href={`/api/performans/imzalar/ek5-taslak?sicil=${encodeURIComponent(a.sicil_no)}`}
+                          title="Ek-5 taslak PDF (yeni sekme)"
+                          yeniSekme
+                        />
+                        <SaatGecmisDugmesi
+                          sayi={logSayisi}
+                          title="İmza geçmişi"
+                          onClick={() => setGecmisSicil(a.sicil_no)}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })
             )}
           </tbody>
         </table>
