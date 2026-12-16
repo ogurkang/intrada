@@ -143,7 +143,12 @@ export async function fetchSmsIslemleriVeri(supabase: SupabaseClient): Promise<S
     })
     .filter((p): p is SmsPersonelSatir => p != null)
 
-  const personeller: SmsPersonelSatir[] = [...belediye, ...adabel].sort((a, b) =>
+  // Aynı sicil birden fazla kaynaktan / satırdan gelebilir; listede tek kalsın (React key + görsel çoğalma)
+  const personelMap = new Map<string, SmsPersonelSatir>()
+  for (const p of [...belediye, ...adabel]) {
+    if (!personelMap.has(p.sicil_no)) personelMap.set(p.sicil_no, p)
+  }
+  const personeller: SmsPersonelSatir[] = Array.from(personelMap.values()).sort((a, b) =>
     a.ad_soyad.localeCompare(b.ad_soyad, 'tr'),
   )
 

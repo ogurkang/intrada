@@ -45,7 +45,9 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/auth/callback') ||
     pathname.startsWith('/sifre-sifirla') ||
     pathname === '/anket' ||
-    pathname.startsWith('/anket/')
+    pathname.startsWith('/anket/') ||
+    pathname === '/b' ||
+    pathname.startsWith('/b/')
 
   if (!user && !isPublicRoute) {
     const url = request.nextUrl.clone()

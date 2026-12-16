@@ -1,8 +1,9 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import type { SmsGonderInput, SmsGonderActionSonuc } from '@/app/(dashboard)/iletisim-yonetimi/sms-islemleri/actions'
+import { smsBelgeYayindaListele } from '@/app/(dashboard)/iletisim-yonetimi/sms-islemleri/belge/actions'
 import { sablonTurEtiket } from '@/lib/sms-sablon'
 import SmsPlanliGonderimAlanlari from './SmsPlanliGonderimAlanlari'
 import SmsPlanOnayModal from './SmsPlanOnayModal'
@@ -12,6 +13,12 @@ export interface SablonSecenek {
   tur: string
   baslik: string
   metin: string
+}
+
+interface BelgeLinkSecenek {
+  id: string
+  baslik: string
+  kod: string
 }
 
 interface Props {
@@ -59,6 +66,15 @@ export default function SmsMesajGonderKutusu({
   const [planliGonderim, setPlanliGonderim] = useState(false)
   const [planliTarihSaat, setPlanliTarihSaat] = useState('')
   const [planOnay, setPlanOnay] = useState(false)
+  const [belgeler, setBelgeler] = useState<BelgeLinkSecenek[]>([])
+  const [belgeOnEk, setBelgeOnEk] = useState('')
+
+  useEffect(() => {
+    setBelgeOnEk(`${window.location.origin}/b/`)
+    void smsBelgeYayindaListele().then(res => {
+      if (res.satirlar) setBelgeler(res.satirlar)
+    })
+  }, [])
 
   const kullanilabilirSablonlar = useMemo(
     () => sablonlar.filter(s => izinliTurler.includes(s.tur)),
@@ -70,6 +86,15 @@ export default function SmsMesajGonderKutusu({
   function sablonSec(id: string) {
     const s = kullanilabilirSablonlar.find(x => String(x.id) === id)
     if (s) setMesaj(s.metin)
+  }
+
+  function belgeLinkEkle(kod: string) {
+    if (!kod || !belgeOnEk) return
+    const link = `${belgeOnEk}${kod}`
+    setMesaj(prev => {
+      const t = prev.trim()
+      return t ? `${t} ${link}` : link
+    })
   }
 
   function gonder() {
@@ -156,6 +181,27 @@ export default function SmsMesajGonderKutusu({
 
       {bilgiMetni && (
         <p className="text-xs text-sky-700 bg-sky-50 border border-sky-100 rounded-lg px-3 py-2">{bilgiMetni}</p>
+      )}
+
+      {belgeler.length > 0 && (
+        <div>
+          <label className="block text-xs font-medium text-slate-600 mb-1">Belge linki ekle</label>
+          <select
+            defaultValue=""
+            onChange={e => {
+              belgeLinkEkle(e.target.value)
+              e.target.value = ''
+            }}
+            className="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-sm bg-white"
+          >
+            <option value="">— Kısa belge linki —</option>
+            {belgeler.map(b => (
+              <option key={b.id} value={b.kod}>
+                {b.baslik} (/b/{b.kod})
+              </option>
+            ))}
+          </select>
+        </div>
       )}
 
       <div>

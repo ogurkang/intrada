@@ -54,6 +54,14 @@ const KARTLAR: {
     renk: 'border-violet-200 bg-violet-50 hover:border-violet-300',
     ikonRenk: 'bg-violet-100',
   },
+  {
+    href: '/iletisim-yonetimi/sms-islemleri/belge',
+    baslik: 'Belge Linkleri',
+    aciklama: 'Belge yükleyip anket gibi kısa /b/… linki oluşturun; SMS metnine ekleyin.',
+    ikon: '🔗',
+    renk: 'border-slate-200 bg-slate-50 hover:border-slate-300',
+    ikonRenk: 'bg-slate-100',
+  },
 ]
 
 export default async function SmsIslemleriPage() {

@@ -30,9 +30,17 @@ export default function SmsGrupDetayClient({ grup, personeller }: Props) {
   const [sagArama, setSagArama] = useState('')
   const [solMudurluk, setSolMudurluk] = useState('')
 
-  const personelById = useMemo(() => new Map(personeller.map(p => [p.sicil_no, p])), [personeller])
+  const tekilPersoneller = useMemo(() => {
+    const map = new Map<string, SmsPersonelSatir>()
+    for (const p of personeller) {
+      if (!map.has(p.sicil_no)) map.set(p.sicil_no, p)
+    }
+    return Array.from(map.values())
+  }, [personeller])
+
+  const personelById = useMemo(() => new Map(tekilPersoneller.map(p => [p.sicil_no, p])), [tekilPersoneller])
   const uyeSet = useMemo(() => new Set(uyeler), [uyeler])
-  const mudurlukler = useMemo(() => benzersizSirali(personeller.map(p => p.mudurluk)), [personeller])
+  const mudurlukler = useMemo(() => benzersizSirali(tekilPersoneller.map(p => p.mudurluk)), [tekilPersoneller])
 
   const kaydedildiMi = useMemo(() => {
     const a = [...grup.uyeler].sort()
@@ -42,13 +50,13 @@ export default function SmsGrupDetayClient({ grup, personeller }: Props) {
 
   const solAdaylar = useMemo(() => {
     const q = solArama.trim().toLocaleLowerCase('tr-TR')
-    return personeller.filter(p => {
+    return tekilPersoneller.filter(p => {
       if (uyeSet.has(p.sicil_no)) return false
       if (solMudurluk && p.mudurluk !== solMudurluk) return false
       if (!q) return true
       return p.ad_soyad.toLocaleLowerCase('tr-TR').includes(q) || p.sicil_no.includes(q)
     })
-  }, [personeller, uyeSet, solArama, solMudurluk])
+  }, [tekilPersoneller, uyeSet, solArama, solMudurluk])
 
   const sagUyeler = useMemo(() => {
     const q = sagArama.trim().toLocaleLowerCase('tr-TR')
@@ -90,8 +98,7 @@ export default function SmsGrupDetayClient({ grup, personeller }: Props) {
         setMesaj(res.hata)
         return
       }
-      setMesaj('Grup üyeleri kaydedildi.')
-      router.refresh()
+      router.push('/iletisim-yonetimi/sms-islemleri/grup')
     })
   }
 
