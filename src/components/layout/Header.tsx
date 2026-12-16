@@ -17,6 +17,8 @@ interface HeaderProps {
   kullaniciKarsilamaAd?: string | null
   /** Ana sayfa görünüm tercihi */
   anaSayfaGorunum?: AnaSayfaGorunum
+  /** Yalnızca kullanıcı rolünde Detaylı/Özet anahtarı (Adabel hariç) */
+  gorunumSecimiAcik?: boolean
 }
 
 export default function Header({
@@ -24,6 +26,7 @@ export default function Header({
   onMenuClick,
   kullaniciKarsilamaAd,
   anaSayfaGorunum = 'detayli',
+  gorunumSecimiAcik = false,
 }: HeaderProps) {
   const router = useRouter()
   const [cikisYapiliyor, setCikisYapiliyor] = useState(false)
@@ -104,60 +107,62 @@ export default function Header({
             Şifre değiştir
           </Link>
 
-          <div
-            className="inline-flex items-center gap-2"
-            role="group"
-            aria-label="Ana sayfa görünümü"
-          >
-            <span
-              className="text-xs font-medium"
-              style={{ color: !ozetAktif ? '#0f172a' : '#94a3b8' }}
-            >
-              Detaylı
-            </span>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => gorunumDegistir(ozetAktif ? 'detayli' : 'ozet')}
-              aria-pressed={ozetAktif}
-              aria-label={ozetAktif ? 'Özet görünüm açık' : 'Detaylı görünüm açık'}
-              style={{
-                position: 'relative',
-                flexShrink: 0,
-                width: 44,
-                height: 24,
-                borderRadius: 9999,
-                border: 'none',
-                padding: 0,
-                cursor: pending ? 'wait' : 'pointer',
-                opacity: pending ? 0.6 : 1,
-                backgroundColor: ozetAktif ? '#0f766e' : '#cbd5e1',
-                transition: 'background-color 150ms ease',
-              }}
+          {gorunumSecimiAcik ? (
+            <div
+              className="inline-flex items-center gap-2"
+              role="group"
+              aria-label="Ana sayfa görünümü"
             >
               <span
-                aria-hidden
+                className="text-xs font-medium"
+                style={{ color: !ozetAktif ? '#0f172a' : '#94a3b8' }}
+              >
+                Detaylı
+              </span>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => gorunumDegistir(ozetAktif ? 'detayli' : 'ozet')}
+                aria-pressed={ozetAktif}
+                aria-label={ozetAktif ? 'Özet görünüm açık' : 'Detaylı görünüm açık'}
                 style={{
-                  position: 'absolute',
-                  top: 2,
-                  left: ozetAktif ? 22 : 2,
-                  width: 20,
-                  height: 20,
+                  position: 'relative',
+                  flexShrink: 0,
+                  width: 44,
+                  height: 24,
                   borderRadius: 9999,
-                  backgroundColor: '#fff',
-                  boxShadow: '0 1px 3px rgba(15, 23, 42, 0.25)',
-                  transition: 'left 150ms ease',
-                  pointerEvents: 'none',
+                  border: 'none',
+                  padding: 0,
+                  cursor: pending ? 'wait' : 'pointer',
+                  opacity: pending ? 0.6 : 1,
+                  backgroundColor: ozetAktif ? '#0f766e' : '#cbd5e1',
+                  transition: 'background-color 150ms ease',
                 }}
-              />
-            </button>
-            <span
-              className="text-xs font-medium"
-              style={{ color: ozetAktif ? '#0f172a' : '#94a3b8' }}
-            >
-              Özet
-            </span>
-          </div>
+              >
+                <span
+                  aria-hidden
+                  style={{
+                    position: 'absolute',
+                    top: 2,
+                    left: ozetAktif ? 22 : 2,
+                    width: 20,
+                    height: 20,
+                    borderRadius: 9999,
+                    backgroundColor: '#fff',
+                    boxShadow: '0 1px 3px rgba(15, 23, 42, 0.25)',
+                    transition: 'left 150ms ease',
+                    pointerEvents: 'none',
+                  }}
+                />
+              </button>
+              <span
+                className="text-xs font-medium"
+                style={{ color: ozetAktif ? '#0f172a' : '#94a3b8' }}
+              >
+                Özet
+              </span>
+            </div>
+          ) : null}
         </div>
 
         {/* Sağ: kimlik + çıkış */}

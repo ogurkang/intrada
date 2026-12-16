@@ -32,7 +32,8 @@ export default async function DashboardPage() {
   } = await supabase.auth.getUser()
   const access = user ? await getAppAccess(supabase, user.id) : { mode: 'full' as const }
 
-  if (user) {
+  /** Detaylı/Özet yalnızca kullanıcı rolü (Adabel / admin / denetçi hariç) */
+  if (user && access.mode === 'kullanici') {
     const { data: pref } = await supabase
       .from('app_profiles')
       .select('ana_sayfa_gorunum')
@@ -53,9 +54,6 @@ export default async function DashboardPage() {
         />
       )
     }
-  }
-
-  if (user && access.mode === 'kullanici') {
     return (
       <KullaniciAnaSayfa
         sicilNo={access.sicilNo}

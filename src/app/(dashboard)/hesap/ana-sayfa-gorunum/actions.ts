@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath, revalidateTag } from 'next/cache'
+import { getAppAccess } from '@/lib/app-access'
 import { createClient } from '@/lib/supabase/server'
 
 export type AnaSayfaGorunum = 'detayli' | 'ozet'
@@ -17,6 +18,11 @@ export async function anaSayfaGorunumKaydet(
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) return { ok: false, hata: 'Oturum bulunamadı.' }
+
+  const access = await getAppAccess(supabase, user.id)
+  if (access.mode !== 'kullanici') {
+    return { ok: false, hata: 'Bu görünüm tercihi yalnızca kullanıcı rolü içindir.' }
+  }
 
   const { error } = await supabase
     .from('app_profiles')

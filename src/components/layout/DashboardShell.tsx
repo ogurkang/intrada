@@ -94,6 +94,7 @@ export default function DashboardShell({
           kullaniciKarsilamaAd={hayaletDurum?.aktif ? hayaletDurum.hedefAdSoyad : kullaniciKarsilamaAd}
           onMenuClick={() => setSidebarOpen((o) => !o)}
           anaSayfaGorunum={anaSayfaGorunum}
+          gorunumSecimiAcik={access.mode === 'kullanici'}
         />
         <main className="flex-1 p-6 overflow-auto">
           {hayaletDurum?.aktif ? (
