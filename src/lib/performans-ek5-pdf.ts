@@ -79,16 +79,21 @@ export async function performansEk5PdfOlustur(
 
   font(doc, false)
   doc.fontSize(7.5).fillColor('#111')
+  // Ad soyad tam genişlikte — uzun isimler TCKN ile çakışmasın
+  doc.text(`Yöneticinin/Çalışanın Adı ve Soyadı: ${String(veri.ad_soyad ?? '').trim()}`, MARGIN, y, {
+    width: icW,
+  })
+  y = doc.y + 3
+
+  // TCKN → eski Sicil satırı; Sicil → eski Kadro satırı; Kadro Ünvanı kaldırıldı
   const bilgiSol = [
-    `Yöneticinin/Çalışanın Adı ve Soyadı: ${kisalt(veri.ad_soyad, 40)}`,
     `T.C. Kimlik No: ${veri.tckn ?? '…………………'}`,
     `Sicil No: ${veri.sicil_no}`,
-    `Kadro Ünvanı: ${kisalt(veri.kadro_unvani ?? '…………………', 38)}`,
   ]
   const bilgiSag = [
     `Tarih: ${veri.islem_tarihi ?? `……/……/${veri.donem_yil}`}`,
-    `Görev Ünvanı: ${kisalt(veri.gorev_unvani ?? '…………………', 38)}`,
-    `Görev Yeri: ${kisalt(veri.gorev_yeri ?? '…………………', 44)}`,
+    `Görev Ünvanı: ${kisalt(veri.gorev_unvani ?? '…………………', 42)}`,
+    `Görev Yeri: ${kisalt(veri.gorev_yeri ?? '…………………', 48)}`,
   ]
   const colW = icW / 2
   const solY = y
