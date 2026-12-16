@@ -110,7 +110,8 @@ export default function Header({
             aria-label="Ana sayfa görünümü"
           >
             <span
-              className={`text-xs font-medium ${!ozetAktif ? 'text-slate-900' : 'text-slate-400'}`}
+              className="text-xs font-medium"
+              style={{ color: !ozetAktif ? '#0f172a' : '#94a3b8' }}
             >
               Detaylı
             </span>
@@ -118,20 +119,41 @@ export default function Header({
               type="button"
               disabled={pending}
               onClick={() => gorunumDegistir(ozetAktif ? 'detayli' : 'ozet')}
-              className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60 ${
-                ozetAktif ? 'bg-teal-700' : 'bg-slate-300'
-              }`}
               aria-pressed={ozetAktif}
               aria-label={ozetAktif ? 'Özet görünüm açık' : 'Detaylı görünüm açık'}
+              style={{
+                position: 'relative',
+                flexShrink: 0,
+                width: 44,
+                height: 24,
+                borderRadius: 9999,
+                border: 'none',
+                padding: 0,
+                cursor: pending ? 'wait' : 'pointer',
+                opacity: pending ? 0.6 : 1,
+                backgroundColor: ozetAktif ? '#0f766e' : '#cbd5e1',
+                transition: 'background-color 150ms ease',
+              }}
             >
               <span
-                className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${
-                  ozetAktif ? 'translate-x-5' : 'translate-x-0'
-                }`}
+                aria-hidden
+                style={{
+                  position: 'absolute',
+                  top: 2,
+                  left: ozetAktif ? 22 : 2,
+                  width: 20,
+                  height: 20,
+                  borderRadius: 9999,
+                  backgroundColor: '#fff',
+                  boxShadow: '0 1px 3px rgba(15, 23, 42, 0.25)',
+                  transition: 'left 150ms ease',
+                  pointerEvents: 'none',
+                }}
               />
             </button>
             <span
-              className={`text-xs font-medium ${ozetAktif ? 'text-slate-900' : 'text-slate-400'}`}
+              className="text-xs font-medium"
+              style={{ color: ozetAktif ? '#0f172a' : '#94a3b8' }}
             >
               Özet
             </span>
