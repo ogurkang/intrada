@@ -165,7 +165,8 @@ export async function performansEk5PdfOlustur(
 
   y = tabloBaslik(y)
 
-  const imzaRezerv = 72
+  /** İmza + tarih bloğu için alt rezerv (taşınca pdfkit yeni sayfa açmasın) */
+  const imzaRezerv = 86
   const footRezerv = 14 * 2 + 6 + 12 + 8
 
   for (let idx = 0; idx < veri.kriterler.length; idx++) {
@@ -300,13 +301,17 @@ export async function performansEk5PdfOlustur(
     return `(${isaret}) ${b.min}–${b.max} ${b.etiket}`
   }).join(' · ')
   doc.text(`Puanlama: ${bantMetin}`, MARGIN, y, { width: icW, lineBreak: false })
-  y += 12
-
-  doc.moveTo(MARGIN, y).lineTo(MARGIN + icW, y).stroke('#cbd5e1')
-  y += 8
+  y += 10
 
   const imzaColW = veri.tek_amir ? icW : icW / 2 - 8
-  const imzaH = 32
+  const imzaH = 26
+  const imzaBlokH = 10 + 9 + 9 + imzaH + 10 // başlık + ünvan + ad + görsel + tarih
+  // Taşmayı önle: imza bloğu sayfa dışına çıkmasın (pdfkit aksi halde yeni sayfa açar)
+  y = Math.min(y + 4, maxY - imzaBlokH - 4)
+
+  doc.moveTo(MARGIN, y).lineTo(MARGIN + icW, y).strokeColor('#cbd5e1').lineWidth(0.5).stroke()
+  y += 6
+
   const imzaCols = [
     {
       baslik: '1. Amir',
@@ -329,27 +334,35 @@ export async function performansEk5PdfOlustur(
   }
 
   for (const col of imzaCols) {
+    let iy = y
     font(doc, true)
-    doc.fontSize(7.5).fillColor('#111').text(col.baslik, col.x, y, { lineBreak: false })
+    doc.fontSize(7).fillColor('#111').text(col.baslik, col.x, iy, {
+      width: imzaColW,
+      lineBreak: false,
+    })
+    iy += 9
     font(doc, false)
-    doc.fontSize(7).text(`Ünvanı: ${kisalt(col.unvan ?? '…………………', 42)}`, col.x, y + 12, {
+    doc.fontSize(6.5).text(`Ünvanı: ${kisalt(col.unvan ?? '…………………', 40)}`, col.x, iy, {
       width: imzaColW,
       lineBreak: false,
     })
-    doc.text(`Adı ve Soyadı: ${kisalt(col.ad ?? '…………………', 38)}`, col.x, y + 23, {
+    iy += 9
+    doc.text(`Adı ve Soyadı: ${kisalt(col.ad ?? '…………………', 36)}`, col.x, iy, {
       width: imzaColW,
       lineBreak: false,
     })
+    iy += 9
     if (col.buf) {
       try {
-        doc.image(col.buf, col.x, y + 34, { height: imzaH, fit: [imzaColW - 10, imzaH] })
+        doc.image(col.buf, col.x, iy, { height: imzaH, fit: [imzaColW - 8, imzaH] })
       } catch {
-        doc.text('İmza: …………………', col.x, y + 42, { lineBreak: false })
+        doc.text('İmza: …………………', col.x, iy + 4, { width: imzaColW, lineBreak: false })
       }
     } else {
-      doc.text('İmza: …………………', col.x, y + 42, { lineBreak: false })
+      doc.text('İmza: …………………', col.x, iy + 4, { width: imzaColW, lineBreak: false })
     }
-    doc.text(`Tarih: ${col.tarih ?? '—'}`, col.x, y + 34 + imzaH + 2, {
+    iy += imzaH + 2
+    doc.text(`Tarih: ${col.tarih ?? '—'}`, col.x, iy, {
       width: imzaColW,
       lineBreak: false,
     })
