@@ -10,7 +10,12 @@ import {
   KULLANICI_ADI_DUYURU_GORULDU,
   KULLANICI_ADI_KULLANIMDA_METNI,
 } from '@/lib/kullanici-adi'
-import { yeniSifreGecerliMi, yeniSifreHataMetni, yeniSifreNormalize } from '@/lib/sifre-politikasi'
+import {
+  authSifreHataTurkce,
+  yeniSifreGecerliMi,
+  yeniSifreHataMetni,
+  yeniSifreNormalize,
+} from '@/lib/sifre-politikasi'
 import { disDenetciSifreGecerliMi, disDenetciSifreHataMetni } from '@/lib/dis-denetci-sifre'
 import { kullaniciAdiCakismaKontrol } from '@/lib/kullanici-adi-tekil'
 import type { Json } from '@/types/database'
@@ -35,7 +40,7 @@ export async function tamamlaIlkKurulum(formData: FormData): Promise<{ hata?: st
   if (sifre !== sifreTekrar) return { hata: 'Yeni şifre ile tekrarı eşleşmiyor.' }
 
   const { error: authErr } = await supabase.auth.updateUser({ password: sifre })
-  if (authErr) return { hata: authErr.message }
+  if (authErr) return { hata: authSifreHataTurkce(authErr.message) }
 
   const { error: upErr } = await supabase
     .from('app_profiles')
@@ -70,7 +75,7 @@ export async function sifreDegistir(formData: FormData): Promise<{ hata?: string
   if (sifre !== sifreTekrar) return { hata: 'Yeni şifre ile tekrarı eşleşmiyor.' }
 
   const { error: authErr } = await supabase.auth.updateUser({ password: sifre })
-  if (authErr) return { hata: authErr.message }
+  if (authErr) return { hata: authSifreHataTurkce(authErr.message) }
 
   revalidatePath('/', 'layout')
   return { ok: true }

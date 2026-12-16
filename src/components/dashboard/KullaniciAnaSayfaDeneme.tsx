@@ -470,7 +470,7 @@ export default function KullaniciAnaSayfaDeneme({
   sicilNo = '000',
   menuIzinleri = {},
   tumModuller = false,
-  karsilamaAd,
+  karsilamaAd: _karsilamaAd,
   izinOzet = { toplam: 20, kalan: 12, kullanilan: 8, yil: new Date().getFullYear() },
   organizasyon = { mudurluk: '—', unvan: '—', gorevYeri: '—' },
   orgZincir = [],
@@ -525,13 +525,6 @@ export default function KullaniciAnaSayfaDeneme({
     ? kartlar
     : kartlar.filter(k => k.baslik.toLocaleLowerCase('tr-TR').includes(q))
 
-  const ad = (karsilamaAd || '').trim()
-  const bugunMetin = new Date().toLocaleDateString('tr-TR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  })
-
   return (
     <div className="relative -m-6 min-h-[calc(100vh-5.5rem)] overflow-hidden bg-[#EEF1F4]">
       <style>{`
@@ -576,14 +569,8 @@ export default function KullaniciAnaSayfaDeneme({
       </div>
 
       <div className="relative z-10 space-y-5 px-5 py-5 sm:px-6 sm:py-6">
-        {/* Üst: karşılama + arama */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-xs font-medium capitalize text-slate-500">{bugunMetin}</p>
-            <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-slate-800 sm:text-2xl">
-              {ad ? `Merhaba, ${ad.split(' ')[0]}` : 'Merhaba'}
-            </h1>
-          </div>
+        {/* Üst: yalnızca modül arama */}
+        <div className="flex justify-end">
           <label className="relative w-full sm:max-w-xs">
             <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

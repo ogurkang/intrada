@@ -50,9 +50,11 @@ export default function SifreDegistirForm({ disDenetci = false }: { disDenetci?:
           autoComplete="new-password"
           minLength={min}
           maxLength={max}
-          pattern={disDenetci ? undefined : '[A-Za-z0-9]*'}
+          pattern={disDenetci ? undefined : '[A-Za-z0-9]{6}'}
           title={hataMetni}
           className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          onInvalid={e => e.currentTarget.setCustomValidity(hataMetni)}
+          onInput={e => e.currentTarget.setCustomValidity('')}
         />
         <p className="mt-1 text-xs text-slate-500">{hataMetni}</p>
       </div>
@@ -66,9 +68,11 @@ export default function SifreDegistirForm({ disDenetci = false }: { disDenetci?:
           autoComplete="new-password"
           minLength={min}
           maxLength={max}
-          pattern={disDenetci ? undefined : '[A-Za-z0-9]*'}
+          pattern={disDenetci ? undefined : '[A-Za-z0-9]{6}'}
           title={hataMetni}
           className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          onInvalid={e => e.currentTarget.setCustomValidity(hataMetni)}
+          onInput={e => e.currentTarget.setCustomValidity('')}
         />
       </div>
 

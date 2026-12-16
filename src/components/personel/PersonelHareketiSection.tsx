@@ -182,8 +182,6 @@ export default function PersonelHareketiSection({
             {input('aciklama', 'Açıklama')}
           </div>
 
-          {sunuciHata && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{sunuciHata}</p>}
-
           <div className="flex justify-end gap-3 pt-2">
             <button type="button" onClick={kapat}
               className="px-4 py-2 text-sm font-medium text-slate-600 border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors">İptal</button>
@@ -193,6 +191,26 @@ export default function PersonelHareketiSection({
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(sunuciHata)}
+        onClose={() => setSunuciHata(null)}
+        title="Uyarı"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-700 whitespace-pre-wrap">{sunuciHata}</p>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setSunuciHata(null)}
+              className="px-4 py-2 text-sm font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-700"
+            >
+              Tamam
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   )

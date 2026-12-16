@@ -12,7 +12,12 @@ import {
   kullaniciAdiHataMetni,
   KULLANICI_ADI_KULLANIMDA_METNI,
 } from '@/lib/kullanici-adi'
-import { yeniSifreGecerliMi, yeniSifreHataMetni, yeniSifreNormalize } from '@/lib/sifre-politikasi'
+import {
+  authSifreHataTurkce,
+  yeniSifreGecerliMi,
+  yeniSifreHataMetni,
+  yeniSifreNormalize,
+} from '@/lib/sifre-politikasi'
 import { kullaniciAdiCakismaKontrol } from '@/lib/kullanici-adi-tekil'
 
 const GENEL_HATA =
@@ -139,7 +144,7 @@ export async function sifreSifirlaKaydet(formData: FormData): Promise<{ hata?: s
     if (cakisma) return { hata: cakisma }
 
     const { error: updErr } = await admin.auth.admin.updateUserById(authUserId, { password: sifre })
-    if (updErr) return { hata: updErr.message }
+    if (updErr) return { hata: authSifreHataTurkce(updErr.message) }
 
     const { error: profErr } = await admin
       .from('app_profiles')
@@ -191,7 +196,7 @@ export async function kurtarmaKullaniciAdiVeSifreKaydet(formData: FormData): Pro
   if (sifre !== sifreTekrar) return { hata: 'Şifre ile tekrarı eşleşmiyor.' }
 
   const { error: authErr } = await supabase.auth.updateUser({ password: sifre })
-  if (authErr) return { hata: authErr.message }
+  if (authErr) return { hata: authSifreHataTurkce(authErr.message) }
 
   const { error: profErr } = await supabase
     .from('app_profiles')

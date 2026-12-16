@@ -50,7 +50,7 @@ export default function IlkKurulumForm({ sicilNo, email }: { sicilNo: string; em
           }}
           className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold tracking-wide uppercase"
           style={{ textTransform: 'uppercase' }}
-          placeholder="ADAPAZARI"
+          placeholder=""
           autoComplete="username"
           spellCheck={false}
           maxLength={32}
@@ -69,10 +69,14 @@ export default function IlkKurulumForm({ sicilNo, email }: { sicilNo: string; em
           required
           minLength={SIFRE_MIN_UZUNLUK}
           maxLength={SIFRE_MAX_UZUNLUK}
-          pattern="[A-Za-z0-9]*"
+          pattern="[A-Za-z0-9]{6}"
           title={yeniSifreHataMetni()}
           className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
           autoComplete="new-password"
+          onInvalid={e => {
+            e.currentTarget.setCustomValidity(yeniSifreHataMetni())
+          }}
+          onInput={e => e.currentTarget.setCustomValidity('')}
         />
         <p className="text-xs text-slate-500 mt-1">{yeniSifreHataMetni()}</p>
       </div>
@@ -85,10 +89,14 @@ export default function IlkKurulumForm({ sicilNo, email }: { sicilNo: string; em
           required
           minLength={SIFRE_MIN_UZUNLUK}
           maxLength={SIFRE_MAX_UZUNLUK}
-          pattern="[A-Za-z0-9]*"
+          pattern="[A-Za-z0-9]{6}"
           title={yeniSifreHataMetni()}
           className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
           autoComplete="new-password"
+          onInvalid={e => {
+            e.currentTarget.setCustomValidity(yeniSifreHataMetni())
+          }}
+          onInput={e => e.currentTarget.setCustomValidity('')}
         />
       </div>
 
