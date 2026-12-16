@@ -38,8 +38,7 @@ export async function anaSayfaOzetYukle(
   const sicilNo =
     access.mode === 'kullanici' || access.mode === 'adabel_yonetici' ? access.sicilNo : '000'
 
-  const menuIzinleri =
-    access.mode === 'kullanici' || access.mode === 'adabel_yonetici' ? access.menuIzinleri : {}
+  const menuIzinleri = access.mode === 'kullanici' ? access.menuIzinleri : {}
 
   let karsilamaAd: string | null = null
   let izinOzet = { toplam: 20, kalan: 12, kullanilan: 8, yil: new Date().getFullYear() }
