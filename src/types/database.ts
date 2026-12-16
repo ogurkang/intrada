@@ -498,6 +498,25 @@ export interface Database {
         }
         Relationships: []
       }
+      /** Uygulama geneli anahtar/değer (geçici menü, SMS grup ADABEL üyeleri vb.) */
+      uygulama_ayar: {
+        Row: {
+          anahtar: string
+          deger: string
+          updated_at: string
+        }
+        Insert: {
+          anahtar: string
+          deger: string
+          updated_at?: string
+        }
+        Update: {
+          anahtar?: string
+          deger?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       iletisim_sms_log: {
         Row: {
           id: number
