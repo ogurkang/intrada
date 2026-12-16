@@ -98,30 +98,6 @@ function findEkranRaw(file) {
   return null
 }
 
-function rolEtiketi(file) {
-  const f = file.toLowerCase()
-  if (f.includes('bby') || f.includes('1amir')) return ORNEK_BBY
-  if (f.includes('mudur') || f.includes('mudurluk')) return ORNEK_MUDUR
-  if (f.includes('-bb-') || f.includes('2amir') || f.startsWith('07-') || f.startsWith('08-') || f.startsWith('09-') || f.startsWith('10-') || f.startsWith('11-')) {
-    return ORNEK_BASKAN
-  }
-  if (f.includes('ikem') || f.includes('sonuc-mesaji') || f.includes('sms-sablonu') || f.includes('raporlama') || f.includes('tanimlar') || f.includes('donem')) {
-    return ORNEK_MUDUR
-  }
-  return ORNEK_MUDUR
-}
-
-function listeTipi(file) {
-  const f = file.toLowerCase()
-  if (f.includes('mudur-listesi') || f.includes('personel-listesi') || f.includes('-liste') || f.includes('bb-liste')) return true
-  return false
-}
-
-function formTipi(file) {
-  const f = file.toLowerCase()
-  return f.includes('form') || f.includes('hizli-puan')
-}
-
 function sideEndBul(data, width, height, channels) {
   let sideEnd = 0
   for (let x = 0; x < Math.min(width, 420); x++) {
@@ -214,57 +190,10 @@ function svgFiligran(width, height) {
   )
 }
 
-/** Büyük başlık (ad soyad) satırını bul — form ekranları (üst header atlanır) */
-function formBaslikY(data, width, height, channels, sideEnd) {
-  let bestY = 72
-  let bestScore = 0
-  const x0 = sideEnd + 24
-  const x1 = Math.min(width - 100, sideEnd + 420)
-  for (let y = 58; y < Math.min(height - 60, 260); y++) {
-    let ink = 0
-    let n = 0
-    for (let x = x0; x < x1; x++) {
-      const i = (y * width + x) * channels
-      const L = (data[i] + data[i + 1] + data[i + 2]) / 3
-      n++
-      if (L < 55) ink++
-    }
-    const score = ink / n
-    if (score > bestScore) {
-      bestScore = score
-      bestY = y - 10
-    }
-  }
-  return Math.max(58, bestY)
-}
-
-/** Tablo gövdesi başlangıcı (başlık satırının altı) */
-function tabloGovdeY(data, width, height, channels, sideEnd) {
-  const hits = []
-  for (let y = 30; y < Math.min(height - 40, 300); y++) {
-    let ink = 0
-    let n = 0
-    for (let x = sideEnd + 20; x < sideEnd + 90; x++) {
-      const i = (y * width + x) * channels
-      const L = (data[i] + data[i + 1] + data[i + 2]) / 3
-      n++
-      if (L < 100) ink++
-    }
-    if (n && ink / n > 0.045) hits.push(y)
-  }
-  if (!hits.length) return Math.floor(height * 0.25)
-  // ilk yoğun bant = sütun başlıkları; gövde biraz altında
-  return Math.min(height - 60, hits[0] + 22)
-}
-
-function escapeXml(s) {
-  return String(s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-}
-
+/**
+ * Ham ekranı işle: hayalet/uyarı bandını kes + yalnızca «Örnektir» filigranı.
+ * İsim, mail, unvan, sicil ASLA değiştirilmez / üstüne yazılmaz.
+ */
 async function sanitizeEkran(file) {
   const raw = findEkranRaw(file)
   if (!raw) return null
@@ -276,7 +205,6 @@ async function sanitizeEkran(file) {
   let { data, info } = await sharp(buf).raw().ensureAlpha().toBuffer({ resolveWithObject: true })
   let sideEnd = sideEndBul(data, info.width, info.height, info.channels)
   const bands = uyariBantlari(data, info.width, info.height, info.channels, sideEnd)
-  // Üstteki hayalet / yönetici uyarı bandını çıkar (içerik isimleri durur)
   if (bands.length) {
     const [top, bot] = bands[0]
     if (top < info.height * 0.55) {
