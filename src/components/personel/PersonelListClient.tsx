@@ -82,7 +82,7 @@ export default function PersonelListClient({ data }: Props) {
   const router = useRouter()
   const [arama, setArama] = useState('')
   const [sayfa, setSayfa] = useState(1)
-  const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
+  const [sayfaBoyutu, setSayfaBoyutu] = useState(10)
   const [sortSutun, setSortSutun] = useState<SortSutun>('sicil_no')
   const [sortYon, setSortYon] = useState<SiralamaYon>('asc')
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)

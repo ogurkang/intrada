@@ -14,6 +14,7 @@ const BILDIRIM_REF_TABLES = [
   'hizmet_birlestirme_islemleri',
   'mehil_izni_bildirimleri',
   'aylik_izin_bildirimleri',
+  'ayliksiz_izin_donus_bildirimleri',
   'okula_uyum_izni_bildirimleri',
   'yari_zamanli_calisma_bildirimleri',
   'harcirah_talep_bildirimleri',
@@ -48,6 +49,9 @@ export default async function BildirimHubPage() {
   const aylikIzinCountQ = kullaniciSicil
     ? supabase.from('aylik_izin_bildirimleri').select('*', { count: 'exact', head: true }).eq('sicil_no', kullaniciSicil)
     : supabase.from('aylik_izin_bildirimleri').select('*', { count: 'exact', head: true })
+  const ayliksizIzinDonusCountQ = kullaniciSicil
+    ? supabase.from('ayliksiz_izin_donus_bildirimleri').select('*', { count: 'exact', head: true }).eq('sicil_no', kullaniciSicil)
+    : supabase.from('ayliksiz_izin_donus_bildirimleri').select('*', { count: 'exact', head: true })
   const okulaUyumCountQ = kullaniciSicil
     ? supabase.from('okula_uyum_izni_bildirimleri').select('*', { count: 'exact', head: true }).eq('sicil_no', kullaniciSicil)
     : supabase.from('okula_uyum_izni_bildirimleri').select('*', { count: 'exact', head: true })
@@ -87,6 +91,7 @@ export default async function BildirimHubPage() {
     { count: hizmetSayisi },
     { count: mehilSayisi },
     { count: aylikIzinSayisi },
+    { count: ayliksizIzinDonusSayisi },
     { count: okulaUyumSayisi },
     { count: yzcSayisi },
     { count: harcirahSayisi },
@@ -108,6 +113,7 @@ export default async function BildirimHubPage() {
     hizmetCountQ,
     mehilCountQ,
     aylikIzinCountQ,
+    ayliksizIzinDonusCountQ,
     okulaUyumCountQ,
     yzcCountQ,
     harcirahCountQ,
@@ -294,7 +300,7 @@ export default async function BildirimHubPage() {
     },
     {
       key: 'aylik-izin',
-      baslik: 'Aylıksız İşlemleri',
+      baslik: 'Aylıksız İzin Bildirimi',
       aciklama: '657 SK m.108 aylıksız izin talep dilekçesi oluşturma ve Word çıktısı',
       href: '/bildirim/aylik-izin',
       refTable: 'aylik_izin_bildirimleri' as const,
@@ -306,6 +312,23 @@ export default async function BildirimHubPage() {
       ikon: (
         <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
+        </svg>
+      ),
+    },
+    {
+      key: 'ayliksiz-izin-donus',
+      baslik: 'Aylıksız İzin Dönüş Bildirimi',
+      aciklama: '657 SK m.108 aylıksız izinden işe dönüş dilekçesi oluşturma ve Word çıktısı',
+      href: '/bildirim/ayliksiz-izin-donus',
+      refTable: 'ayliksiz_izin_donus_bildirimleri' as const,
+      sayi: ayliksizIzinDonusSayisi ?? 0,
+      birim: 'form',
+      renk: 'border-emerald-200 bg-emerald-50',
+      ikonRenk: 'bg-emerald-100 text-emerald-600',
+      auditTip: 'ayliksiz-izin-donus' as ModulHubAuditTip,
+      ikon: (
+        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
         </svg>
       ),
     },

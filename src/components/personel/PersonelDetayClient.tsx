@@ -249,7 +249,7 @@ function GorevlendirmeTab({
         {(calisan.gorev_turu ?? 'Çalışan') === 'Aylıksız İzin' && (
           <p className="text-xs text-amber-800 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-3">
             Aylıksız izin: hizmet süresi bu kayıt değiştirilene kadar güncellenmez (ilerleme durur). İşe dönüş için
-            Bildirim → Görevlendirme Bildirimi → Düzenle ekranındaki «İşe Döndü» düğmesini kullanın.
+            Bildirim → Görevlendirme Bildirimi → Düzenle ekranındaki «İşe Döndü» veya «İzni Uzattı» düğmesini kullanın.
           </p>
         )}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">

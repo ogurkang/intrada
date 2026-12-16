@@ -600,7 +600,7 @@ export function ayyHesapla(params: AyyHesapParams): AyyHesapSonucu {
       ? zabitaYemekAlacagi(iz)
       : Math.max(0, yg - iz)
     satirlar.push({
-      sira_no:   `SYN_AIZ_${sp.sicil_no}`,
+      sira_no:   `SYN_AIZ_${sp.sicil_no}_${sp.gorev_turu_tarihi ?? 'x'}_${sp.gorev_turu_bitis_tarihi ?? 'y'}`,
       sicil_no:  sp.sicil_no,
       ad_soyad:  sp.ad_soyad,
       unvan:     sp.unvan,

@@ -55,10 +55,16 @@ export default function KullaniciAnaSayfa({
         emoji: '📅',
       },
       {
-        baslik: 'Aylıksız İşlemleri',
+        baslik: 'Aylıksız İzin Bildirimi',
         aciklama: '657 SK m.108 aylıksız izin talep dilekçesi oluşturma ve Word çıktısı.',
         href: '/bildirim/aylik-izin',
         emoji: '🏖️',
+      },
+      {
+        baslik: 'Aylıksız İzin Dönüş Bildirimi',
+        aciklama: '657 SK m.108 aylıksız izinden işe dönüş dilekçesi oluşturma ve Word çıktısı.',
+        href: '/bildirim/ayliksiz-izin-donus',
+        emoji: '🔙',
       },
       {
         baslik: 'Okula Uyum İzni',

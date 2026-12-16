@@ -17,6 +17,10 @@ import {
 import { mehilIzniAuditDiffSatirlari, mehilIzniAuditDegerGoster } from '@/lib/mehil-izni-audit'
 import { aylikIzinAuditDiffSatirlari, aylikIzinAuditDegerGoster } from '@/lib/aylik-izin-audit'
 import {
+  ayliksizIzinDonusAuditDiffSatirlari,
+  ayliksizIzinDonusAuditDegerGoster,
+} from '@/lib/ayliksiz-izin-donus-audit'
+import {
   okulaUyumIzinAuditDiffSatirlari,
   okulaUyumIzinAuditDegerGoster,
 } from '@/lib/okula-uyum-izni-audit'
@@ -73,6 +77,10 @@ const AUDIT_TIP_MAP: Record<ModulHubAuditTip, { diffSatirlari: DiffFn; degerGost
   'aylik-izin': {
     diffSatirlari: aylikIzinAuditDiffSatirlari,
     degerGoster: aylikIzinAuditDegerGoster,
+  },
+  'ayliksiz-izin-donus': {
+    diffSatirlari: ayliksizIzinDonusAuditDiffSatirlari,
+    degerGoster: ayliksizIzinDonusAuditDegerGoster,
   },
   'okula-uyum-izni': {
     diffSatirlari: okulaUyumIzinAuditDiffSatirlari,

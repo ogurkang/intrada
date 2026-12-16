@@ -46,7 +46,7 @@ interface Props {
   yeniKayitGoster?: boolean
 }
 
-const BASLIK = 'Aylıksız İşlemleri'
+const BASLIK = 'Aylıksız İzin Bildirimi'
 const ACIKLAMA =
   '657 SK m.108 aylıksız izin talep formları aşağıda listelenir. Word belgesi indirerek dilekçe çıktısı alabilirsiniz.'
 const YENI_HREF = '/bildirim/aylik-izin/yeni'

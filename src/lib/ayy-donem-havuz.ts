@@ -659,7 +659,7 @@ export async function ayyLoadStatuBazliPersonel(
     ;(pk ?? []).forEach(k => { if (k.sicil_no) unvanMap[k.sicil_no] = k.kadro_unvani ?? '' })
   }
 
-  return filtered.map(c => ({
+  const guncel: AyyStatuBazliPersonel[] = filtered.map(c => ({
     sicil_no:                c.sicil_no,
     ad_soyad:                c.ad_soyad ?? c.sicil_no,
     unvan:                   unvanMap[c.sicil_no] ?? '',
@@ -671,4 +671,88 @@ export async function ayyLoadStatuBazliPersonel(
     gorev_turu_bitis_tarihi: c.gorev_turu_bitis_tarihi ?? null,
     gorev_turu_yemek_hakki:  c.gorev_turu_yemek_hakki ?? null,
   }))
+
+  // Uzatma ile arşivlenen önceki aylıksız dönemler (üzerine yazılmadan saklananlar)
+  type ArsivRow = {
+    sicil_no: string
+    baslangic_tarihi: string
+    bitis_tarihi: string
+  }
+  const arsivRows: ArsivRow[] = []
+  for (const part of chunk(sicilList, IN_CHUNK)) {
+    const { data } = await sb
+      .from('calisan_ayliksiz_donem_arsiv')
+      .select('sicil_no, baslangic_tarihi, bitis_tarihi')
+      .in('sicil_no', part)
+    for (const r of (data ?? []) as ArsivRow[]) {
+      const sicil = String(r.sicil_no ?? '').trim()
+      const bas = String(r.baslangic_tarihi ?? '').slice(0, 10)
+      const bit = String(r.bitis_tarihi ?? '').slice(0, 10)
+      if (!sicil || !bas || !bit) continue
+      arsivRows.push({ sicil_no: sicil, baslangic_tarihi: bas, bitis_tarihi: bit })
+    }
+  }
+
+  if (arsivRows.length === 0) return guncel
+
+  const guncelAnahtar = new Set(
+    guncel
+      .filter(p => p.gorev_turu === 'Aylıksız İzin')
+      .map(p => `${p.sicil_no}|${p.gorev_turu_tarihi ?? ''}|${p.gorev_turu_bitis_tarihi ?? ''}`),
+  )
+
+  const arsivSiciller = [...new Set(arsivRows.map(r => r.sicil_no))]
+  for (const part of chunk(arsivSiciller.filter(s => !(s in unvanMap)), IN_CHUNK)) {
+    if (!part.length) continue
+    const { data: pk } = await supabase
+      .from('personel_kadro_ozet')
+      .select('sicil_no, kadro_unvani')
+      .in('sicil_no', part)
+    ;(pk ?? []).forEach(k => {
+      if (k.sicil_no) unvanMap[k.sicil_no] = k.kadro_unvani ?? ''
+    })
+    const { data: kh } = await supabase
+      .from('kadro_hareketleri')
+      .select('asil, gorev_unvani, kadro_unvani, gorev_mudurlugu, kadro_mudurlugu')
+      .in('asil', part)
+      .is('ayrilis_tarihi', null)
+    for (const k of kh ?? []) {
+      const unvan = ((k.gorev_unvani ?? '') + ' ' + (k.kadro_unvani ?? '')).toLocaleLowerCase('tr-TR')
+      const mud = ((k.gorev_mudurlugu ?? '') + ' ' + (k.kadro_mudurlugu ?? '')).toLocaleLowerCase('tr-TR')
+      const isZabita =
+        unvan.includes('zabıta') ||
+        unvan.includes('zabita') ||
+        mud.includes('zabıta müdürlüğü') ||
+        mud.includes('zabita mudurlugu')
+      if (isZabita && k.asil) zabitaSet.add(k.asil)
+    }
+  }
+
+  const adMap = new Map(guncel.map(p => [p.sicil_no, p.ad_soyad]))
+  const eksikAd = arsivSiciller.filter(s => !adMap.has(s))
+  for (const part of chunk(eksikAd, IN_CHUNK)) {
+    if (!part.length) continue
+    const { data: adlar } = await sb.from('calisan').select('sicil_no, ad_soyad').in('sicil_no', part)
+    for (const a of adlar ?? []) {
+      adMap.set(String(a.sicil_no), a.ad_soyad ?? String(a.sicil_no))
+    }
+  }
+
+  const arsivPersonel: AyyStatuBazliPersonel[] = []
+  for (const r of arsivRows) {
+    const key = `${r.sicil_no}|${r.baslangic_tarihi}|${r.bitis_tarihi}`
+    if (guncelAnahtar.has(key)) continue
+    arsivPersonel.push({
+      sicil_no: r.sicil_no,
+      ad_soyad: adMap.get(r.sicil_no) ?? r.sicil_no,
+      unvan: unvanMap[r.sicil_no] ?? '',
+      isZabita: zabitaSet.has(r.sicil_no) && !zabitaMuaf.has(r.sicil_no.trim()),
+      gorev_turu: 'Aylıksız İzin',
+      gorev_turu_tarihi: r.baslangic_tarihi,
+      gorev_turu_bitis_tarihi: r.bitis_tarihi,
+      gorev_turu_yemek_hakki: null,
+    })
+  }
+
+  return [...guncel, ...arsivPersonel]
 }

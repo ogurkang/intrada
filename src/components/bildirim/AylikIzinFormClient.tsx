@@ -138,7 +138,7 @@ export default function AylikIzinFormClient({ personeller, sabitSicil, onKaydet 
           href="/bildirim/aylik-izin"
           className="text-sm text-slate-500 hover:text-slate-700 inline-flex items-center gap-1 mb-2"
         >
-          ← Aylıksız İşlemleri
+          ← Aylıksız İzin Bildirimi
         </Link>
         <h1 className="text-2xl font-bold text-slate-800">Yeni Aylıksız İzin Talebi</h1>
         <p className="text-sm text-slate-600 mt-1 max-w-3xl">

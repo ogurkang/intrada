@@ -1,9 +1,8 @@
 'use client'
 
 import { useState, useMemo, useEffect, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { izinCakismaKontrol, izinGunHesapla } from '@/app/(dashboard)/izin/actions'
-import { broadcastIntradaRefresh } from '@/lib/intrada-tab-sync'
+import { kaydetSonrasiKapatVeYenile } from '@/lib/intrada-tab-sync'
 import { IZIN_HAKKI_YETERSIZ_MESAJ } from '@/lib/izin-mesaj'
 import Modal from '@/components/ui/Modal'
 
@@ -29,7 +28,6 @@ function hesaplaGunBasit(ayrilis: string, baslama: string): number {
 export default function IzinYeniClient({
   yil, personeller, izinTurleri, hakMap, onEkle,
 }: Props) {
-  const router = useRouter()
   const [sicilArama, setSicilArama]   = useState('')
   const [secilenSicil, setSecilenSicil] = useState('')
   const [aramaAcik, setAramaAcik]     = useState(false)
@@ -105,20 +103,7 @@ export default function IzinYeniClient({
         gosterHata(res.hata)
         return
       }
-      broadcastIntradaRefresh('izin')
-      if (typeof window !== 'undefined' && window.opener) {
-        try {
-          window.opener.postMessage({ source: 'intrada-izin-yeni', type: 'refresh' }, window.location.origin)
-        } catch {
-          window.opener.postMessage({ source: 'intrada-izin-yeni', type: 'refresh' }, '*')
-        }
-        window.close()
-        setTimeout(() => {
-          if (document.visibilityState === 'visible') router.push(`/izin?yil=${yil}`)
-        }, 300)
-      } else {
-        router.push(`/izin?yil=${yil}`)
-      }
+      kaydetSonrasiKapatVeYenile('izin', `/izin?yil=${yil}`)
     })
   }
 

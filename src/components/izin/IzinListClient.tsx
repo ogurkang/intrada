@@ -147,12 +147,17 @@ export default function IzinListClient({
 
   useEffect(() => {
     const handler = (e: MessageEvent) => {
+      const src =
+        typeof e.data === 'object' && e.data != null
+          ? (e.data as { source?: string; type?: string }).source
+          : null
+      const tip =
+        typeof e.data === 'object' && e.data != null
+          ? (e.data as { type?: string }).type
+          : null
       const ok =
         e.data === 'refresh' ||
-        (typeof e.data === 'object' &&
-          e.data != null &&
-          (e.data as { source?: string; type?: string }).source === 'intrada-izin-yeni' &&
-          (e.data as { type?: string }).type === 'refresh')
+        (tip === 'refresh' && (src === 'intrada-izin' || src === 'intrada-izin-yeni'))
       if (ok) router.refresh()
     }
     window.addEventListener('message', handler)

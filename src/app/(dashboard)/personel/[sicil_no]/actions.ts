@@ -786,3 +786,99 @@ export async function ayliksizIzindenDon(
   revalidatePath('/', 'layout')
   return {}
 }
+
+/**
+ * Aylıksız izni yeni başlangıç/bitiş ile uzatır.
+ * Mevcut dönem arşive alınır (üzerine yazılmaz); calisan güncel dönemi tutar.
+ */
+export async function ayliksizIzniUzat(
+  sicil_no: string,
+  yeniBaslangic: string,
+  yeniBitis: string,
+): Promise<{ hata?: string }> {
+  const bas = String(yeniBaslangic ?? '').slice(0, 10)
+  const bit = String(yeniBitis ?? '').slice(0, 10)
+  if (!bas || !bit) return { hata: 'Yeni başlangıç ve bitiş tarihleri zorunludur.' }
+  if (bit < bas) return { hata: 'Bitiş tarihi başlangıç tarihinden önce olamaz.' }
+
+  const supabase = await createClient()
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = supabase as any
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { hata: 'Oturum gerekli.' }
+
+  const { data: mevcut, error: fetchErr } = await db
+    .from('calisan')
+    .select('gorev_turu, gorev_turu_tarihi, gorev_turu_bitis_tarihi')
+    .eq('sicil_no', sicil_no)
+    .single() as {
+      data: {
+        gorev_turu: string | null
+        gorev_turu_tarihi: string | null
+        gorev_turu_bitis_tarihi: string | null
+      } | null
+      error: { message: string } | null
+    }
+  if (fetchErr) return { hata: fetchErr.message }
+  if (mevcut?.gorev_turu !== 'Aylıksız İzin') return { hata: 'Personelin görevi aylıksız izin değil.' }
+
+  const oncekiBas = mevcut.gorev_turu_tarihi ? String(mevcut.gorev_turu_tarihi).slice(0, 10) : null
+  const oncekiBit = mevcut.gorev_turu_bitis_tarihi
+    ? String(mevcut.gorev_turu_bitis_tarihi).slice(0, 10)
+    : null
+
+  if (oncekiBas && oncekiBit) {
+    if (bas === oncekiBas && bit === oncekiBit) {
+      return { hata: 'Yeni tarihler mevcut dönemle aynı; değişiklik yok.' }
+    }
+    const { error: arsivErr } = await db.from('calisan_ayliksiz_donem_arsiv').insert({
+      sicil_no,
+      baslangic_tarihi: oncekiBas,
+      bitis_tarihi: oncekiBit,
+      kaynak: 'uzatma',
+      created_by: user.id,
+      created_by_email: user.email ?? null,
+    }) as { error: { message: string } | null }
+    if (arsivErr) return { hata: `Önceki dönem arşivlenemedi: ${arsivErr.message}` }
+  }
+
+  const { error: updErr } = await db
+    .from('calisan')
+    .update({
+      gorev_turu: 'Aylıksız İzin',
+      gorev_turu_tarihi: bas,
+      gorev_turu_bitis_tarihi: bit,
+    })
+    .eq('sicil_no', sicil_no) as { error: { message: string } | null }
+  if (updErr) return { hata: updErr.message }
+
+  await writePersonelAuditLogSafe(supabase, {
+    sicil_no,
+    modul: 'görev bilgileri',
+    islem: 'Güncelle',
+    ozet: oncekiBas && oncekiBit
+      ? `Aylıksız izin uzatıldı. Önceki dönem ${oncekiBas}–${oncekiBit} arşivlendi; yeni dönem ${bas}–${bit}.`
+      : `Aylıksız izin dönemi ${bas}–${bit} olarak kaydedildi.`,
+    ref_table: 'calisan',
+    ref_id: sicil_no,
+    onceki: {
+      gorev_turu: mevcut?.gorev_turu ?? null,
+      gorev_turu_tarihi: oncekiBas,
+      gorev_turu_bitis_tarihi: oncekiBit,
+    },
+    sonraki: {
+      gorev_turu: 'Aylıksız İzin',
+      gorev_turu_tarihi: bas,
+      gorev_turu_bitis_tarihi: bit,
+    },
+  })
+
+  await revalidatePersonelDetayPaths(sicil_no)
+  revalidatePath('/personel')
+  revalidatePath('/bildirim/gorevlendirme')
+  revalidatePath('/', 'layout')
+  return {}
+}

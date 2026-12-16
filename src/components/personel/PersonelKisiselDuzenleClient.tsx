@@ -7,7 +7,7 @@ import type { Tables } from '@/types/database'
 import { personelDetayHref } from '@/lib/personel-link'
 import type { MahalleTanimSatir } from '@/lib/personel-adres'
 import PersonelAdresAlanlari from '@/components/personel/PersonelAdresAlanlari'
-import { ayliksizIzindenDon } from '@/app/(dashboard)/personel/[sicil_no]/actions'
+import { ayliksizIzindenDon, ayliksizIzniUzat } from '@/app/(dashboard)/personel/[sicil_no]/actions'
 import {
   GOREV_DURUMU_OPTIONS,
   GOREV_TURU_OPTIONS,
@@ -80,6 +80,11 @@ export default function PersonelKisiselDuzenleClient({
   const [iseDonus, setIseDonus] = useState('')
   const [donuKayit, setDonuKayit] = useState(false)
   const [donuHata, setDonuHata] = useState<string | null>(null)
+  const [uzatModalAcik, setUzatModalAcik] = useState(false)
+  const [uzatBaslangic, setUzatBaslangic] = useState('')
+  const [uzatBitis, setUzatBitis] = useState('')
+  const [uzatKayit, setUzatKayit] = useState(false)
+  const [uzatHata, setUzatHata] = useState<string | null>(null)
   const [cinsiyetState] = useState(calisan.cinsiyet ?? '')
   const [askerlikDurumu, setAskerlikDurumu] = useState(calisan.askerlik_durumu ?? '')
   const [askerlikBaslama, setAskerlikBaslama] = useState(
@@ -124,6 +129,30 @@ export default function PersonelKisiselDuzenleClient({
     }
     setDonuModalAcik(false)
     setIseDonus('')
+    router.push(iptalHref || '/bildirim/gorevlendirme')
+    router.refresh()
+  }
+
+  async function izniUzat() {
+    if (!uzatBaslangic || !uzatBitis) {
+      setUzatHata('Yeni başlangıç ve bitiş tarihleri zorunludur.')
+      return
+    }
+    if (uzatBitis < uzatBaslangic) {
+      setUzatHata('Bitiş tarihi başlangıç tarihinden önce olamaz.')
+      return
+    }
+    setUzatKayit(true)
+    setUzatHata(null)
+    const sonuc = await ayliksizIzniUzat(calisan.sicil_no, uzatBaslangic, uzatBitis)
+    setUzatKayit(false)
+    if (sonuc.hata) {
+      setUzatHata(sonuc.hata)
+      return
+    }
+    setUzatModalAcik(false)
+    setUzatBaslangic('')
+    setUzatBitis('')
     router.push(iptalHref || '/bildirim/gorevlendirme')
     router.refresh()
   }
@@ -473,7 +502,7 @@ export default function PersonelKisiselDuzenleClient({
               </p>
             )}
             {iseDonGoster && (
-              <div className="mb-3">
+              <div className="mb-3 flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -484,6 +513,18 @@ export default function PersonelKisiselDuzenleClient({
                   className="px-4 py-2 text-sm font-medium bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition-colors"
                 >
                   İşe Döndü
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUzatModalAcik(true)
+                    setUzatHata(null)
+                    setUzatBaslangic('')
+                    setUzatBitis('')
+                  }}
+                  className="px-4 py-2 text-sm font-medium bg-slate-700 text-white rounded-lg hover:bg-slate-800 transition-colors"
+                >
+                  İzni Uzattı
                 </button>
               </div>
             )}
@@ -686,6 +727,69 @@ export default function PersonelKisiselDuzenleClient({
               className="px-4 py-2 text-sm font-medium bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50"
             >
               {donuKayit ? 'Kaydediliyor…' : 'Kaydet'}
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {uzatModalAcik && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
+          <h3 className="text-base font-semibold text-slate-800">Aylıksız İzni Uzat</h3>
+          {(calisan.gorev_turu_tarihi || calisan.gorev_turu_bitis_tarihi) && (
+            <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+              Mevcut dönem arşive alınır:{' '}
+              <span className="font-medium text-slate-800">
+                {(calisan.gorev_turu_tarihi ?? '').toString().slice(0, 10) || '—'}
+                {' – '}
+                {(calisan.gorev_turu_bitis_tarihi ?? '').toString().slice(0, 10) || '—'}
+              </span>
+            </p>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">Yeni başlangıç</label>
+              <input
+                type="date"
+                value={uzatBaslangic}
+                onChange={e => setUzatBaslangic(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-400"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">Yeni bitiş</label>
+              <input
+                type="date"
+                value={uzatBitis}
+                onChange={e => setUzatBitis(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-400"
+              />
+            </div>
+          </div>
+          <p className="text-xs text-blue-700 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2">
+            Biten dönemin üzerine yazılmaz. Önceki tarih aralığı arşivlenir; personelde yalnızca yeni
+            başlangıç ve bitiş kalır. Görev türü Aylıksız İzin olarak devam eder.
+          </p>
+          {uzatHata && (
+            <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{uzatHata}</p>
+          )}
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setUzatModalAcik(false)}
+              disabled={uzatKayit}
+              className="px-4 py-2 text-sm border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50"
+            >
+              İptal
+            </button>
+            <button
+              type="button"
+              onClick={izniUzat}
+              disabled={uzatKayit || !uzatBaslangic || !uzatBitis}
+              className="px-4 py-2 text-sm font-medium bg-slate-700 text-white rounded-lg hover:bg-slate-800 disabled:opacity-50"
+            >
+              {uzatKayit ? 'Kaydediliyor…' : 'Kaydet'}
             </button>
           </div>
         </div>

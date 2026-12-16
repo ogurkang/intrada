@@ -11,6 +11,7 @@ export type ModulHubAuditTip =
   | 'hizmet-birlestirme'
   | 'mehil-izni'
   | 'aylik-izin'
+  | 'ayliksiz-izin-donus'
   | 'okula-uyum-izni'
   | 'yari-zamanli-calisma'
   | 'harcirah-talep'
