@@ -79,39 +79,41 @@ export async function performansEk5PdfOlustur(
 
   font(doc, false)
   doc.fontSize(7.5).fillColor('#111')
-  // Sol ~%58, sağ sütun daha sağda; sağ alan bir satır yukarı (Ad Soyad ile aynı hizada Tarih)
+  // Sol ~%58, sağ sütun daha sağda; satır yüksekliği içeriğe göre (uzun müdürlük/ünvan üst üste binmesin)
   const solW = icW * 0.58
   const sagGap = 10
   const sagX = MARGIN + solW + sagGap
   const sagW = icW - solW - sagGap
-  const bilgiSatir = 11
-  const solBasY = y
+  const bilgiMinH = 11
+  const bilgiGap = 2
 
-  const adSoyad = `Yöneticinin/Çalışanın Adı ve Soyadı: ${String(veri.ad_soyad ?? '').trim()}`
-  doc.text(adSoyad, MARGIN, solBasY, { width: solW })
-  const adSoyadSonY = doc.y
+  function bilgiCiftSatir(solMetin: string, sagMetin: string, yy: number): number {
+    font(doc, false)
+    doc.fontSize(7.5)
+    const solH = Math.max(bilgiMinH, doc.heightOfString(solMetin, { width: solW }))
+    const sagH = Math.max(bilgiMinH, doc.heightOfString(sagMetin, { width: sagW }))
+    const h = Math.max(solH, sagH)
+    doc.text(solMetin, MARGIN, yy, { width: solW })
+    doc.text(sagMetin, sagX, yy, { width: sagW })
+    return yy + h + bilgiGap
+  }
 
-  doc.text(`Tarih: ${veri.islem_tarihi ?? `……/……/${veri.donem_yil}`}`, sagX, solBasY, {
-    width: sagW,
-    lineBreak: false,
-  })
-
-  let solY = Math.max(adSoyadSonY + 2, solBasY + bilgiSatir)
-  doc.text(`T.C. Kimlik No: ${veri.tckn ?? '…………………'}`, MARGIN, solY, {
-    width: solW,
-    lineBreak: false,
-  })
-  doc.text(`Görev Ünvanı: ${kisalt(veri.gorev_unvani ?? '…………………', 48)}`, sagX, solY, {
-    width: sagW,
-    lineBreak: false,
-  })
-  solY += bilgiSatir
-  doc.text(`Sicil No: ${veri.sicil_no}`, MARGIN, solY, { width: solW, lineBreak: false })
-  doc.text(`Görev Yeri: ${kisalt(veri.gorev_yeri ?? '…………………', 52)}`, sagX, solY, {
-    width: sagW,
-    lineBreak: false,
-  })
-  y = solY + bilgiSatir + 4
+  y = bilgiCiftSatir(
+    `Yöneticinin/Çalışanın Adı ve Soyadı: ${String(veri.ad_soyad ?? '').trim()}`,
+    `Tarih: ${veri.islem_tarihi ?? `……/……/${veri.donem_yil}`}`,
+    y,
+  )
+  y = bilgiCiftSatir(
+    `T.C. Kimlik No: ${veri.tckn ?? '…………………'}`,
+    `Görev Ünvanı: ${String(veri.gorev_unvani ?? '…………………').trim() || '…………………'}`,
+    y,
+  )
+  y = bilgiCiftSatir(
+    `Sicil No: ${veri.sicil_no}`,
+    `Görev Yeri: ${String(veri.gorev_yeri ?? '…………………').trim() || '…………………'}`,
+    y,
+  )
+  y += 2
 
   font(doc, false)
   doc.fontSize(7).fillColor('#475569').text('Her soru için 1–5 arası puanlama yapılacaktır.', MARGIN, y, {
