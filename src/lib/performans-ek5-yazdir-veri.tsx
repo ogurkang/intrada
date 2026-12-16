@@ -1,6 +1,7 @@
 'use client'
 
 import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
 import PerformansEk5FormIcerik from '@/components/performans/PerformansEk5FormIcerik'
 import { performansEk5Yazdir } from '@/lib/performans-ek5-print'
 import type { PerformansEk5OnizleVeri } from '@/app/(dashboard)/performans/actions'
@@ -31,29 +32,29 @@ export async function performansEk5YazdirVeri(veri: PerformansEk5OnizleVeri): Pr
   if (eski) eski.remove()
 
   const host = document.createElement('div')
-  host.style.cssText = 'position:fixed;left:-12000px;top:0;width:720px;pointer-events:none;opacity:0'
+  // Görünmez ama layout hesaplanabilsin (opacity:0 + offscreen print’i boş bırakabiliyordu)
+  host.style.cssText =
+    'position:fixed;left:0;top:0;width:720px;z-index:-1;pointer-events:none;visibility:hidden'
   document.body.appendChild(host)
 
   const root = createRoot(host)
-  await new Promise<void>(resolve => {
+  flushSync(() => {
     root.render(<PerformansEk5FormIcerik veri={veri} rootId={ROOT_ID} />)
-    requestAnimationFrame(() => resolve())
   })
 
   const el = document.getElementById(ROOT_ID)
   if (!el) {
     root.unmount()
     host.remove()
-    return
+    throw new Error('Ek-5 formu oluşturulamadı.')
   }
 
   await imglerHazir(el)
-  // bir frame daha — layout otursun
   await new Promise<void>(r => requestAnimationFrame(() => r()))
   performansEk5Yazdir(el)
 
   setTimeout(() => {
     root.unmount()
     host.remove()
-  }, 1000)
+  }, 1500)
 }

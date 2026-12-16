@@ -23,19 +23,27 @@ export default async function PerformansImzalarPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: kriterRaw } = await (supabase as any)
     .from('performans_kriter')
-    .select('kod, baslik, aciklama')
-    .eq('aktif', true)
+    .select('kod, baslik, aciklama, aktif')
     .order('kod')
 
-  const yoneticiKodlari = new Set(performansKriterKodlari('yonetici'))
-  const taslakKriterler: Ek5TaslakKriter[] = ((kriterRaw ?? []) as Ek5TaslakKriter[])
-    .filter(k => yoneticiKodlari.has(Number(k.kod)))
+  const tumKriterler: Ek5TaslakKriter[] = ((kriterRaw ?? []) as {
+    kod: number
+    baslik: string
+    aciklama: string | null
+    aktif?: boolean
+  }[])
+    .filter(k => k.aktif !== false)
     .map(k => ({
       kod: Number(k.kod),
       baslik: String(k.baslik),
       aciklama: k.aciklama != null ? String(k.aciklama) : null,
     }))
     .sort((a, b) => a.kod - b.kod)
+
+  const yoneticiKodlari = new Set(performansKriterKodlari('yonetici'))
+  const yoneticiKriterler = tumKriterler.filter(k => yoneticiKodlari.has(k.kod))
+  // Yönetici filtresi boşsa tüm aktif kriterlerle taslak göster (önizleme kaybolmasın)
+  const taslakKriterler = yoneticiKriterler.length > 0 ? yoneticiKriterler : tumKriterler
 
   return (
     <PerformansImzalarClient

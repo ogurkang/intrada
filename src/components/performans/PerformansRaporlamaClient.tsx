@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useEffect, useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
@@ -9,8 +9,12 @@ import {
   type PerformansEk3Satir,
 } from '@/lib/performans-ek3-rapor'
 import type { PerformansDonemOzet } from '@/lib/performans-raporlama-yukle'
-import { performansEk5OnizleVeri } from '@/app/(dashboard)/performans/actions'
-import { performansEk5YazdirVeri } from '@/lib/performans-ek5-yazdir-veri'
+import {
+  performansEk5OnizleVeri,
+  type PerformansEk5OnizleVeri,
+} from '@/app/(dashboard)/performans/actions'
+import PerformansEk5OnizleModal from '@/components/performans/PerformansEk5OnizleModal'
+import { performansEk5Yazdir } from '@/lib/performans-ek5-print'
 
 type Props = {
   donemler: PerformansDonemOzet[]
@@ -171,83 +175,110 @@ export default function PerformansRaporlamaClient({
   )
 }
 
-function Ek5YazdirIkonDugmesi({ degerlendirmeId }: { degerlendirmeId: number }) {
-  const [pending, start] = useTransition()
-  const [hata, setHata] = useState<string | null>(null)
+function Ek3Tablo({ satirlar }: { satirlar: PerformansEk3Satir[] }) {
+  const [, start] = useTransition()
+  const [modalAcik, setModalAcik] = useState(false)
+  const [modalVeri, setModalVeri] = useState<PerformansEk5OnizleVeri | null>(null)
+  const [modalYukleniyor, setModalYukleniyor] = useState(false)
+  const [modalHata, setModalHata] = useState<string | null>(null)
+  const [otomatikYazdir, setOtomatikYazdir] = useState(false)
 
-  function tikla() {
-    setHata(null)
+  function ek5Ac(degerlendirmeId: number) {
+    setModalAcik(true)
+    setModalVeri(null)
+    setModalHata(null)
+    setModalYukleniyor(true)
+    setOtomatikYazdir(true)
     start(async () => {
       const res = await performansEk5OnizleVeri(degerlendirmeId)
+      setModalYukleniyor(false)
       if (res.hata || !res.veri) {
-        setHata(res.hata ?? 'Form yüklenemedi.')
+        setModalHata(res.hata ?? 'Form yüklenemedi.')
+        setOtomatikYazdir(false)
         return
       }
-      await performansEk5YazdirVeri(res.veri)
+      setModalVeri(res.veri)
     })
   }
 
-  return (
-    <span className="inline-flex flex-col items-end gap-0.5">
-      <button
-        type="button"
-        onClick={tikla}
-        disabled={pending}
-        title="Ek-5 formu yazdır / PDF kaydet"
-        aria-label="Ek-5 formu yazdır"
-        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-emerald-600 hover:bg-emerald-50 disabled:opacity-50"
-      >
-        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-          <path strokeLinecap="round" strokeLinejoin="round" d="M7 10l5 5 5-5" />
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 15V3" />
-        </svg>
-      </button>
-      {hata ? <span className="max-w-[140px] text-[10px] text-red-600 text-right">{hata}</span> : null}
-    </span>
-  )
-}
+  useEffect(() => {
+    if (!modalAcik || !modalVeri || modalYukleniyor || !otomatikYazdir) return
+    const t = window.setTimeout(() => {
+      const root = document.getElementById('performans-ek5-onizle')
+      if (root) performansEk5Yazdir(root)
+      setOtomatikYazdir(false)
+    }, 350)
+    return () => window.clearTimeout(t)
+  }, [modalAcik, modalVeri, modalYukleniyor, otomatikYazdir])
 
-function Ek3Tablo({ satirlar }: { satirlar: PerformansEk3Satir[] }) {
   return (
-    <table className="min-w-full text-sm">
-      <thead className="bg-slate-50 text-left text-slate-600 text-xs">
-        <tr>
-          <th className="px-3 py-2 whitespace-nowrap">Sıra No</th>
-          <th className="px-3 py-2 whitespace-nowrap">Sicil</th>
-          <th className="px-3 py-2 whitespace-nowrap">Adı-Soyadı</th>
-          <th className="px-3 py-2 whitespace-nowrap">Müdürlük</th>
-          <th className="px-3 py-2 whitespace-nowrap">Ünvanı</th>
-          <th className="px-3 py-2 whitespace-nowrap text-center">1. Amir Not Ort.</th>
-          <th className="px-3 py-2 whitespace-nowrap text-center">2. Amir Not Ort.</th>
-          <th className="px-3 py-2 whitespace-nowrap text-center">Genel Toplam Not Ort.</th>
-          <th className="px-3 py-2 whitespace-nowrap">1. Amir</th>
-          <th className="px-3 py-2 whitespace-nowrap">2. Amir</th>
-          <th className="px-3 py-2 whitespace-nowrap text-right w-12" />
-        </tr>
-      </thead>
-      <tbody>
-        {satirlar.map(s => (
-          <tr key={s.degerlendirme_id} className="border-t border-slate-100">
-            <td className="px-3 py-2 tabular-nums">{s.sira}</td>
-            <td className="px-3 py-2 font-mono text-xs">{s.sicil_no}</td>
-            <td className="px-3 py-2">{s.ad_soyad}</td>
-            <td className="px-3 py-2 text-slate-600 text-xs">{s.mudurluk_adi ?? '—'}</td>
-            <td className="px-3 py-2 text-slate-600">{s.unvan ?? '—'}</td>
-            <td className="px-3 py-2 text-center tabular-nums">{s.puan_amir1 ?? '—'}</td>
-            <td className="px-3 py-2 text-center tabular-nums">{s.puan_amir2 ?? '—'}</td>
-            <td className="px-3 py-2 text-center tabular-nums font-medium">
-              {s.ortalama ?? '—'}
-            </td>
-            <td className="px-3 py-2 text-xs text-slate-600">{s.amir1_ad ?? '—'}</td>
-            <td className="px-3 py-2 text-xs text-slate-600">{s.amir2_ad ?? '—'}</td>
-            <td className="px-3 py-2 text-right">
-              <Ek5YazdirIkonDugmesi degerlendirmeId={s.degerlendirme_id} />
-            </td>
+    <>
+      <table className="min-w-full text-sm">
+        <thead className="bg-slate-50 text-left text-slate-600 text-xs">
+          <tr>
+            <th className="px-3 py-2 whitespace-nowrap">Sıra No</th>
+            <th className="px-3 py-2 whitespace-nowrap">Sicil</th>
+            <th className="px-3 py-2 whitespace-nowrap">Adı-Soyadı</th>
+            <th className="px-3 py-2 whitespace-nowrap">Müdürlük</th>
+            <th className="px-3 py-2 whitespace-nowrap">Ünvanı</th>
+            <th className="px-3 py-2 whitespace-nowrap text-center">1. Amir Not Ort.</th>
+            <th className="px-3 py-2 whitespace-nowrap text-center">2. Amir Not Ort.</th>
+            <th className="px-3 py-2 whitespace-nowrap text-center">Genel Toplam Not Ort.</th>
+            <th className="px-3 py-2 whitespace-nowrap">1. Amir</th>
+            <th className="px-3 py-2 whitespace-nowrap">2. Amir</th>
+            <th className="px-3 py-2 whitespace-nowrap text-center">İndir</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {satirlar.map(s => (
+            <tr key={s.degerlendirme_id} className="border-t border-slate-100">
+              <td className="px-3 py-2 tabular-nums">{s.sira}</td>
+              <td className="px-3 py-2 font-mono text-xs">{s.sicil_no}</td>
+              <td className="px-3 py-2">{s.ad_soyad}</td>
+              <td className="px-3 py-2 text-slate-600 text-xs">{s.mudurluk_adi ?? '—'}</td>
+              <td className="px-3 py-2 text-slate-600">{s.unvan ?? '—'}</td>
+              <td className="px-3 py-2 text-center tabular-nums">{s.puan_amir1 ?? '—'}</td>
+              <td className="px-3 py-2 text-center tabular-nums">{s.puan_amir2 ?? '—'}</td>
+              <td className="px-3 py-2 text-center tabular-nums font-medium">
+                {s.ortalama ?? '—'}
+              </td>
+              <td className="px-3 py-2 text-xs text-slate-600">{s.amir1_ad ?? '—'}</td>
+              <td className="px-3 py-2 text-xs text-slate-600">{s.amir2_ad ?? '—'}</td>
+              <td className="px-3 py-2 text-center">
+                <button
+                  type="button"
+                  onClick={() => ek5Ac(s.degerlendirme_id)}
+                  title="Ek-5 formu indir / yazdır"
+                  aria-label="Ek-5 formu indir"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-emerald-600 hover:bg-emerald-50"
+                >
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"
+                    />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M7 10l5 5 5-5" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 15V3" />
+                  </svg>
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <PerformansEk5OnizleModal
+        acik={modalAcik}
+        onKapat={() => {
+          setModalAcik(false)
+          setOtomatikYazdir(false)
+        }}
+        veri={modalVeri}
+        yukleniyor={modalYukleniyor}
+        hata={modalHata}
+      />
+    </>
   )
 }
 
