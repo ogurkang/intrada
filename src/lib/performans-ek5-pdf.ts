@@ -7,9 +7,9 @@ import {
 } from '@/lib/performans'
 import type { PerformansEk5OnizleVeri } from '@/app/(dashboard)/performans/actions'
 
-const MARGIN = 36
+/** Tek A4 — dar kenar, düşük satır yüksekliği */
+const MARGIN = 22
 const PAGE_W = 595.28
-const PAGE_H = 841.89
 const FONT_NORMAL = path.join(process.cwd(), 'node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf')
 const FONT_BOLD = path.join(process.cwd(), 'node_modules/dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf')
 
@@ -28,6 +28,12 @@ function font(doc: PdfDoc, bold = false) {
   doc.font(bold ? FONT_BOLD : FONT_NORMAL)
 }
 
+function kisalt(metin: string, max: number): string {
+  const t = metin.replace(/\s+/g, ' ').trim()
+  if (t.length <= max) return t
+  return `${t.slice(0, Math.max(0, max - 1))}…`
+}
+
 async function imzaBuffer(url: string | null | undefined): Promise<Buffer | null> {
   if (!url) return null
   try {
@@ -37,12 +43,6 @@ async function imzaBuffer(url: string | null | undefined): Promise<Buffer | null
   } catch {
     return null
   }
-}
-
-function yerAc(doc: PdfDoc, y: number, ihtiyac: number): number {
-  if (y + ihtiyac <= PAGE_H - MARGIN) return y
-  doc.addPage()
-  return MARGIN
 }
 
 export async function performansEk5PdfOlustur(
@@ -66,43 +66,48 @@ export async function performansEk5PdfOlustur(
   let y = MARGIN
 
   font(doc, true)
-  doc.fontSize(11).fillColor('#111').text('YETKİNLİK BAZLI PERFORMANS DEĞERLENDİRME FORMU', MARGIN, y, {
+  doc.fontSize(9).fillColor('#111').text('YETKİNLİK BAZLI PERFORMANS DEĞERLENDİRME FORMU', MARGIN, y, {
     width: icW,
     align: 'center',
   })
-  y = doc.y + 8
+  y = doc.y + 3
   doc.moveTo(MARGIN, y).lineTo(MARGIN + icW, y).stroke('#333')
-  y += 8
+  y += 5
 
   font(doc, false)
-  doc.fontSize(8).fillColor('#111')
+  doc.fontSize(6.5).fillColor('#111')
   const bilgiSol = [
-    `Yöneticinin/Çalışanın Adı ve Soyadı: ${veri.ad_soyad}`,
+    `Yöneticinin/Çalışanın Adı ve Soyadı: ${kisalt(veri.ad_soyad, 36)}`,
     `T.C. Kimlik No: ${veri.tckn ?? '…………………'}`,
     `Sicil No: ${veri.sicil_no}`,
-    `Kadro Ünvanı: ${veri.kadro_unvani ?? '…………………'}`,
+    `Kadro Ünvanı: ${kisalt(veri.kadro_unvani ?? '…………………', 34)}`,
   ]
   const bilgiSag = [
     `Tarih: ${veri.islem_tarihi ?? `……/……/${veri.donem_yil}`}`,
-    `Görev Ünvanı: ${veri.gorev_unvani ?? '…………………'}`,
-    `Görev Yeri: ${veri.gorev_yeri ?? '…………………'}`,
+    `Görev Ünvanı: ${kisalt(veri.gorev_unvani ?? '…………………', 34)}`,
+    `Görev Yeri: ${kisalt(veri.gorev_yeri ?? '…………………', 40)}`,
   ]
   const colW = icW / 2
   const solY = y
-  bilgiSol.forEach((t, i) => doc.text(t, MARGIN, solY + i * 12, { width: colW - 6 }))
-  bilgiSag.forEach((t, i) => doc.text(t, MARGIN + colW, solY + i * 12, { width: colW - 6 }))
-  y = solY + Math.max(bilgiSol.length, bilgiSag.length) * 12 + 6
+  const bilgiSatir = 9
+  bilgiSol.forEach((t, i) => doc.text(t, MARGIN, solY + i * bilgiSatir, { width: colW - 4, lineBreak: false }))
+  bilgiSag.forEach((t, i) =>
+    doc.text(t, MARGIN + colW, solY + i * bilgiSatir, { width: colW - 4, lineBreak: false }),
+  )
+  y = solY + Math.max(bilgiSol.length, bilgiSag.length) * bilgiSatir + 3
 
   font(doc, false)
-  doc.fontSize(7.5).fillColor('#475569').text('Her soru için 1–5 arası puanlama yapılacaktır.', MARGIN, y, {
+  doc.fontSize(6).fillColor('#475569').text('Her soru için 1–5 arası puanlama yapılacaktır.', MARGIN, y, {
     width: icW,
+    lineBreak: false,
   })
-  y = doc.y + 6
+  y += 9
 
-  const noW = 22
-  const puanW = 36
+  const noW = 18
+  const puanW = 30
   const kriterW = icW - noW - (veri.tek_amir ? puanW : puanW * 2)
-  const headerH = 16
+  const headerH = 12
+  const bolumH = 11
 
   function tabloBaslik(yy: number) {
     doc.save()
@@ -110,12 +115,23 @@ export async function performansEk5PdfOlustur(
     doc.restore()
     doc.rect(MARGIN, yy, icW, headerH).stroke('#333')
     font(doc, true)
-    doc.fontSize(7).fillColor('#111')
-    doc.text('No', MARGIN, yy + 4, { width: noW, align: 'center' })
-    doc.text('Değerlendirme Kriterleri', MARGIN + noW + 2, yy + 4, { width: kriterW - 4 })
-    doc.text('I. Amir', MARGIN + noW + kriterW, yy + 4, { width: puanW, align: 'center' })
+    doc.fontSize(6.5).fillColor('#111')
+    doc.text('No', MARGIN, yy + 2.5, { width: noW, align: 'center', lineBreak: false })
+    doc.text('Değerlendirme Kriterleri', MARGIN + noW + 2, yy + 2.5, {
+      width: kriterW - 4,
+      lineBreak: false,
+    })
+    doc.text('I. Amir', MARGIN + noW + kriterW, yy + 2.5, {
+      width: puanW,
+      align: 'center',
+      lineBreak: false,
+    })
     if (!veri.tek_amir) {
-      doc.text('II. Amir', MARGIN + noW + kriterW + puanW, yy + 4, { width: puanW, align: 'center' })
+      doc.text('II. Amir', MARGIN + noW + kriterW + puanW, yy + 2.5, {
+        width: puanW,
+        align: 'center',
+        lineBreak: false,
+      })
     }
     doc.moveTo(MARGIN + noW, yy).lineTo(MARGIN + noW, yy + headerH).stroke('#333')
     doc.moveTo(MARGIN + noW + kriterW, yy).lineTo(MARGIN + noW + kriterW, yy + headerH).stroke('#333')
@@ -133,24 +149,28 @@ export async function performansEk5PdfOlustur(
   for (const k of veri.kriterler) {
     const bolum = performansEk5BolumBasligi(k.kod)
     if (bolum) {
-      y = yerAc(doc, y, 18)
       doc.save()
-      doc.rect(MARGIN, y, icW, 16).fill('#f1f5f9')
+      doc.rect(MARGIN, y, icW, bolumH).fill('#f1f5f9')
       doc.restore()
-      doc.rect(MARGIN, y, icW, 16).stroke('#333')
+      doc.rect(MARGIN, y, icW, bolumH).stroke('#333')
       font(doc, true)
-      doc.fontSize(7.5).fillColor('#111').text(bolum, MARGIN, y + 4, { width: icW, align: 'center' })
-      y += 16
+      doc.fontSize(6.5).fillColor('#111').text(bolum, MARGIN, y + 2, {
+        width: icW,
+        align: 'center',
+        lineBreak: false,
+      })
+      y += bolumH
     }
 
+    const baslik = kisalt(k.baslik, 72)
+    const aciklama = k.aciklama ? kisalt(k.aciklama, 95) : null
     font(doc, true)
-    const baslikH = doc.heightOfString(k.baslik, { width: kriterW - 6 })
+    doc.fontSize(6.5)
+    const baslikH = doc.heightOfString(baslik, { width: kriterW - 5 })
     font(doc, false)
-    const aciklamaH = k.aciklama ? doc.heightOfString(k.aciklama, { width: kriterW - 6, lineGap: 0 }) : 0
-    const rowH = Math.max(18, Math.ceil(baslikH + (aciklamaH ? aciklamaH + 2 : 0) + 8))
-
-    y = yerAc(doc, y, rowH)
-    if (y === MARGIN) y = tabloBaslik(y)
+    doc.fontSize(5.5)
+    const aciklamaH = aciklama ? doc.heightOfString(aciklama, { width: kriterW - 5 }) : 0
+    const rowH = Math.max(14, Math.ceil(baslikH + (aciklamaH ? aciklamaH + 1 : 0) + 4))
 
     doc.rect(MARGIN, y, icW, rowH).stroke('#333')
     doc.moveTo(MARGIN + noW, y).lineTo(MARGIN + noW, y + rowH).stroke('#333')
@@ -163,48 +183,58 @@ export async function performansEk5PdfOlustur(
     }
 
     font(doc, false)
-    doc.fontSize(7).text(String(k.kod), MARGIN, y + rowH / 2 - 4, { width: noW, align: 'center' })
+    doc.fontSize(6.5).fillColor('#111').text(String(k.kod), MARGIN, y + rowH / 2 - 3.5, {
+      width: noW,
+      align: 'center',
+      lineBreak: false,
+    })
     font(doc, true)
-    doc.fontSize(7).text(k.baslik, MARGIN + noW + 3, y + 3, { width: kriterW - 6 })
-    if (k.aciklama) {
+    doc.fontSize(6.5).text(baslik, MARGIN + noW + 2, y + 2, { width: kriterW - 5 })
+    if (aciklama) {
       font(doc, false)
-      doc.fontSize(6.5).fillColor('#475569').text(k.aciklama, MARGIN + noW + 3, doc.y + 1, {
-        width: kriterW - 6,
+      doc.fontSize(5.5).fillColor('#475569').text(aciklama, MARGIN + noW + 2, doc.y, {
+        width: kriterW - 5,
       })
       doc.fillColor('#111')
     }
     font(doc, true)
-    doc.fontSize(8).text(k.puan_amir1 != null ? String(k.puan_amir1) : '', MARGIN + noW + kriterW, y + rowH / 2 - 5, {
+    doc.fontSize(7).text(k.puan_amir1 != null ? String(k.puan_amir1) : '', MARGIN + noW + kriterW, y + rowH / 2 - 4, {
       width: puanW,
       align: 'center',
+      lineBreak: false,
     })
     if (!veri.tek_amir) {
       doc.text(
         k.puan_amir2 != null ? String(k.puan_amir2) : '',
         MARGIN + noW + kriterW + puanW,
-        y + rowH / 2 - 5,
-        { width: puanW, align: 'center' },
+        y + rowH / 2 - 4,
+        { width: puanW, align: 'center', lineBreak: false },
       )
     }
     y += rowH
   }
 
-  const footH = 18
-  y = yerAc(doc, y, footH * 2 + 8)
+  const footH = 12
   doc.save()
   doc.rect(MARGIN, y, icW, footH).fill('#f8fafc')
   doc.restore()
   doc.rect(MARGIN, y, icW, footH).stroke('#333')
   font(doc, true)
-  doc.fontSize(7.5).text('GENEL TOPLAM', MARGIN + 4, y + 4, { width: noW + kriterW - 8, align: 'right' })
-  doc.text(veri.puan_amir1 != null ? String(veri.puan_amir1) : '', MARGIN + noW + kriterW, y + 4, {
+  doc.fontSize(6.5).fillColor('#111').text('GENEL TOPLAM', MARGIN + 3, y + 2.5, {
+    width: noW + kriterW - 6,
+    align: 'right',
+    lineBreak: false,
+  })
+  doc.text(veri.puan_amir1 != null ? String(veri.puan_amir1) : '', MARGIN + noW + kriterW, y + 2.5, {
     width: puanW,
     align: 'center',
+    lineBreak: false,
   })
   if (!veri.tek_amir) {
-    doc.text(veri.puan_amir2 != null ? String(veri.puan_amir2) : '', MARGIN + noW + kriterW + puanW, y + 4, {
+    doc.text(veri.puan_amir2 != null ? String(veri.puan_amir2) : '', MARGIN + noW + kriterW + puanW, y + 2.5, {
       width: puanW,
       align: 'center',
+      lineBreak: false,
     })
   }
   y += footH
@@ -212,28 +242,28 @@ export async function performansEk5PdfOlustur(
   const band = performansPuanBandi(veri.ortalama)
   doc.rect(MARGIN, y, icW, footH).stroke('#333')
   font(doc, true)
-  doc.fontSize(7.5).text(
+  doc.fontSize(6.5).text(
     `NOT ORTALAMASI (1. ve 2. Amirin Notlarının Ortalaması): ${veri.ortalama ?? '—'} (${band})`,
     MARGIN,
-    y + 4,
-    { width: icW, align: 'center' },
+    y + 2.5,
+    { width: icW, align: 'center', lineBreak: false },
   )
-  y += footH + 8
+  y += footH + 4
 
   font(doc, false)
-  doc.fontSize(7).fillColor('#334155')
+  doc.fontSize(5.5).fillColor('#334155')
   const bantMetin = PERF_PUAN_BANDA.map(b => {
     const isaret = veri.ortalama != null && band === b.etiket ? '✓' : ' '
     return `(${isaret}) ${b.min}–${b.max} ${b.etiket}`
   }).join(' · ')
-  doc.text(`Puanlama: ${bantMetin}`, MARGIN, y, { width: icW })
-  y = doc.y + 14
-
-  y = yerAc(doc, y, 110)
-  doc.moveTo(MARGIN, y).lineTo(MARGIN + icW, y).stroke('#cbd5e1')
+  doc.text(`Puanlama: ${bantMetin}`, MARGIN, y, { width: icW, lineBreak: false })
   y += 10
 
-  const imzaColW = veri.tek_amir ? icW : icW / 2 - 8
+  doc.moveTo(MARGIN, y).lineTo(MARGIN + icW, y).stroke('#cbd5e1')
+  y += 6
+
+  const imzaColW = veri.tek_amir ? icW : icW / 2 - 6
+  const imzaH = 28
   const imzaCols = [
     {
       baslik: '1. Amir',
@@ -251,26 +281,35 @@ export async function performansEk5PdfOlustur(
       ad: veri.amir2_ad,
       tarih: veri.amir2_tarih,
       buf: imza2,
-      x: MARGIN + icW / 2 + 8,
+      x: MARGIN + icW / 2 + 6,
     })
   }
 
   for (const col of imzaCols) {
     font(doc, true)
-    doc.fontSize(8).fillColor('#111').text(col.baslik, col.x, y)
+    doc.fontSize(6.5).fillColor('#111').text(col.baslik, col.x, y, { lineBreak: false })
     font(doc, false)
-    doc.fontSize(7.5).text(`Ünvanı: ${col.unvan ?? '…………………'}`, col.x, y + 14, { width: imzaColW })
-    doc.text(`Adı ve Soyadı: ${col.ad ?? '…………………'}`, col.x, y + 26, { width: imzaColW })
+    doc.fontSize(6).text(`Ünvanı: ${kisalt(col.unvan ?? '…………………', 40)}`, col.x, y + 10, {
+      width: imzaColW,
+      lineBreak: false,
+    })
+    doc.text(`Adı ve Soyadı: ${kisalt(col.ad ?? '…………………', 36)}`, col.x, y + 19, {
+      width: imzaColW,
+      lineBreak: false,
+    })
     if (col.buf) {
       try {
-        doc.image(col.buf, col.x, y + 40, { height: 40, fit: [imzaColW - 10, 40] })
+        doc.image(col.buf, col.x, y + 28, { height: imzaH, fit: [imzaColW - 8, imzaH] })
       } catch {
-        doc.text('İmza: …………………', col.x, y + 52)
+        doc.text('İmza: …………………', col.x, y + 36, { lineBreak: false })
       }
     } else {
-      doc.text('İmza: …………………', col.x, y + 52)
+      doc.text('İmza: …………………', col.x, y + 36, { lineBreak: false })
     }
-    doc.text(`Tarih: ${col.tarih ?? '—'}`, col.x, y + 88, { width: imzaColW })
+    doc.text(`Tarih: ${col.tarih ?? '—'}`, col.x, y + 28 + imzaH + 2, {
+      width: imzaColW,
+      lineBreak: false,
+    })
   }
 
   doc.end()
