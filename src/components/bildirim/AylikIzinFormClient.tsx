@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition } from 'react'
 import PersonelAramaSecim from '@/components/bildirim/PersonelAramaSecim'
+import BildirimTarihInput from '@/components/bildirim/BildirimTarihInput'
 import type { BildirimFormPersonel } from '@/lib/bildirim-form-personel'
 import { bildirimTcknGecerliMi } from '@/lib/bildirim-belge-ortak'
 import {
@@ -19,39 +20,6 @@ interface Props {
   personeller: BildirimFormPersonel[]
   sabitSicil?: string
   onKaydet: (fd: FormData) => Promise<Sonuc>
-}
-
-function TarihSecim({
-  label,
-  value,
-  onChange,
-  ornek,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  ornek: string
-}) {
-  return (
-    <div>
-      <label className="block text-sm font-medium text-slate-700 mb-1.5">{label}</label>
-      <div className="relative">
-        <input
-          type="date"
-          value={value}
-          onChange={e => onChange(e.target.value)}
-          className={`w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-            !value ? '[&::-webkit-datetime-edit]:opacity-0' : ''
-          }`}
-        />
-        {!value ? (
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">
-            {ornek}
-          </span>
-        ) : null}
-      </div>
-    </div>
-  )
 }
 
 export default function AylikIzinFormClient({ personeller, sabitSicil, onKaydet }: Props) {
@@ -174,17 +142,15 @@ export default function AylikIzinFormClient({ personeller, sabitSicil, onKaydet 
           ) : null}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <TarihSecim
+            <BildirimTarihInput
               label="Başlangıç Tarihi"
               value={baslangicTarihi}
               onChange={setBaslangicTarihi}
-              ornek="15.01.2026"
             />
-            <TarihSecim
+            <BildirimTarihInput
               label="Bitiş Tarihi"
               value={bitisTarihi}
               onChange={setBitisTarihi}
-              ornek="14.01.2027"
             />
           </div>
 

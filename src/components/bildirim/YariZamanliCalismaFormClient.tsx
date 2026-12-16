@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition } from 'react'
 import PersonelAramaSecim from '@/components/bildirim/PersonelAramaSecim'
+import BildirimTarihInput from '@/components/bildirim/BildirimTarihInput'
 import YariZamanliCalismaProgramGrid from '@/components/bildirim/YariZamanliCalismaProgramGrid'
 import type { BildirimFormPersonel } from '@/lib/bildirim-form-personel'
 import { bildirimTcknGecerliMi } from '@/lib/bildirim-belge-ortak'
@@ -33,39 +34,6 @@ interface Props {
 
 const NAV_BTN =
   'inline-flex items-center gap-1.5 rounded-lg bg-slate-800 text-white px-3.5 py-2 text-sm font-medium hover:bg-slate-700 transition-colors whitespace-nowrap'
-
-function TarihSecim({
-  label,
-  value,
-  onChange,
-  ornek,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  ornek: string
-}) {
-  return (
-    <div>
-      <label className="block text-sm font-medium text-slate-700 mb-1.5">{label}</label>
-      <div className="relative">
-        <input
-          type="date"
-          value={value}
-          onChange={e => onChange(e.target.value)}
-          className={`w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-            !value ? '[&::-webkit-datetime-edit]:opacity-0' : ''
-          }`}
-        />
-        {!value ? (
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">
-            {ornek}
-          </span>
-        ) : null}
-      </div>
-    </div>
-  )
-}
 
 export default function YariZamanliCalismaFormClient({
   mode = 'create',
@@ -209,23 +177,20 @@ export default function YariZamanliCalismaFormClient({
           ) : null}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <TarihSecim
+            <BildirimTarihInput
               label="Çocuğun Doğum Tarihi"
               value={cocukDogumTarihi}
               onChange={setCocukDogumTarihi}
-              ornek="15.03.2026"
             />
-            <TarihSecim
+            <BildirimTarihInput
               label="Yarı Zamanlı Başlangıç"
               value={yariZamanliBaslangic}
               onChange={setYariZamanliBaslangic}
-              ornek="01.04.2026"
             />
-            <TarihSecim
+            <BildirimTarihInput
               label="Normal Zamanlı Dönüş"
               value={normalDonusTarihi}
               onChange={setNormalDonusTarihi}
-              ornek="01.04.2027"
             />
           </div>
         </div>

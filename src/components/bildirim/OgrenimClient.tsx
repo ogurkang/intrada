@@ -61,7 +61,7 @@ function mezuniyetGoster(row: Ogrenim): string {
   return '—'
 }
 
-/** type="date" için yyyy-mm-dd (kıdem tarihi gibi). */
+/** type="date" min="1950-01-01" için yyyy-mm-dd (kıdem tarihi gibi). */
 function mezuniyetInput(row: Ogrenim): string {
   const raw = String(row.mezuniyet_tarihi ?? '').trim()
   if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10)
@@ -475,7 +475,7 @@ export default function OgrenimClient({
                       </td>
                       <td className="px-2 py-2">
                         <input
-                          type="date"
+                          type="date" min="1950-01-01"
                           value={t.mezuniyet_tarihi}
                           onChange={e => setToplu(prev => ({ ...prev, [row.id]: { ...t, mezuniyet_tarihi: e.target.value } }))}
                           className="w-32 px-1 py-1 border border-slate-300 rounded text-xs"

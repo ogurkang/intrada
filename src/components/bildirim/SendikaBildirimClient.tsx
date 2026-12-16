@@ -403,9 +403,18 @@ export default function SendikaBildirimClient({
               <span className="font-medium">Başlangıç Tarihi</span>
               <input
                 name="baslangic_tarihi"
-                type="text"
-                placeholder="GG.AA.YYYY"
-                defaultValue={formatGGAAYYYY(k.baslangic_tarihi)}
+                type="date"
+                min="1950-01-01"
+                defaultValue={
+                  k.baslangic_tarihi
+                    ? k.baslangic_tarihi.includes('-')
+                      ? k.baslangic_tarihi.slice(0, 10)
+                      : (() => {
+                          const p = k.baslangic_tarihi.split('.')
+                          return p.length === 3 ? `${p[2]}-${p[1]!.padStart(2, '0')}-${p[0]!.padStart(2, '0')}` : ''
+                        })()
+                    : ''
+                }
                 className="border border-slate-300 rounded-lg px-3 py-2"
               />
             </label>
@@ -443,6 +452,7 @@ export default function SendikaBildirimClient({
               <span className="font-medium">İstifa tarihi</span>
               <input
                 type="date"
+                min="1950-01-01"
                 value={istifaTarih}
                 onChange={e => setIstifaTarih(e.target.value)}
                 className="border border-slate-300 rounded-lg px-3 py-2"

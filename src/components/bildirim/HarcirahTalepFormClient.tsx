@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition } from 'react'
 import PersonelAramaSecim from '@/components/bildirim/PersonelAramaSecim'
+import BildirimTarihInput from '@/components/bildirim/BildirimTarihInput'
 import type { MemurBildirimPersonel } from '@/lib/bildirim-memur-personel'
 import { bildirimTcknGecerliMi } from '@/lib/bildirim-belge-ortak'
 import {
@@ -155,14 +156,8 @@ export default function HarcirahTalepFormClient({ personeller, sabitSicil, onKay
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">Nakil Tarihi</label>
-            <input
-              type="date"
-              value={nakilTarihi}
-              onChange={e => setNakilTarihi(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 max-w-xs"
-            />
+          <div className="max-w-xs">
+            <BildirimTarihInput label="Nakil Tarihi" value={nakilTarihi} onChange={setNakilTarihi} />
           </div>
 
           {hata ? (

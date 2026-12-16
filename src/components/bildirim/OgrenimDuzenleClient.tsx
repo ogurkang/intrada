@@ -354,7 +354,7 @@ export default function OgrenimDuzenleClient({ kayit, ogrenimTurleri }: Props) {
         <label className="text-xs text-slate-600">
           Mezuniyet tarihi
           <input
-            type="date"
+            type="date" min="1950-01-01"
             className="mt-1 w-full border rounded-lg px-2 py-1.5 text-sm"
             value={mezuniyetTarihi}
             disabled={isPending}

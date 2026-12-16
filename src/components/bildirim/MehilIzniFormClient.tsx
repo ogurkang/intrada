@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition } from 'react'
 import PersonelAramaSecim from '@/components/bildirim/PersonelAramaSecim'
+import BildirimTarihInput from '@/components/bildirim/BildirimTarihInput'
 import type { MemurBildirimPersonel } from '@/lib/bildirim-memur-personel'
 import { bildirimTcknGecerliMi } from '@/lib/bildirim-belge-ortak'
 import {
@@ -173,26 +174,12 @@ export default function MehilIzniFormClient({ personeller, sabitSicil, onKaydet 
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Nakil Tarihi</label>
-              <input
-                type="date"
-                value={nakilTarihi}
-                onChange={e => setNakilTarihi(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                Mehil Başlangıç Tarihi
-              </label>
-              <input
-                type="date"
-                value={mehilBaslangic}
-                onChange={e => setMehilBaslangic(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
+            <BildirimTarihInput label="Nakil Tarihi" value={nakilTarihi} onChange={setNakilTarihi} />
+            <BildirimTarihInput
+              label="Mehil Başlangıç Tarihi"
+              value={mehilBaslangic}
+              onChange={setMehilBaslangic}
+            />
           </div>
 
           {mehilBaslangic ? (

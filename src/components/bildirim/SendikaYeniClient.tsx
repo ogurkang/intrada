@@ -198,6 +198,7 @@ export default function SendikaYeniClient({ personeller, sendikalar, aktifUyelik
                 <span className="font-medium">Mevcut üyeliğin istifa tarihi</span>
                 <input
                   type="date"
+                  min="1950-01-01"
                   value={istifaTarih}
                   onChange={e => setIstifaTarih(e.target.value)}
                   className="border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white"
@@ -225,14 +226,22 @@ export default function SendikaYeniClient({ personeller, sendikalar, aktifUyelik
                     ))}
                   </select>
                 </label>
-                <label className="flex flex-col gap-1 text-xs text-slate-600 w-36">
+                <label className="flex flex-col gap-1 text-xs text-slate-600 w-40">
                   <span className="font-medium">Başlangıç (ops.)</span>
                   <input
-                    type="text"
-                    placeholder="GG.AA.YYYY"
+                    type="date"
+                    min="1950-01-01"
                     className="border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white"
                     value={satir.baslangic_tarihi}
-                    onChange={e => satirDegistir(idx, { baslangic_tarihi: e.target.value })}
+                    onChange={e => {
+                      const v = e.target.value
+                      const iso = !v
+                        ? ''
+                        : /^\d{4}-\d{2}-\d{2}$/.test(v)
+                          ? v
+                          : ggAayyyyToIso(v) || ''
+                      satirDegistir(idx, { baslangic_tarihi: iso })
+                    }}
                   />
                 </label>
                 {satirlar.length > 1 && (

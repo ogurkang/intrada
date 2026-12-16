@@ -307,7 +307,7 @@ export default function OgrenimYeniClient({
             <label className="text-xs text-slate-600">
               Mezuniyet Tarihi
               <input
-                type="date"
+                type="date" min="1950-01-01"
                 className="mt-1 w-full border rounded-lg px-2 py-1.5 text-sm"
                 value={(row.mezuniyet_tarihi ?? '').toString().slice(0, 10)}
                 onChange={(e) => satirDegistir(idx, { mezuniyet_tarihi: e.target.value || null })}

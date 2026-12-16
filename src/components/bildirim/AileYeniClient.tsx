@@ -171,7 +171,7 @@ export default function AileYeniClient({ personeller, onKaydet, sicilSaltOkunur 
               </div>
               <div>
                 <label className="block text-xs text-slate-500 mb-1">Doğum Tarihi</label>
-                <input type="date" value={c.dogum_tarihi ?? ''} onChange={e => cocukGuncelle(i, 'dogum_tarihi', e.target.value)}
+                <input type="date" min="1950-01-01" value={c.dogum_tarihi ?? ''} onChange={e => cocukGuncelle(i, 'dogum_tarihi', e.target.value)}
                   className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-slate-400" />
               </div>
               <div>

@@ -74,7 +74,7 @@ export default function SendikaIstifaDetayClient({
               <td className="px-4 py-3 text-slate-800">
                 {duzenle && s.etiket === 'İstifa Tarihi' ? (
                   <input
-                    type="date"
+                    type="date" min="1950-01-01"
                     value={tarih}
                     onChange={e => setTarih(e.target.value)}
                     className="border border-slate-300 rounded-lg px-3 py-2"

@@ -1561,7 +1561,7 @@ function MalBildirimFormClientInner(props: MalBildirimFormClientProps) {
                           className={`w-full px-2 py-1.5 border border-slate-200 rounded text-xs ${inputRo}`} />
                       </td>
                       <td className="border-b border-slate-100 p-1">
-                        <input type="date" readOnly={kilit} value={row.dogum_tarihi}
+                        <input type="date" min="1950-01-01" readOnly={kilit} value={row.dogum_tarihi}
                           onChange={e => kimlikGuncelle(i, 'dogum_tarihi', e.target.value)}
                           className={`w-full px-2 py-1.5 border border-slate-200 rounded text-xs ${inputRo}`} />
                       </td>
@@ -1666,7 +1666,7 @@ function MalBildirimFormClientInner(props: MalBildirimFormClientProps) {
                           className="w-full px-2 py-1.5 border border-slate-200 rounded text-xs bg-white" />
                       </td>
                       <td className="border-b border-slate-100 p-1">
-                        <input type="date" value={tRow.edinme_tarihi}
+                        <input type="date" min="1950-01-01" value={tRow.edinme_tarihi}
                           onChange={e => tasinmazGuncelle(i, 'edinme_tarihi', e.target.value)}
                           className="w-full px-2 py-1.5 border border-slate-200 rounded text-xs bg-white" />
                       </td>
@@ -1742,7 +1742,7 @@ function MalBildirimFormClientInner(props: MalBildirimFormClientProps) {
                           className="w-full px-2 py-1.5 border border-slate-200 rounded text-xs bg-white" />
                       </td>
                       <td className="border-b border-slate-100 p-1">
-                        <input type="date" value={kRow.uyelik_tarihi}
+                        <input type="date" min="1950-01-01" value={kRow.uyelik_tarihi}
                           onChange={e => kooperatifGuncelle(i, 'uyelik_tarihi', e.target.value)}
                           className="w-full px-2 py-1.5 border border-slate-200 rounded text-xs bg-white" />
                       </td>
@@ -1841,7 +1841,7 @@ function MalBildirimFormClientInner(props: MalBildirimFormClientProps) {
                           />
                         </td>
                         <td className="border-b border-slate-100 p-1">
-                          <input type="date" value={tr.edinme_tarihi}
+                          <input type="date" min="1950-01-01" value={tr.edinme_tarihi}
                             onChange={e => tasitGuncelle(i, 'edinme_tarihi', e.target.value)}
                             className="w-full px-2 py-1.5 border border-slate-200 rounded text-xs" />
                         </td>
@@ -1924,7 +1924,7 @@ function MalBildirimFormClientInner(props: MalBildirimFormClientProps) {
                           />
                         </td>
                         <td className="border-b border-slate-100 p-1">
-                          <input type="date" value={dr.edinme_tarihi}
+                          <input type="date" min="1950-01-01" value={dr.edinme_tarihi}
                             onChange={e => digerTasinirGuncelle(i, 'edinme_tarihi', e.target.value)}
                             className="w-full px-2 py-1.5 border border-slate-200 rounded text-xs" />
                         </td>
@@ -2364,7 +2364,7 @@ function MalBildirimFormClientInner(props: MalBildirimFormClientProps) {
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Tarih * (Excel U82)</label>
-              <input type="date" value={onayTarihi} onChange={e => setOnayTarihi(e.target.value)}
+              <input type="date" min="1950-01-01" value={onayTarihi} onChange={e => setOnayTarihi(e.target.value)}
                 className="w-full h-[42px] px-3 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-500" />
             </div>
           </div>
