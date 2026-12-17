@@ -154,36 +154,43 @@ export async function ppFaaliyetBirimRaporYili(
     faaliyet_adi: string
   }[]
 
-  const bloklar: PpFaaliyetBirimBlok[] = []
-  for (const program of programlar) {
-    const programAltIds = new Set(altlar.filter(a => a.program_id === program.id).map(a => a.id))
-    const programBaglar = baglar.filter(b => programAltIds.has(b.alt_program_id))
-    const satirlar: PpFaaliyetBirimSatir[] = []
-
-    for (const bag of programBaglar) {
-      const h = altHedefById.get(bag.alt_hedef_id)
-      if (!h) continue
-      const phKod = hedefKodu(h)
-      const faaliyetler = pfListe
-        .filter(f => f.bag_id === bag.id)
-        .sort((a, b) => (a.sira_no ?? 0) - (b.sira_no ?? 0) || a.faaliyet_adi.localeCompare(b.faaliyet_adi, 'tr'))
-      for (const f of faaliyetler) {
-        satirlar.push({
-          programAdi: program.program_adi,
-          hedefKodu: phKod,
-          hedefAdi: h.alt_hedef_adi,
-          faaliyetKodu: ppFaaliyetKodu(phKod, Number(f.sira_no ?? 0) || 0),
-          faaliyetAdi: f.faaliyet_adi,
-          sorumluBirim: String(bag.secilen_mudurluk ?? '').trim(),
-        })
-      }
+  /** Programdan bağımsız: tüm satırlar PH koduna göre tek listede. */
+  const tumSatirlar: PpFaaliyetBirimSatir[] = []
+  const programById = new Map(programlar.map(p => [p.id, p]))
+  for (const bag of baglar) {
+    const alt = altlar.find(a => a.id === bag.alt_program_id)
+    if (!alt) continue
+    const program = programById.get(alt.program_id)
+    if (!program) continue
+    const h = altHedefById.get(bag.alt_hedef_id)
+    if (!h) continue
+    const phKod = hedefKodu(h)
+    const faaliyetler = pfListe
+      .filter(f => f.bag_id === bag.id)
+      .sort((a, b) => (a.sira_no ?? 0) - (b.sira_no ?? 0) || a.faaliyet_adi.localeCompare(b.faaliyet_adi, 'tr'))
+    for (const f of faaliyetler) {
+      tumSatirlar.push({
+        programAdi: program.program_adi,
+        hedefKodu: phKod,
+        hedefAdi: h.alt_hedef_adi,
+        faaliyetKodu: ppFaaliyetKodu(phKod, Number(f.sira_no ?? 0) || 0),
+        faaliyetAdi: f.faaliyet_adi,
+        sorumluBirim: String(bag.secilen_mudurluk ?? '').trim(),
+      })
     }
-
-    if (!satirlar.length) continue
-    satirlar.sort((a, b) => ppKodSirala(a.faaliyetKodu, b.faaliyetKodu)
-      || a.faaliyetAdi.localeCompare(b.faaliyetAdi, 'tr'))
-    bloklar.push({ programAdi: program.program_adi, satirlar })
   }
+
+  tumSatirlar.sort(
+    (a, b) =>
+      ppKodSirala(a.hedefKodu, b.hedefKodu) ||
+      ppKodSirala(a.faaliyetKodu, b.faaliyetKodu) ||
+      a.faaliyetAdi.localeCompare(b.faaliyetAdi, 'tr') ||
+      a.programAdi.localeCompare(b.programAdi, 'tr'),
+  )
+
+  const bloklar: PpFaaliyetBirimBlok[] = tumSatirlar.length
+    ? [{ programAdi: 'Tümü', satirlar: tumSatirlar }]
+    : []
 
   return { yil, yillar, bloklar }
 }

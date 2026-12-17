@@ -35,7 +35,7 @@ Yeni / düzenle: form üstte tam genişlik; **önizleme altta tam genişlik**. S
 | Elle giriş | İşaretlenince PGS yıl/ay/gün düzenlenir; **hesapta PGS kullanılır** |
 | Açıklama | Kamu: tavan yok; özel: 6 yıl sınırına tabi |
 
-Elle girişte mezuniyet kırpımı uygulanmaz; PGS doğrudan dönem süresi sayılır.
+Elle girişte PGS yıl/ay/gün düzenlenir; yazılan süre yine mezuniyet sonrası üst sınırı aşamaz (mezuniyet öncesi sayılmaz).
 
 ## Çakışma
 
@@ -45,7 +45,7 @@ Aynı takvim gününde kamu ve özel çakışırsa **kamu önceliklidir**. Özel
 
 ### İlk yükseköğrenim
 
-Mezuniyet tarihine göre en erken yükseköğrenim kaydı (önlisans / lisans / yüksek lisans / doktora). Hesapta mezuniyet öncesi hizmet kırpılır (elle giriş hariç).
+Mezuniyet tarihine göre en erken yükseköğrenim kaydı (önlisans / lisans / yüksek lisans / doktora). Hesapta mezuniyet öncesi hizmet kırpılır (elle giriş dahil).
 
 ### Mevcut öğrenim sırası (merdiven)
 

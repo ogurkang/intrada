@@ -8,8 +8,10 @@ import { kazancOkMetni } from '@/lib/kazanc-vekil-mudur-fark'
 import type { TeknisyenEkGostergeBaglam } from '@/lib/kazanc-teknisyen-ek-gosterge'
 import { parseKidemYili, thKidemEksi5BandiMi, unvanSinifiThMi } from '@/lib/kazanc-yan-odeme'
 import {
+  buildHizmetBirlestirmeOnizleme,
   buildTerfiOgrenimOnizleme,
   kazancLookupFromEntries,
+  ogrenimOlayEtiket,
   TERFI_OGRENIM_OLAY_SECENEKLERI,
   type TerfiOgrenimOlayTipi,
 } from '@/lib/terfi-ogrenim-ettir'
@@ -89,7 +91,25 @@ function puanGoster(v: string | null | undefined) {
   return v ?? '—'
 }
 
-function durumHucreClass(durum: string, ogrenimTerfi?: boolean): string {
+function durumExcelMetni(r: TerfiEttirOnizlemeSatir): string {
+  const parcalar: string[] = []
+  const ekle = (t: string) => {
+    const s = t.trim()
+    if (!s || s === '—') return
+    if (parcalar.some(p => p.includes(s) || s.includes(p))) return
+    parcalar.push(s)
+  }
+  ekle(String(r.durum ?? ''))
+  if (r.ogrenim_terfi && r.ogrenim_olay) ekle(ogrenimOlayEtiket(r.ogrenim_olay))
+  if (r.ogrenim_terfi && r.yeni_ogrenim_turu) ekle(`Öğrenim: ${r.yeni_ogrenim_turu}`)
+  if (r.hizmet_birlestirme || String(r.th_hizmet_notu ?? '').includes('Hizmet Birleştirmesi')) {
+    ekle('Hizmet Birleştirmesi Yapıldı')
+  }
+  return parcalar.join(' · ') || '—'
+}
+
+function durumHucreClass(durum: string, ogrenimTerfi?: boolean, hizmetBirlestirme?: boolean): string {
+  if (hizmetBirlestirme) return 'bg-cyan-700 !text-white'
   if (ogrenimTerfi) return 'bg-purple-600 !text-white'
   if (durum.includes('Derece İlerledi')) return 'bg-green-100 text-green-800'
   if (durum.includes('Sadece Kademe')) return 'bg-slate-100 text-slate-700'
@@ -116,7 +136,9 @@ function kazancEksikAciklama(r: TerfiEttirOnizlemeSatir): string {
   )
 }
 
-function durumExcelStyle(durum: string, ogrenimTerfi?: boolean): Partial<ExcelJS.Style> {
+function durumExcelStyle(durum: string, ogrenimTerfi?: boolean, hizmetBirlestirme?: boolean): Partial<ExcelJS.Style> {
+  if (hizmetBirlestirme)
+    return { fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0E7490' } }, font: { color: { argb: 'FFFFFFFF' }, bold: true } }
   if (ogrenimTerfi)
     return { fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } }, font: { color: { argb: 'FF9333EA' } } }
   if (durum.includes('Derece İlerledi'))
@@ -248,6 +270,9 @@ export default function TerfiEttirClient({
   const [ogrenimModalAcik, setOgrenimModalAcik] = useState(false)
   const [ogrenimSeciliSicil, setOgrenimSeciliSicil] = useState('')
   const [ogrenimModalHata, setOgrenimModalHata] = useState<string | null>(null)
+  const [hizmetModalAcik, setHizmetModalAcik] = useState(false)
+  const [hizmetSeciliSicil, setHizmetSeciliSicil] = useState('')
+  const [hizmetModalHata, setHizmetModalHata] = useState<string | null>(null)
   const [excelUyariAcik, setExcelUyariAcik] = useState(false)
   const mesgul = ilerleme != null
   /**
@@ -334,10 +359,8 @@ export default function TerfiEttirClient({
     return out
   }, [satirlar])
 
-  const ogrenimAdayPersoneller = useMemo(() => {
-    const listede = new Set(satirlar.map(r => r.sicil_no))
-    return memurPersoneller.filter(p => !listede.has(p.sicil_no))
-  }, [memurPersoneller, satirlar])
+  /** Dönemde olup olmadığına bakılmadan tüm memurlar seçilebilir (2B: listede olsa da yeni satır). */
+  const ogrenimAdayPersoneller = memurPersoneller
 
   const geriAlinabilirLoglar = useMemo(
     () => islemLoglari.filter(l => !l.geri_alindi),
@@ -358,22 +381,21 @@ export default function TerfiEttirClient({
     })
   }
 
-  function ogrenimOlayDegistir(sicil: string, olay: TerfiOgrenimOlayTipi) {
-    const kaynak = kaynakBySicil.get(sicil)
+  function ogrenimOlayDegistir(satirId: string, olay: TerfiOgrenimOlayTipi) {
+    const mevcut = satirlar.find(r => (r.satir_id ?? satirKey(r)) === satirId)
+    if (!mevcut) return
+    const kaynak = kaynakBySicil.get(mevcut.sicil_no)
     if (!kaynak) return
     const yeni = buildTerfiOgrenimOnizleme({ kaynak, olay, kazancLookup, tanimOgList, teknisyenEkGosterge })
     if (!yeni) return
-    setSatirlar(prev => prev.map(r => (r.sicil_no === sicil ? yeni : r)))
+    yeni.satir_id = satirId
+    setSatirlar(prev => prev.map(r => ((r.satir_id ?? satirKey(r)) === satirId ? yeni : r)))
   }
 
   function ogrenimListeyeEkle() {
     setOgrenimModalHata(null)
     if (!ogrenimSeciliSicil) {
       setOgrenimModalHata('Lütfen bir personel seçin.')
-      return
-    }
-    if (satirlar.some(r => r.sicil_no === ogrenimSeciliSicil)) {
-      setOgrenimModalHata('Bu personel zaten listede.')
       return
     }
     const kaynak = kaynakBySicil.get(ogrenimSeciliSicil)
@@ -407,11 +429,48 @@ export default function TerfiEttirClient({
     setOgrenimModalHata(null)
   }
 
-  function ogrenimListedenCikar(sicil: string) {
-    setSatirlar(prev => prev.filter(r => r.sicil_no !== sicil))
-    setSecili(prev => {
-      const next = { ...prev }
-      delete next[sicil]
+  function hizmetListeyeEkle() {
+    setHizmetModalHata(null)
+    if (!hizmetSeciliSicil) {
+      setHizmetModalHata('Lütfen bir personel seçin.')
+      return
+    }
+    const kaynak = kaynakBySicil.get(hizmetSeciliSicil)
+    if (!kaynak?.terfi_id) {
+      setHizmetModalHata('Seçilen personelin terfi kaydı bulunamadı.')
+      return
+    }
+    const yeni = buildHizmetBirlestirmeOnizleme(kaynak)
+    if (!yeni) {
+      setHizmetModalHata('Önizleme oluşturulamadı (derece/kademe bilgisi eksik olabilir).')
+      return
+    }
+    setSatirlar(prev => [...prev, yeni].sort((a, b) =>
+      a.sicil_no.localeCompare(b.sicil_no, 'tr', { numeric: true }),
+    ))
+    setSecili(prev => ({ ...prev, [hizmetSeciliSicil]: true }))
+    setHizmetModalAcik(false)
+    setHizmetSeciliSicil('')
+    setBasari(`${yeni.ad_soyad ?? yeni.sicil_no} hizmet birleştirme ile listeye eklendi.`)
+  }
+
+  function hizmetModalKapat() {
+    setHizmetModalAcik(false)
+    setHizmetSeciliSicil('')
+    setHizmetModalHata(null)
+  }
+
+  function ogrenimListedenCikar(satirId: string) {
+    setSatirlar(prev => {
+      const next = prev.filter(r => (r.satir_id ?? satirKey(r)) !== satirId)
+      const kalanSiciller = new Set(next.map(r => r.sicil_no))
+      setSecili(s => {
+        const m = { ...s }
+        for (const k of Object.keys(m)) {
+          if (!kalanSiciller.has(k)) delete m[k]
+        }
+        return m
+      })
       return next
     })
   }
@@ -541,7 +600,10 @@ export default function TerfiEttirClient({
         { v: richOk(r.oht_eski, r.oht_yeni) },
         { v: richOk(r.yan_odeme_eski, puanGoster(r.payload.yan_odeme)) },
         { v: richOk(r.sds_eski, r.sds_yeni) },
-        { v: r.durum, style: durumExcelStyle(r.durum, r.ogrenim_terfi) },
+        {
+          v: durumExcelMetni(r),
+          style: durumExcelStyle(r.durum, r.ogrenim_terfi, r.hizmet_birlestirme),
+        },
       ]
 
       const centerCols = new Set([1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19])
@@ -738,6 +800,16 @@ export default function TerfiEttirClient({
             }}
             className="text-sm font-medium border border-purple-300 bg-purple-50 text-purple-800 px-4 py-2 rounded-lg hover:bg-purple-100 shadow-sm">
             Öğrenim
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setHizmetModalHata(null)
+              setHizmetSeciliSicil('')
+              setHizmetModalAcik(true)
+            }}
+            className="text-sm font-medium border border-cyan-300 bg-cyan-50 text-cyan-900 px-4 py-2 rounded-lg hover:bg-cyan-100 shadow-sm">
+            Hizmet Birleştirme
           </button>
           <button
             type="button"
@@ -1005,7 +1077,9 @@ export default function TerfiEttirClient({
                   ) : r.ogrenim_terfi ? (
                     <select
                       value={r.ogrenim_olay ?? 'hazirlik'}
-                      onChange={e => ogrenimOlayDegistir(r.sicil_no, e.target.value as TerfiOgrenimOlayTipi)}
+                      onChange={e =>
+                        ogrenimOlayDegistir(r.satir_id ?? satirKey(r), e.target.value as TerfiOgrenimOlayTipi)
+                      }
                       className={`w-full text-xs font-medium rounded-lg px-2 py-1.5 border-0 cursor-pointer ${durumHucreClass(r.durum, true)}`}
                       style={{ color: '#ffffff' }}
                     >
@@ -1017,7 +1091,7 @@ export default function TerfiEttirClient({
                     </select>
                   ) : (
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full ${durumHucreClass(r.durum)}`}>
+                      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full ${durumHucreClass(r.durum, false, r.hizmet_birlestirme)}`}>
                       <span className="inline-block w-2 h-2 rounded-full shrink-0 bg-current opacity-60" />
                       {r.durum}
                     </span>
@@ -1035,10 +1109,10 @@ export default function TerfiEttirClient({
                 <td className="px-2 py-2 align-top text-center">
                   {ozet ? (
                     <span className="text-slate-300">—</span>
-                  ) : r.ogrenim_terfi ? (
+                  ) : r.ogrenim_terfi || r.hizmet_birlestirme ? (
                     <button
                       type="button"
-                      onClick={() => ogrenimListedenCikar(r.sicil_no)}
+                      onClick={() => ogrenimListedenCikar(r.satir_id ?? satirKey(r))}
                       className="text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded hover:bg-slate-200"
                     >
                       İptal
@@ -1066,8 +1140,8 @@ export default function TerfiEttirClient({
 
       <Modal open={ogrenimModalAcik} onClose={ogrenimModalKapat} title="Öğrenim Terfi — Personel Seç" size="md">
         <p className="text-sm text-slate-600 mb-4">
-          Statüsü memur olan aktif personel arasından seçim yapın. Seçilen personel terfi listesine eklenir; durum sütunundan
-          öğrenim olayını belirleyebilirsiniz.
+          Statüsü memur olan aktif personel arasından seçim yapın. Dönemde olmasa da eklenebilir; listede olsa da yeni satır açılır.
+          Durum sütunundan öğrenim olayını belirleyebilirsiniz.
         </p>
         <label className="block text-sm font-medium text-slate-700 mb-1.5">Personel</label>
         <PersonelAramaSecim
@@ -1075,6 +1149,7 @@ export default function TerfiEttirClient({
           value={ogrenimSeciliSicil}
           onChange={setOgrenimSeciliSicil}
           placeholder="Sicil veya ad soyad ile ara…"
+          belirgin
         />
         {ogrenimModalHata && (
           <p className="text-sm text-red-600 bg-red-50 border border-red-100 px-3 py-2 rounded-lg mt-3">{ogrenimModalHata}</p>
@@ -1090,6 +1165,38 @@ export default function TerfiEttirClient({
             type="button"
             onClick={ogrenimListeyeEkle}
             className="text-sm font-medium text-white bg-purple-600 px-4 py-2 rounded-lg hover:bg-purple-700">
+            Listeye Ekle
+          </button>
+        </div>
+      </Modal>
+
+      <Modal open={hizmetModalAcik} onClose={hizmetModalKapat} title="Hizmet Birleştirme — Personel Seç" size="md">
+        <p className="text-sm text-slate-600 mb-4">
+          Statüsü memur olan aktif personel arasından seçim yapın. Dönemde olmasa da eklenebilir; listede olsa da yeni satır açılır.
+          Excel açıklamasına «Hizmet Birleştirmesi Yapıldı» yazılır.
+        </p>
+        <label className="block text-sm font-medium text-slate-700 mb-1.5">Personel</label>
+        <PersonelAramaSecim
+          personeller={ogrenimAdayPersoneller}
+          value={hizmetSeciliSicil}
+          onChange={setHizmetSeciliSicil}
+          placeholder="Sicil veya ad soyad ile ara…"
+          belirgin
+        />
+        {hizmetModalHata && (
+          <p className="text-sm text-red-600 bg-red-50 border border-red-100 px-3 py-2 rounded-lg mt-3">{hizmetModalHata}</p>
+        )}
+        <div className="flex justify-end gap-2 mt-5 pt-4 border-t border-slate-100">
+          <button
+            type="button"
+            onClick={hizmetModalKapat}
+            className="text-sm font-medium text-slate-600 border border-slate-300 px-4 py-2 rounded-lg hover:bg-slate-50">
+            İptal
+          </button>
+          <button
+            type="button"
+            onClick={hizmetListeyeEkle}
+            className="text-sm font-medium text-white bg-cyan-700 px-4 py-2 rounded-lg hover:bg-cyan-800">
             Listeye Ekle
           </button>
         </div>

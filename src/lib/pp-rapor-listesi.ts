@@ -34,7 +34,13 @@ export const PP_RAPORLAR: PpRaporKayit[] = [
   {
     slug: 'faaliyetlerden-sorumlu-harcama-birimleri',
     baslik: 'Faaliyetlerden Sorumlu Harcama Birimleri Tablosu',
-    aciklama: 'Program başına tablo; faaliyet kodu-adı ve seçilen müdürlük (sorumlu birim).',
+    aciklama: 'PH koduna göre sıralı tek tablo; program adı her satırda; faaliyet ve sorumlu birim.',
+    hazir: true,
+  },
+  {
+    slug: 'mudurluge-gore-performans-faaliyet-butcesi',
+    baslik: 'Müdürlüğe Göre Performans Faaliyet Bütçesi',
+    aciklama: 'Müdürlük, faaliyet kodu/adı, bütçe kodu-açıklaması ve teklif tutarı; filtre + Excel/PDF.',
     hazir: true,
   },
   {

@@ -337,16 +337,21 @@ export function hesapla68B(opts: {
 
     let efektifGiris = giris
     let kirpildi = false
-    if (!elle && mezun && isoCmp(efektifGiris, mezun) < 0) {
+    // Elle girişte de mezuniyet öncesi süre sayılmaz (1A).
+    if (mezun && isoCmp(efektifGiris, mezun) < 0) {
       efektifGiris = mezun
       kirpildi = true
     }
 
+    const mezunSonrasiMax =
+      isoCmp(efektifGiris, cikis) > 0 ? 0 : tarihFarki360Gun(efektifGiris, cikis)
+
     let hamSure: number
     if (elle && pgs != null) {
-      hamSure = pgs
+      // Yazılan PGS, mezuniyet sonrası üst sınırı aşamaz.
+      hamSure = Math.min(pgs, mezunSonrasiMax)
     } else {
-      hamSure = isoCmp(efektifGiris, cikis) > 0 ? 0 : tarihFarki360Gun(efektifGiris, cikis)
+      hamSure = mezunSonrasiMax
     }
     const oran = d.hizmet_turu === 'ozel' ? OZEL_ORAN : 1
 
@@ -361,12 +366,12 @@ export function hesapla68B(opts: {
       degerlendirmeOrani: degerlendirmeOraniMetni(d.hizmet_turu),
       degerlendirilecekGun: hamSure * oran,
       aciklama: (d.aciklama && String(d.aciklama).trim()) || hizmetTuruAciklama(d.hizmet_turu),
-      mezuniyetOncesiKirpildi: Boolean(!elle && kirpildi && mezun && isoCmp(giris, mezun) < 0),
+      mezuniyetOncesiKirpildi: Boolean(kirpildi && mezun && isoCmp(giris, mezun) < 0),
     })
 
     if (hamSure <= 0) continue
     if (elle && pgs != null) {
-      const so = tarihToOrdinal360(giris)
+      const so = tarihToOrdinal360(efektifGiris)
       if (so != null) {
         segments.push({ startOrd: so, endOrd: so + hamSure - 1, tur: d.hizmet_turu })
       }

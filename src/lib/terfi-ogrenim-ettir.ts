@@ -186,7 +186,7 @@ export function buildTerfiOgrenimOnizleme(input: {
     ogrenim_olay: olay,
     yeni_ogrenim_turu: yeniOgrenimTuru,
     kadro_rolu: kaynak.kadro_rolu ?? null,
-    satir_id: kaynak.satir_id ?? terfiSatirAnahtari(kaynak.sicil_no, kaynak.terfi_id, kaynak.kadro_rolu),
+    satir_id: `${terfiSatirAnahtari(kaynak.sicil_no, kaynak.terfi_id, kaynak.kadro_rolu)}-og-${olay}-${Date.now()}`,
     vekil_mudur_fark_mi: kaynak.vekil_mudur_fark_mi === true,
     payload: {
       kha_derece: String(newKd),
@@ -213,4 +213,75 @@ export function kazancLookupFromEntries(
 ): (unvanId: number, ogrenimId: number, derece: number) => KazancPuan | null {
   const map = new Map(entries.map(e => [e.key, e.puan]))
   return (unvanId, ogrenimId, derece) => map.get(`${unvanId}-${ogrenimId}-${derece}`) ?? null
+}
+
+/** Hizmet birleştirme: mevcut değerler korunur; durum/Excel açıklaması işaretlenir. */
+export function buildHizmetBirlestirmeOnizleme(kaynak: TerfiKaynak): TerfiEttirOnizlemeSatir | null {
+  if (!kaynak.terfi_id) return null
+  const kd = parseNum(kaynak.kha_derece)
+  const kk = parseNum(kaynak.kha_kademe)
+  const ed = parseNum(kaynak.ekea_derece)
+  const ek = parseNum(kaynak.ekea_kademe)
+  if (kd == null || kk == null || ed == null || ek == null) return null
+
+  const durum = 'Hizmet Birleştirmesi Yapıldı' as TerfiEttirDurumEtiket
+  return {
+    sicil_no: kaynak.sicil_no,
+    ad_soyad: kaynak.ad_soyad,
+    unvan_adi: kaynak.unvan_adi,
+    unvan_sinif: kaynak.unvan_sinif ?? null,
+    tanim_yan_odeme_arti5: null,
+    kadro_derecesi: kaynak.kadro_derecesi,
+    ogrenim_turu: kaynak.ogrenim_turu,
+    kha_tarihi: kaynak.kha_tarihi,
+    ekea_tarihi: kaynak.ekea_tarihi,
+    kidem_tarihi_eski: kaynak.kidem_tarihi ?? '—',
+    kidem_tarihi_yeni: kaynak.kidem_tarihi ?? '—',
+    iyi_hal_tarihi_eski: kaynak.iyi_hal_terfi_tarihi ?? '—',
+    iyi_hal_tarihi_yeni: kaynak.iyi_hal_terfi_tarihi ?? '—',
+    kidem_yili_eski: kaynak.kidem_yili ?? '—',
+    kidem_yili_yeni: kaynak.kidem_yili ?? '—',
+    dk_kha_eski: dkString(kd, kk),
+    dk_kha_yeni: dkString(kd, kk),
+    dk_ekea_eski: dkString(ed, ek),
+    dk_ekea_yeni: dkString(ed, ek),
+    ek_gosterge_eski: kaynak.ek_gosterge ?? '—',
+    ek_gosterge_yeni: kaynak.ek_gosterge ?? '—',
+    ek_odeme_eski: kaynak.ek_odeme ?? '—',
+    ek_odeme_yeni: kaynak.ek_odeme ?? '—',
+    oht_eski: kaynak.oht ?? '—',
+    oht_yeni: kaynak.oht ?? '—',
+    yan_odeme_eski: kaynak.yan_odeme ?? '—',
+    yan_odeme_yeni: kaynak.yan_odeme ?? '—',
+    yan_odeme_eksi5_eski: kaynak.yan_odeme_eksi5 ?? '—',
+    yan_odeme_eksi5_yeni: kaynak.yan_odeme_eksi5 ?? '—',
+    sds_eski: kaynak.sds_orani ?? '—',
+    sds_yeni: kaynak.sds_orani ?? '—',
+    durum,
+    th_hizmet_notu: 'Hizmet Birleştirmesi Yapıldı',
+    th_hizmet_baslangic: kaynak.th_hizmet_baslangic ?? null,
+    terfi_id: kaynak.terfi_id,
+    ogrenim_terfi: false,
+    hizmet_birlestirme: true,
+    kadro_rolu: kaynak.kadro_rolu ?? null,
+    satir_id: `${terfiSatirAnahtari(kaynak.sicil_no, kaynak.terfi_id, kaynak.kadro_rolu)}-hb-${Date.now()}`,
+    vekil_mudur_fark_mi: kaynak.vekil_mudur_fark_mi === true,
+    payload: {
+      kha_derece: String(kd),
+      kha_kademe: String(kk),
+      ekea_derece: String(ed),
+      ekea_kademe: String(ek),
+      kha_tarihi: kaynak.kha_tarihi,
+      ekea_tarihi: kaynak.ekea_tarihi,
+      kidem_tarihi: kaynak.kidem_tarihi,
+      kidem_yili: kaynak.kidem_yili,
+      iyi_hal_terfi_tarihi: kaynak.iyi_hal_terfi_tarihi,
+      ek_gosterge: kaynak.ek_gosterge,
+      ek_odeme: kaynak.ek_odeme,
+      oht: kaynak.oht,
+      yan_odeme: kaynak.yan_odeme,
+      yan_odeme_eksi5: kaynak.yan_odeme_eksi5,
+      sds_orani: kaynak.sds_orani,
+    },
+  }
 }

@@ -556,6 +556,7 @@ function buildMenuGroups(
               { href: '/stratejik-yonetim/performans-programi/raporlar/performans-gostergeleri-izleme-birimleri', label: 'PG İzleme ve Takip Sorumlu Birimler Tablosu' },
               { href: '/stratejik-yonetim/performans-programi/raporlar/mudurluklerin-performans-programi', label: 'Müdürlüklerin Performans Programı Tablosu' },
               { href: '/stratejik-yonetim/performans-programi/raporlar/mudurluklerin-faaliyet-maliyetleri', label: 'Müdürlüklerin Faaliyet Maliyetleri Tablosu' },
+              { href: '/stratejik-yonetim/performans-programi/raporlar/mudurluge-gore-performans-faaliyet-butcesi', label: 'Müdürlüğe Göre Performans Faaliyet Bütçesi' },
               { href: '/stratejik-yonetim/performans-programi/raporlar/program-geneli-maliyet', label: 'Program Geneli Maliyet Raporu' },
               { href: '/stratejik-yonetim/performans-programi/raporlar/program-geneli-ekonomik-siniflandirma', label: 'Program Geneli Ekonomik Sınıflandırma Tablosu' },
               { href: '/stratejik-yonetim/performans-programi/raporlar/harcama-birim-yetkilileri', label: 'Harcama Birim Yetkilileri Tablosu' },

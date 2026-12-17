@@ -33,6 +33,7 @@ export type TerfiEttirDurumEtiket =
   | 'Hazırlık Okudu'
   | 'Yükseklisansını Tamamladı'
   | 'Doktorasını Tamamladı'
+  | 'Hizmet Birleştirmesi Yapıldı'
   | '—'
 
 /** Lise → min 3; Ön Lisans / Lisans → min 1 */
@@ -320,6 +321,8 @@ export type TerfiEttirOnizlemeSatir = {
   ogrenim_terfi?: boolean
   ogrenim_olay?: 'hazirlik' | 'yuksek_lisans' | 'doktora'
   yeni_ogrenim_turu?: string | null
+  /** Hizmet birleştirme modalından eklenen satır */
+  hizmet_birlestirme?: boolean
   kadro_rolu?: 'Asil' | 'Vekil' | null
   satir_id?: string
   vekil_mudur_fark_mi?: boolean

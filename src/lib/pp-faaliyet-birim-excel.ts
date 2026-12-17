@@ -45,10 +45,6 @@ function baslikYaz(ws: ExcelJS.Worksheet, r: number) {
   }
 }
 
-function mergeAralik(ws: ExcelJS.Worksheet, col: number, start: number, end: number) {
-  if (end > start) ws.mergeCells(start, col, end, col)
-}
-
 export async function ppFaaliyetBirimExcelOlustur(rapor: PpFaaliyetBirimRapor): Promise<Uint8Array> {
   const sablon = new ExcelJS.Workbook()
   await sablon.xlsx.readFile(SABLON)
@@ -64,59 +60,36 @@ export async function ppFaaliyetBirimExcelOlustur(rapor: PpFaaliyetBirimRapor): 
     if (w != null) ws.getColumn(c).width = w
   }
 
+  const satirlar = rapor.bloklar.flatMap(b => b.satirlar)
   let satir = 1
-  rapor.bloklar.forEach((blok, bi) => {
-    if (bi > 0) satir += 1 // programlar arası boş satır
-    baslikYaz(ws, satir)
-    satir += 2
-    const dataBas = satir
-    for (const s of blok.satirlar) {
-      ws.getCell(satir, 1).value = s.programAdi
-      ws.getCell(satir, 2).value = s.hedefKodu
-        ? `${s.hedefKodu} ${s.hedefAdi}`.trim()
-        : s.hedefAdi
-      ws.getCell(satir, 3).value = s.faaliyetKodu
-      ws.getCell(satir, 4).value = s.faaliyetAdi
-      ws.getCell(satir, 5).value = s.sorumluBirim || null
-      for (let c = 1; c <= 5; c++) {
-        const h = ws.getCell(satir, c)
-        const zemin = c === 3 || c === 4 ? GRI : YESIL
-        dolgu(h, zemin)
-        h.font = { bold: c === 1 || c === 2 || c === 5, name: 'Calibri', size: 10 }
-        h.alignment = {
-          horizontal: c === 3 ? 'center' : 'left',
-          vertical: 'middle',
-          wrapText: true,
-        }
-      }
-      kenarlik(ws, satir)
-      satir += 1
-    }
-    const dataSon = satir - 1
-    if (dataSon >= dataBas) {
-      mergeAralik(ws, 1, dataBas, dataSon)
-      // Aynı hedef satırlarını birleştir
-      let i = dataBas
-      while (i <= dataSon) {
-        const hedef = String(ws.getCell(i, 2).value ?? '')
-        let j = i
-        while (j + 1 <= dataSon && String(ws.getCell(j + 1, 2).value ?? '') === hedef) j += 1
-        mergeAralik(ws, 2, i, j)
-        const mud = String(ws.getCell(i, 5).value ?? '')
-        let k = i
-        while (
-          k + 1 <= j &&
-          String(ws.getCell(k + 1, 5).value ?? '') === mud
-        ) k += 1
-        mergeAralik(ws, 5, i, k)
-        i = j + 1
-      }
-    }
-  })
+  baslikYaz(ws, satir)
+  satir += 2
 
-  if (satir === 1) {
-    baslikYaz(ws, 1)
-    satir = 3
+  for (const s of satirlar) {
+    ws.getCell(satir, 1).value = s.programAdi
+    ws.getCell(satir, 2).value = s.hedefKodu
+      ? `${s.hedefKodu} ${s.hedefAdi}`.trim()
+      : s.hedefAdi
+    ws.getCell(satir, 3).value = s.faaliyetKodu
+    ws.getCell(satir, 4).value = s.faaliyetAdi
+    ws.getCell(satir, 5).value = s.sorumluBirim || null
+    for (let c = 1; c <= 5; c++) {
+      const h = ws.getCell(satir, c)
+      const zemin = c === 3 || c === 4 ? GRI : YESIL
+      dolgu(h, zemin)
+      h.font = { bold: c === 1 || c === 2 || c === 5, name: 'Calibri', size: 10 }
+      h.alignment = {
+        horizontal: c === 3 ? 'center' : 'left',
+        vertical: 'middle',
+        wrapText: true,
+      }
+    }
+    kenarlik(ws, satir)
+    satir += 1
+  }
+
+  if (satir === 3 && !satirlar.length) {
+    /* yalnız başlık */
   }
 
   ws.pageSetup.printArea = `A1:E${Math.max(satir - 1, 2)}`

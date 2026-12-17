@@ -13,10 +13,10 @@ export default function PpFaaliyetBirimListeClient({ rapor }: { rapor: PpFaaliye
   return (
     <PpRaporYilListeKabuk
       baslik="Faaliyetlerden Sorumlu Harcama Birimleri Tablosu"
-      aciklama="Her program için ayrı tablo; programlar arasında boş satır ve yeniden başlık. Sorumlu birim hedefteki seçilen müdürlüktür."
+      aciklama="Tek tablo; satırlar performans hedefi koduna göre sıralanır. Program adı her satırda tekrarlanır (hücre birleştirme yok)."
       maddeler={[
         { baslik: 'Yıl', metin: 'Varsayılan bir sonraki takvim yılıdır.' },
-        { baslik: 'Program', metin: 'Her program kendi başlığıyla ayrı tabloda yer alır.' },
+        { baslik: 'Sıra', metin: 'Performans hedefi koduna göre; programdan bağımsız.' },
         { baslik: 'Sorumlu', metin: 'Alt program hedefi eklerken seçilen müdürlük yazılır.' },
       ]}
       listeYol={LISTE}
