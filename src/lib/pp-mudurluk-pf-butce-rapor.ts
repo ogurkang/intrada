@@ -207,10 +207,11 @@ export async function ppMudurlukPfButceRaporYili(
     })
   }
 
+  // Varsayılan: faaliyet koduna göre
   satirlar.sort(
     (a, b) =>
-      a.mudurluk.localeCompare(b.mudurluk, 'tr') ||
       ppKodSirala(a.faaliyetKodu, b.faaliyetKodu) ||
+      a.mudurluk.localeCompare(b.mudurluk, 'tr') ||
       a.butceKodu.localeCompare(b.butceKodu, 'tr') ||
       a.faaliyetAdi.localeCompare(b.faaliyetAdi, 'tr'),
   )

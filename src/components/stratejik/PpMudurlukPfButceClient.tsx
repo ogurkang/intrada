@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import type { PpMudurlukPfButceRapor } from '@/lib/pp-mudurluk-pf-butce-rapor'
+import type { PpMudurlukPfButceSatir, PpMudurlukPfButceRapor } from '@/lib/pp-mudurluk-pf-butce-rapor'
+import { ppKodSirala } from '@/lib/pp-iliski'
 import { ppRaporPara } from '@/lib/pp-mudurluk-rapor'
 import { PP_RAPORLAR_BASE } from '@/lib/pp-rapor-listesi'
 import { listeExcelIndir, listeYazdir } from '@/lib/liste-ekran-aktar'
@@ -14,14 +15,57 @@ import {
   FiltrelenebilirTh,
   GeriDugmesi,
   PdfDugmesi,
+  SiralanabilirTh,
+  type SiralamaYon,
 } from '@/components/ui/ListeSayfasi'
 
 const LISTE_YOL = `${PP_RAPORLAR_BASE}/mudurluge-gore-performans-faaliyet-butcesi`
 const HUCRE = 'border border-slate-300 px-3 py-2 text-sm text-slate-800'
 const BASLIK = 'border border-slate-300 bg-[#9DC3E6] px-3 py-2.5 text-center text-sm font-bold text-slate-900'
 
+type SiralaAlan =
+  | 'mudurluk'
+  | 'faaliyetKodu'
+  | 'faaliyetAdi'
+  | 'butceKodu'
+  | 'butceAciklama'
+  | 'tutar'
+
 function benzersiz(list: string[]): string[] {
   return [...new Set(list.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'))
+}
+
+function karsilastir(
+  a: PpMudurlukPfButceSatir,
+  b: PpMudurlukPfButceSatir,
+  alan: SiralaAlan,
+  yon: SiralamaYon,
+): number {
+  const carpan = yon === 'desc' ? -1 : 1
+  let diff = 0
+  switch (alan) {
+    case 'mudurluk':
+      diff = a.mudurluk.localeCompare(b.mudurluk, 'tr')
+      break
+    case 'faaliyetKodu':
+      diff = ppKodSirala(a.faaliyetKodu, b.faaliyetKodu)
+      break
+    case 'faaliyetAdi':
+      diff = a.faaliyetAdi.localeCompare(b.faaliyetAdi, 'tr')
+      break
+    case 'butceKodu':
+      diff = a.butceKodu.localeCompare(b.butceKodu, 'tr')
+      break
+    case 'butceAciklama':
+      diff = a.butceAciklama.localeCompare(b.butceAciklama, 'tr')
+      break
+    case 'tutar':
+      diff = (a.tutar ?? 0) - (b.tutar ?? 0)
+      break
+  }
+  if (diff !== 0) return diff * carpan
+  // Kararlı yedek: faaliyet kodu
+  return ppKodSirala(a.faaliyetKodu, b.faaliyetKodu)
 }
 
 export default function PpMudurlukPfButceClient({ rapor }: { rapor: PpMudurlukPfButceRapor }) {
@@ -30,6 +74,8 @@ export default function PpMudurlukPfButceClient({ rapor }: { rapor: PpMudurlukPf
   const [filtreMudurluk, setFiltreMudurluk] = useState<string[]>([])
   const [filtreFaaliyet, setFiltreFaaliyet] = useState<string[]>([])
   const [filtreButce, setFiltreButce] = useState<string[]>([])
+  const [sirala, setSirala] = useState<SiralaAlan>('faaliyetKodu')
+  const [yon, setYon] = useState<SiralamaYon>('asc')
 
   const raporImza = `${rapor.yil}|${rapor.satirlar.length}`
   const [yukleniyorImza, setYukleniyorImza] = useState(raporImza)
@@ -52,7 +98,7 @@ export default function PpMudurlukPfButceClient({ rapor }: { rapor: PpMudurlukPf
   )
 
   const satirlar = useMemo(() => {
-    return rapor.satirlar.filter(s => {
+    const filtreli = rapor.satirlar.filter(s => {
       if (filtreMudurluk.length && !filtreMudurluk.includes(s.mudurluk)) return false
       const fKey = `${s.faaliyetKodu} — ${s.faaliyetAdi}`
       if (filtreFaaliyet.length && !filtreFaaliyet.includes(fKey)) return false
@@ -60,12 +106,22 @@ export default function PpMudurlukPfButceClient({ rapor }: { rapor: PpMudurlukPf
       if (filtreButce.length && !filtreButce.includes(bKey)) return false
       return true
     })
-  }, [rapor.satirlar, filtreMudurluk, filtreFaaliyet, filtreButce])
+    return [...filtreli].sort((a, b) => karsilastir(a, b, sirala, yon))
+  }, [rapor.satirlar, filtreMudurluk, filtreFaaliyet, filtreButce, sirala, yon])
 
   const toplam = useMemo(
     () => satirlar.reduce((a, s) => a + (s.tutar ?? 0), 0),
     [satirlar],
   )
+
+  function sutunSirala(alan: SiralaAlan) {
+    if (sirala === alan) {
+      setYon(y => (y === 'asc' ? 'desc' : 'asc'))
+    } else {
+      setSirala(alan)
+      setYon(alan === 'tutar' ? 'desc' : 'asc')
+    }
+  }
 
   function yilDegistir(y: string) {
     setYukleniyor(true)
@@ -117,6 +173,10 @@ export default function PpMudurlukPfButceClient({ rapor }: { rapor: PpMudurlukPf
                 {
                   baslik: 'Satırlar',
                   metin: 'Her ödenek kalemi ayrı satırdır; kurum içi faaliyetler dahil edilmez.',
+                },
+                {
+                  baslik: 'Sıralama',
+                  metin: 'Varsayılan faaliyet kodudur. Sütun başlığına tıklayarak A–Z / Z–A (tutarda az–çok) sıralayın.',
                 },
                 {
                   baslik: 'Filtre',
@@ -187,15 +247,32 @@ export default function PpMudurlukPfButceClient({ rapor }: { rapor: PpMudurlukPf
                 secenekler={mudurlukSecenek}
                 secili={filtreMudurluk}
                 onChange={setFiltreMudurluk}
+                sirala={{
+                  aktif: sirala === 'mudurluk',
+                  yon,
+                  onClick: () => sutunSirala('mudurluk'),
+                }}
               >
                 Müdürlük
               </FiltrelenebilirTh>
-              <th className={BASLIK}>Faaliyet Kodu</th>
+              <SiralanabilirTh
+                className={BASLIK}
+                aktif={sirala === 'faaliyetKodu'}
+                yon={yon}
+                onClick={() => sutunSirala('faaliyetKodu')}
+              >
+                Faaliyet Kodu
+              </SiralanabilirTh>
               <FiltrelenebilirTh
                 className={BASLIK}
                 secenekler={faaliyetSecenek}
                 secili={filtreFaaliyet}
                 onChange={setFiltreFaaliyet}
+                sirala={{
+                  aktif: sirala === 'faaliyetAdi',
+                  yon,
+                  onClick: () => sutunSirala('faaliyetAdi'),
+                }}
               >
                 Faaliyet Adı
               </FiltrelenebilirTh>
@@ -204,11 +281,31 @@ export default function PpMudurlukPfButceClient({ rapor }: { rapor: PpMudurlukPf
                 secenekler={butceSecenek}
                 secili={filtreButce}
                 onChange={setFiltreButce}
+                sirala={{
+                  aktif: sirala === 'butceKodu',
+                  yon,
+                  onClick: () => sutunSirala('butceKodu'),
+                }}
               >
                 Bütçe Kodu
               </FiltrelenebilirTh>
-              <th className={BASLIK}>Bütçe Açıklaması</th>
-              <th className={BASLIK}>Teklif Tutarı</th>
+              <SiralanabilirTh
+                className={BASLIK}
+                aktif={sirala === 'butceAciklama'}
+                yon={yon}
+                onClick={() => sutunSirala('butceAciklama')}
+              >
+                Bütçe Açıklaması
+              </SiralanabilirTh>
+              <SiralanabilirTh
+                className={BASLIK}
+                hiza="right"
+                aktif={sirala === 'tutar'}
+                yon={yon}
+                onClick={() => sutunSirala('tutar')}
+              >
+                Teklif Tutarı
+              </SiralanabilirTh>
             </tr>
           </thead>
           <tbody>
