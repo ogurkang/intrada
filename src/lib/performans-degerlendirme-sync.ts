@@ -74,12 +74,27 @@ export async function performansDonemKayitlariSenkronize(
   const kadrolar = kadroRows.filter(k => performansKadroUygun(k))
   const kadroIndeks = kadroMudurlukIndeksi(kadrolar, mudurlukByNorm)
 
-  const { data: mevcutRows } = await yaz
+  const { data: mevcutRowsRaw } = await yaz
     .from('performans_degerlendirme')
     .select('id, sicil_no, mudurluk_adi, form_tipi, amir1_sicil, amir2_sicil, tek_amir')
     .eq('donem_id', donemId)
 
-  const mevcutSet = new Set((mevcutRows ?? []).map(m => m.sicil_no))
+  // Hariç siciller bu dönemde değerlendirmeye alınmaz; varsa kayıtları temizle.
+  const haricIds = (mevcutRowsRaw ?? [])
+    .filter(m => performansDegerlendirmeHaricSicilMi(m.sicil_no))
+    .map(m => m.id)
+  if (haricIds.length > 0) {
+    const { error: haricSilErr } = await yaz
+      .from('performans_degerlendirme')
+      .delete()
+      .in('id', haricIds)
+    if (haricSilErr) {
+      return { eklenen: 0, amirGuncellenen: 0, mudurlukGuncellenen: 0, hata: haricSilErr.message }
+    }
+  }
+
+  const mevcutRows = (mevcutRowsRaw ?? []).filter(m => !performansDegerlendirmeHaricSicilMi(m.sicil_no))
+  const mevcutSet = new Set(mevcutRows.map(m => m.sicil_no))
 
   const eklenecek: {
     donem_id: number

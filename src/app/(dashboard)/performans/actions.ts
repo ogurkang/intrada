@@ -58,6 +58,7 @@ import {
 import { performansTamamlanmaIkSmsDene } from '@/lib/performans-ik-sms-bildirim'
 import { performansMudurUnvaniMi } from '@/lib/performans-unvan'
 import { performansBbyAmir2PersonelSatirlari } from '@/lib/performans-amir-erisim'
+import { performansDegerlendirmeHaricSicilMi } from '@/lib/performans-degerlendirme-haric'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Sb = any
@@ -635,6 +636,7 @@ export async function performansSonrakiDegerlendirmeBul(params: {
       amir1_sicil: string | null
       amir2_sicil: string | null
     }[]).filter(r =>
+      !performansDegerlendirmeHaricSicilMi(r.sicil_no) &&
       performansMudurlukEslesir(mudurlukParam, { mudurluk_adi: r.mudurluk_adi }),
     )
 
@@ -717,7 +719,7 @@ export async function performansSonrakiDegerlendirmeBul(params: {
     birimler = (birimRaw ?? []) as OrgBirimSatir[]
   }
 
-  let liste = (rows ?? []) as {
+  let liste = ((rows ?? []) as {
     id: number
     sicil_no: string
     mudurluk_adi: string | null
@@ -725,7 +727,7 @@ export async function performansSonrakiDegerlendirmeBul(params: {
     tek_amir: boolean
     amir1_sicil: string | null
     amir2_sicil: string | null
-  }[]
+  }[]).filter(r => !performansDegerlendirmeHaricSicilMi(r.sicil_no))
 
   if (!isAdmin) {
     liste = liste.filter(r => {
