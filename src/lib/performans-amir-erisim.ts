@@ -22,6 +22,17 @@ import { performansKadroMudurlukEslesir, performansSicilEsit } from '@/lib/perfo
 
 import { degerlendirmeTamamlandi, yuzdeHesapla, type PerformansDegOzet } from '@/lib/performans-istatistik'
 
+/** BBY 2. amir müdürlük satırı durumu */
+export type BbyAmir2Durum = '1. Amirin Değerlendirmesi Bekleniyor' | 'Değerlendirme Tamamlandı'
+
+/** Nihai tamam → Tamamlandı; aksi (1. amir eksik veya 2. amir bekliyor) → Bekleniyor. */
+export function bbyAmir2DurumHesapla(personel: PerformansDegOzet[]): BbyAmir2Durum {
+  if (personel.length > 0 && personel.every(degerlendirmeTamamlandi)) {
+    return 'Değerlendirme Tamamlandı'
+  }
+  return '1. Amirin Değerlendirmesi Bekleniyor'
+}
+
 import {
 
   kadroGorevUnvani,
@@ -570,6 +581,9 @@ export type BbyAmir2MudurlukOzet = {
 
   tamamlanmaYuzde: number
 
+  /** BBY 2. amir satırı: 1. amir bekleniyor / değerlendirme tamamlandı */
+  durum: BbyAmir2Durum
+
 }
 
 
@@ -733,6 +747,8 @@ export function performansBbyAmir2MudurGruplariOlustur(
             personelSayisi: personel.length,
 
             tamamlanmaYuzde: yuzdeHesapla(tamam, personel.length),
+
+            durum: bbyAmir2DurumHesapla(personel),
 
           }
 

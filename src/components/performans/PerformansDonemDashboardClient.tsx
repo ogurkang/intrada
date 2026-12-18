@@ -785,6 +785,7 @@ export default function PerformansDonemDashboardClient({
                   <th className="px-4 py-3 font-semibold w-16">Sıra No</th>
                   <th className="px-4 py-3 font-semibold">Müdürlük Adı</th>
                   <th className="px-4 py-3 font-semibold min-w-[10rem]">Müdür</th>
+                  <th className="px-4 py-3 font-semibold min-w-[14rem]">Durum</th>
                   <th className="px-4 py-3 font-semibold text-center w-32">Personel Sayısı</th>
                   <th className="px-4 py-3 font-semibold text-center w-40">Tamamlanma Oranı</th>
                 </tr>
@@ -799,6 +800,17 @@ export default function PerformansDonemDashboardClient({
                     <td className="px-4 py-3 text-slate-500 tabular-nums">{m.siraNo}</td>
                     <td className="px-4 py-3 font-medium text-slate-800">{m.mudurlukAdi}</td>
                     <td className="px-4 py-3 text-slate-700">{m.mudurAd}</td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={
+                          m.durum === 'Değerlendirme Tamamlandı'
+                            ? 'inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800'
+                            : 'inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900'
+                        }
+                      >
+                        {m.durum}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 text-center tabular-nums">{m.personelSayisi}</td>
                     <td className="px-4 py-3 text-center font-semibold tabular-nums">%{m.tamamlanmaYuzde}</td>
                   </tr>
