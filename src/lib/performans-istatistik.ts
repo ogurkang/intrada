@@ -57,6 +57,8 @@ export type MudurlukSatir = {
   siraNo: number
   mudurlukAdi: string
   personelSayisi: number
+  amir1TamamlanmaYuzde: number
+  amir2TamamlanmaYuzde: number
   tamamlanmaYuzde: number
 }
 
@@ -78,12 +80,17 @@ export function mudurlukSatirlariOlustur(
         kadro_mudurlugu: r.kadro_mudurlugu,
       }),
     )
+    const amir1Tamam = personel.filter(amir1Tamamlandi).length
+    const amir2Havuz = personel.filter(r => !r.tek_amir)
+    const amir2Tamam = amir2Havuz.filter(amir2Tamamlandi).length
     const tamam = personel.filter(degerlendirmeTamamlandi).length
     return {
       siraNo: i + 1,
       mudurlukAdi,
       personelSayisi: personel.length,
-      tamamlanmaYuzde: personel.length === 0 ? 0 : Math.round((tamam / personel.length) * 100),
+      amir1TamamlanmaYuzde: yuzdeHesapla(amir1Tamam, personel.length),
+      amir2TamamlanmaYuzde: yuzdeHesapla(amir2Tamam, amir2Havuz.length),
+      tamamlanmaYuzde: yuzdeHesapla(tamam, personel.length),
     }
   })
 }
