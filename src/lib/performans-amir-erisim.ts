@@ -20,14 +20,24 @@ import { baskanSicilBul, baskanYardimcisiBirimindeMi, mudurlukMudurSicil, type O
 
 import { performansKadroMudurlukEslesir, performansSicilEsit } from '@/lib/performans-kadro'
 
-import { degerlendirmeTamamlandi, yuzdeHesapla, type PerformansDegOzet } from '@/lib/performans-istatistik'
+import {
+  amir1Tamamlandi,
+  degerlendirmeTamamlandi,
+  yuzdeHesapla,
+  type PerformansDegOzet,
+} from '@/lib/performans-istatistik'
 
 /** BBY 2. amir müdürlük satırı durumu */
 export type BbyAmir2Durum = '1. Amirin Değerlendirmesi Bekleniyor' | 'Değerlendirme Tamamlandı'
 
-/** Nihai tamam → Tamamlandı; aksi (1. amir eksik veya 2. amir bekliyor) → Bekleniyor. */
+/**
+ * Müdür (1. amir) personeli bitirmediyse bekleniyor;
+ * 1. amir bittiyse (veya süreç nihai tamamsa) tamamlandı.
+ * Tamamlanma oranı sütunu genel ilerlemeyi ayrı gösterir.
+ */
 export function bbyAmir2DurumHesapla(personel: PerformansDegOzet[]): BbyAmir2Durum {
-  if (personel.length > 0 && personel.every(degerlendirmeTamamlandi)) {
+  if (personel.length === 0) return '1. Amirin Değerlendirmesi Bekleniyor'
+  if (personel.every(degerlendirmeTamamlandi) || personel.every(amir1Tamamlandi)) {
     return 'Değerlendirme Tamamlandı'
   }
   return '1. Amirin Değerlendirmesi Bekleniyor'
