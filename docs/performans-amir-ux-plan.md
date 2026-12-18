@@ -84,4 +84,4 @@
 ## Notlar
 
 - Admin “1/2” kısayol düğmeleri: `AdminAmirDegerlendirmeButon` (indigo-950), `intrada-icon-btn-*` kaldırıldı
-- SMS test: 05322804987, originator ADPZRIBLD
+- SMS: 2. amirin çalışan telefonuna, originator ADPZRIBLD

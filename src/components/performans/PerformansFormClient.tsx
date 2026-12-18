@@ -843,9 +843,9 @@ export default function PerformansFormClient({
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 whitespace-pre-wrap">
               {smsModal.bildirimMetni}
             </div>
-            <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-              Test modu: SMS şimdilik <strong>05322804987</strong> numarasına{' '}
-              <strong>ADPZRIBLD</strong> başlığıyla gönderilir.
+            <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+              SMS, 2. amirin çalışan kaydındaki telefon numarasına <strong>ADPZRIBLD</strong> başlığıyla
+              gönderilir.
             </p>
             {smsHata && (
               <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">

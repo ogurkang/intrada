@@ -50,7 +50,6 @@ import { smsGonderTekMetin, gsmNormalize } from '@/lib/sms-mesajpaketi'
 import { smsLogTekKayit } from '@/lib/sms-log-kayit'
 import { tryCreateServiceRoleClient } from '@/lib/supabase/service-role'
 import {
-  PERFORMANS_AMIR2_SMS_TEST_TELEFON,
   performansAmir2BildirimMetni,
   performansAmir2BildirimSenaryoBelirle,
   performansAmir2SmsOriginator,
@@ -927,7 +926,7 @@ export async function performansSonrakiDegerlendirmeBul(params: {
   }
 }
 
-/** Müdürlükte 1. amir değerlendirmesi bittiğinde 2. amire bildirim SMS (test numarasına). */
+/** Müdürlükte 1. amir değerlendirmesi bittiğinde 2. amire bildirim SMS. */
 export async function performansAmir2MudurlukBildirimSmsGonder(params: {
   donemId: number
   mudurlukAdi?: string
@@ -953,7 +952,7 @@ export async function performansAmir2MudurlukBildirimSmsGonder(params: {
   if (!kontrol.mudurlukAmir1Tamam) {
     return { hata: 'Bu müdürlükte 1. amir değerlendirmesi henüz tamamlanmadı.' }
   }
-  if (!kontrol.bildirimMetni) {
+  if (!kontrol.bildirimMetni || !kontrol.amir2Sicil) {
     return { hata: '2. amir bilgisi bulunamadı.' }
   }
 
@@ -971,6 +970,18 @@ export async function performansAmir2MudurlukBildirimSmsGonder(params: {
     }
   }
 
+  const { data: amir2Cal } = await supabase
+    .from('calisan')
+    .select('ad_soyad, telefon')
+    .eq('sicil_no', kontrol.amir2Sicil)
+    .maybeSingle()
+  const telefon = gsmNormalize(amir2Cal?.telefon ?? null)
+  if (!telefon) {
+    return {
+      hata: `${kontrol.amir2Ad ?? kontrol.amir2Sicil} için telefon numarası bulunamadı. Çalışan kaydına telefon ekleyin.`,
+    }
+  }
+
   // iletisim_sms_ayar RLS yalnızca admin; amir SMS için service role gerekir
   const smsDb = tryCreateServiceRoleClient() ?? supabase
   const smsAyar = await fetchSmsAyar(smsDb)
@@ -981,11 +992,6 @@ export async function performansAmir2MudurlukBildirimSmsGonder(params: {
   const originatorSec = performansAmir2SmsOriginator(smsAyar)
   if (originatorSec.hata || !originatorSec.originator) {
     return { hata: originatorSec.hata ?? 'SMS başlığı seçilemedi.' }
-  }
-
-  const telefon = gsmNormalize(PERFORMANS_AMIR2_SMS_TEST_TELEFON)
-  if (!telefon) {
-    return { hata: 'Test telefon numarası geçersiz.' }
   }
 
   const config = smsAyarToConfig(smsAyar)
@@ -1000,7 +1006,7 @@ export async function performansAmir2MudurlukBildirimSmsGonder(params: {
     await smsLogTekKayit(smsDb, {
       actorId: user.id,
       actorEmail: user.email ?? null,
-      aliciAd: kontrol.amir2Ad ?? null,
+      aliciAd: kontrol.amir2Ad ?? amir2Cal?.ad_soyad ?? null,
       aliciSicil: kontrol.amir2Sicil ?? null,
       telefon,
       mesaj: kontrol.bildirimMetni,
@@ -1015,7 +1021,7 @@ export async function performansAmir2MudurlukBildirimSmsGonder(params: {
   if (!sonuc.ok) return { hata: sonuc.hata ?? 'SMS gönderilemedi.' }
 
   return {
-    mesaj: `Bildirim SMS test hattına (${PERFORMANS_AMIR2_SMS_TEST_TELEFON}) gönderildi.`,
+    mesaj: `Bildirim SMS ${kontrol.amir2Ad ?? kontrol.amir2Sicil} numarasına gönderildi.`,
   }
 }
 

@@ -2,9 +2,6 @@ import { baskanYardimcisiBirimindeMi, type OrgBirimSatir } from '@/lib/performan
 import { smsOriginatorListesi, type SmsAyarRow } from '@/lib/sms-ayar'
 import { trNormalize } from '@/lib/turkce-search'
 
-/** Test aşamasında 2. amir bildirim SMS hedefi (prod'da amir2 telefonu kullanılacak). */
-export const PERFORMANS_AMIR2_SMS_TEST_TELEFON = '05322804987'
-
 /** Performans 2. amir bildirim SMS alfanumerik başlığı. */
 export const PERFORMANS_AMIR2_SMS_ORIGINATOR = 'ADPZRIBLD'
 
