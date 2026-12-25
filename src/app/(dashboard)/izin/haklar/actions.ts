@@ -4,6 +4,8 @@ import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { writePersonelAuditLogSafe } from '@/lib/personel-audit'
 import { izinHakkiAuditRefId } from '@/lib/izin-hakki-audit'
+import { izinAltyapisiHazir } from '@/lib/izin-altyapi'
+import { IZIN_ALTYAPI_EKSIK_MESAJ } from '@/lib/izin-mesaj'
 
 // ─── Tekli Kayıt Ekle / Güncelle ────────────────────────────────────────────
 
@@ -31,6 +33,7 @@ export async function izinHakiKaydet(
   if (profil?.rol !== 'admin') {
     return { hata: 'Bu işlem için admin yetkisi gerekir.' }
   }
+  if (!(await izinAltyapisiHazir(supabase))) return { hata: IZIN_ALTYAPI_EKSIK_MESAJ }
 
   const { data: onceki } = await supabase
     .from('izin_haklari')
@@ -97,6 +100,7 @@ export async function topluHakOlustur(
   if (!yil || yil < 2000 || yil > 2100) return { hata: 'Geçersiz yıl.', olusturulan: 0 }
 
   const supabase = await createClient()
+  if (!(await izinAltyapisiHazir(supabase))) return { hata: IZIN_ALTYAPI_EKSIK_MESAJ, olusturulan: 0 }
 
   // 1) Aktif personel + mevcut statüsü + kıdem fallback için tarihler
   const { data: personeller, error: pErr } = await supabase
@@ -169,16 +173,13 @@ export async function topluHakOlustur(
     kidemMap[p.sicil_no] = kidem
   }
 
-  // 5) Önceki yılın kalan günleri
+  // 5) Önceki yılın kalan günleri. Memurda yalnız o yılın kendi hakkından kalan devreder.
   const { data: oncekiYilHaklar } = await supabase
     .from('izin_haklari')
-    .select('sicil_no, kalan_gun')
+    .select('sicil_no, kalan_gun, hak_edilen_gun')
     .eq('yil', yil - 1)
 
-  const devrMap: Record<string, number> = {}
-  ;(oncekiYilHaklar ?? []).forEach(h => {
-    if (h.sicil_no) devrMap[h.sicil_no] = Math.max(0, h.kalan_gun ?? 0)
-  })
+  const oncekiHakMap = new Map((oncekiYilHaklar ?? []).filter(h => h.sicil_no).map(h => [h.sicil_no!, h]))
 
   // 6) Toplu insert için kayıtları hazırla (formüle göre hak_edilen_gun)
   const eklenecekler = personeller
@@ -186,10 +187,14 @@ export async function topluHakOlustur(
     .map(p => {
       const kidem = kidemMap[p.sicil_no!] ?? 0
       const hak = hakKuralBul(kurallar, p.statu ?? '', kidem)
+      const onceki = oncekiHakMap.get(p.sicil_no!)
+      const kalan = Math.max(0, onceki?.kalan_gun ?? 0)
+      const kendiHak = Math.max(0, onceki?.hak_edilen_gun ?? 0)
+      const devreden = (p.statu ?? '') === 'Memur' ? Math.min(kalan, kendiHak) : kalan
       return {
         yil,
         sicil_no: p.sicil_no!,
-        devreden_gun: devrMap[p.sicil_no!] ?? 0,
+        devreden_gun: devreden,
         hak_edilen_gun: hak,
       }
     })

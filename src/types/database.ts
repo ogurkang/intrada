@@ -3152,6 +3152,26 @@ export interface Database {
         Args: { p_donem_id: number }
         Returns: undefined
       }
+      izin_kullanilabilir_gun: {
+        Args: { p_sicil: string }
+        Returns: number | null
+      }
+      izin_kullanilabilir_liste: {
+        Args: Record<PropertyKey, never>
+        Returns: { sicil_no: string; gun: number }[]
+      }
+      izin_bakiye_hazir: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      izin_hak_yeniden_hesapla: {
+        Args: { p_sicil: string; p_yil: number }
+        Returns: boolean
+      }
+      izin_gecmis_aktar_ekle: {
+        Args: { p_kayit: Record<string, string | number | null> }
+        Returns: { id: number; devir_atlandi: boolean }
+      }
     }
     Enums:          { [_ in never]: never }
     CompositeTypes: { [_ in never]: never }

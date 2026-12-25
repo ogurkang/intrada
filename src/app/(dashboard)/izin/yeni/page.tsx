@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 import IzinYeniClient from '@/components/izin/IzinYeniClient'
+import { fetchAllPaged } from '@/lib/supabase-sayfala'
 import { izinEkle, siradakiIzinSiraNo } from '../actions'
 
 interface Props {
@@ -23,6 +24,14 @@ export default async function IzinYeniPage({ searchParams }: Props) {
 
   const hakMap: Record<string, number> = {}
   ;(hakRaw ?? []).forEach(h => { hakMap[h.sicil_no] = h.kalan_gun })
+  // Memurda cari ve ileri yıl kaydı için gösterilen kalan, işlem günündeki geçerli bakiyedir.
+  if (secilenYil >= new Date().getFullYear()) {
+    const { data: guncel, error: guncelHata } = await fetchAllPaged<{ sicil_no: string; gun: number }>((from, to) =>
+      supabase.rpc('izin_kullanilabilir_liste').range(from, to),
+    )
+    if (guncelHata) Object.keys(hakMap).forEach(k => { delete hakMap[k] })
+    else (guncel ?? []).forEach(r => { hakMap[r.sicil_no] = r.gun })
+  }
   const izinTurleri = (izinTurleriRaw ?? []).map(t => t.tur_adi)
 
   return (

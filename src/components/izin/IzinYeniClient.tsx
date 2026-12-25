@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect, useTransition } from 'react'
 import { izinCakismaKontrol, izinGunHesapla } from '@/app/(dashboard)/izin/actions'
 import { kaydetSonrasiKapatVeYenile } from '@/lib/intrada-tab-sync'
-import { IZIN_HAKKI_YETERSIZ_MESAJ } from '@/lib/izin-mesaj'
+import { izinUyariMesajiMi } from '@/lib/izin-mesaj'
 import Modal from '@/components/ui/Modal'
 
 interface Personel { sicil_no: string; ad_soyad: string }
@@ -41,7 +41,7 @@ export default function IzinYeniClient({
   const isYillikIzin = tur === 'Yıllık İzin' || (tur && tur.includes('Yıllık'))
 
   function gosterHata(mesaj: string) {
-    if (mesaj === IZIN_HAKKI_YETERSIZ_MESAJ) {
+    if (izinUyariMesajiMi(mesaj)) {
       setUyariPopup(mesaj)
       setHata(null)
       return

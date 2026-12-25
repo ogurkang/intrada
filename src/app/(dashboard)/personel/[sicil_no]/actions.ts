@@ -1,6 +1,8 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { izinAltyapisiHazir } from '@/lib/izin-altyapi'
+import { IZIN_ALTYAPI_EKSIK_MESAJ } from '@/lib/izin-mesaj'
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { ggAayyyyToIso, isoBugunYerel, isoTarihGunEkle } from '@/lib/tarih'
 import { revalidatePersonelDetayPaths } from '@/lib/revalidate-personel'
@@ -679,6 +681,7 @@ export async function izinHakiEkleGuncelle(
   if (!yil || yil < 2000 || yil > 2100) return { hata: 'Geçerli bir yıl giriniz.' }
 
   const supabase = await createClient()
+  if (!(await izinAltyapisiHazir(supabase))) return { hata: IZIN_ALTYAPI_EKSIK_MESAJ }
   const { data: onceki } = await supabase
     .from('izin_haklari')
     .select('yil, devreden_gun, hak_edilen_gun, kullanilan_gun, kalan_gun')

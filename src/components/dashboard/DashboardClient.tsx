@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { personelDetayHref } from '@/lib/personel-link'
 import GorevHatirlaticiWidget, { type GorevHatirlaticiItem } from '@/components/dashboard/GorevHatirlaticiWidget'
 import Modal from '@/components/ui/Modal'
-import { IZIN_HAKKI_YETERSIZ_MESAJ } from '@/lib/izin-mesaj'
+import { izinUyariMesajiMi } from '@/lib/izin-mesaj'
 import type { DashboardStatuEtiket } from '@/lib/dashboard-statu-sayilari'
 import { DASHBOARD_STATU_ETIKETLERI } from '@/lib/dashboard-statu-sayilari'
 
@@ -145,7 +145,7 @@ export default function DashboardClient({
       const res = await onDurumDegistir(id, durum)
       setIslemIdler(prev => { const s = new Set(prev); s.delete(id); return s })
       if (res.hata) {
-        if (res.hata === IZIN_HAKKI_YETERSIZ_MESAJ) setUyariPopup(res.hata)
+        if (izinUyariMesajiMi(res.hata)) setUyariPopup(res.hata)
         else setHatalar(prev => ({ ...prev, [id]: res.hata! }))
       }
     })

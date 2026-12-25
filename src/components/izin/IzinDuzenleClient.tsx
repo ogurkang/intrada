@@ -3,7 +3,7 @@
 import { useState, useEffect, useTransition, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { izinGunHesapla } from '@/app/(dashboard)/izin/actions'
-import { IZIN_HAKKI_YETERSIZ_MESAJ } from '@/lib/izin-mesaj'
+import { izinUyariMesajiMi } from '@/lib/izin-mesaj'
 import Modal from '@/components/ui/Modal'
 import type { Tables } from '@/types/database'
 
@@ -42,7 +42,7 @@ export default function IzinDuzenleClient({
   const isYillikIzin = tur === 'Yıllık İzin' || (tur && tur.includes('Yıllık'))
 
   function gosterHata(mesaj: string) {
-    if (mesaj === IZIN_HAKKI_YETERSIZ_MESAJ) {
+    if (izinUyariMesajiMi(mesaj)) {
       setUyariPopup(mesaj)
       setHata(null)
       return

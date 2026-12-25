@@ -14,13 +14,18 @@ import {
 import { tatilYapisiHesapla } from '@/lib/tatil-yapisi'
 import { writePersonelAuditLogSafe } from '@/lib/personel-audit'
 import { ggAayyyyToIso } from '@/lib/tarih'
-import { IZIN_HAKKI_YETERSIZ_MESAJ } from '@/lib/izin-mesaj'
+import { izinAltyapisiHazir } from '@/lib/izin-altyapi'
+import {
+  IZIN_ALTYAPI_EKSIK_MESAJ,
+  IZIN_BAKIYE_GUNCELLENEMEDI_MESAJ,
+  IZIN_BAKIYE_OKUNAMADI_MESAJ,
+  IZIN_HAKKI_YETERSIZ_MESAJ,
+  IZIN_KAYIT_HATA_MESAJ,
+} from '@/lib/izin-mesaj'
 
 type Durum = 'Taslak' | 'Onaylandı' | 'Değiştirildi' | 'İptal Edildi'
 
 const HAKTAN_DUSEN_DURUMLAR: Durum[] = ['Onaylandı', 'Değiştirildi']
-/** tanim_izin_tur.izin_hakki_kullanimi bu değerlerden biri ise izin hakkından düşer */
-const HAKTAN_DUSEN_HAKKI_KULLANIMI = ['Evet', 'Yıllık İzin']
 
 function hareketYili(ayrilis: string | null | undefined, yil: number | null | undefined): number | null {
   const fromAyrilis = String(ayrilis ?? '').slice(0, 4)
@@ -32,7 +37,14 @@ function yillikIzinTuruMu(tur: string): boolean {
   return tur === 'Yıllık İzin' || tur.includes('Yıllık')
 }
 
-/** Yıllık izin günü, ilgili yılın kalan hakkını aşıyorsa hata mesajı döner.
+/** Veritabanı hatasını kullanıcıya teknik ayrıntı vermeyen mesaja çevirir. */
+function izinKayitHatasi(error: { message?: string }): string {
+  if (error.message?.includes('IZIN_BAKIYE_GUNCELLENEMEDI')) return IZIN_BAKIYE_GUNCELLENEMEDI_MESAJ
+  return error.message?.includes('IZIN_HAKKI_YETERSIZ') ? IZIN_HAKKI_YETERSIZ_MESAJ : IZIN_KAYIT_HATA_MESAJ
+}
+
+/** Yıllık izin günü kullanılabilir hakkı aşıyorsa hata mesajı döner.
+ *  Memurda hak, işlem günündeki geçerli bakiyedir (veritabanı hesaplar); diğer statülerde ayrılış yılının kalanıdır.
  *  Düzenlemede halihazırda haktan düşmüş eski günler kalan'a geri eklenir. */
 async function yillikIzinHakKontrol(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -42,15 +54,23 @@ async function yillikIzinHakKontrol(
   istenenGun: number,
   eskiDusenGun = 0,
 ): Promise<string | null> {
+  const { data: guncelBakiye, error: bakiyeHata } = await supabase
+    .rpc('izin_kullanilabilir_gun', { p_sicil: sicil_no })
+  if (bakiyeHata) return IZIN_BAKIYE_OKUNAMADI_MESAJ
+  if (guncelBakiye != null) {
+    return istenenGun > Number(guncelBakiye) + Math.max(0, eskiDusenGun) ? IZIN_HAKKI_YETERSIZ_MESAJ : null
+  }
+
   const hakYil = hareketYili(ayrilis, yil)
   if (hakYil == null) return IZIN_HAKKI_YETERSIZ_MESAJ
 
-  const { data: hak } = await supabase
+  const { data: hak, error: hakHata } = await supabase
     .from('izin_haklari')
     .select('kalan_gun, devreden_gun, hak_edilen_gun, kullanilan_gun')
     .eq('sicil_no', sicil_no)
     .eq('yil', hakYil)
     .maybeSingle()
+  if (hakHata) return IZIN_BAKIYE_OKUNAMADI_MESAJ
 
   const kalan =
     hak?.kalan_gun ??
@@ -64,41 +84,16 @@ async function yillikIzinHakKontrol(
   return null
 }
 
-/** Belirtilen (sicil_no, yil) için izin_hareketleri'ndeki Onaylandı/Değiştirildi günlerini topla ve izin_haklari.kullanilan_gun güncelle.
- * Hak yılı ayrılış tarihine göre alınır (Excel 2025/ sıra no ile gelen 2026 izinleri 2026 hakkına düşer).
- * Sadece izin_hakki_kullanımı=Evet (veya Yıllık İzin) olan izin türleri izin hakkından düşer. */
+/** (sicil_no, yil) için izin_haklari.kullanilan_gun değerini veritabanında, personel kilidi altında yeniden hesaplar.
+ * İzin ekleme / değiştirme / silme sonrasındaki güncelleme veritabanı tetikleyicisindedir; bu yalnız
+ * elle tetiklenen yeniden hesaplama içindir. */
 async function izinHaklariKullanilanGuncelle(
   supabase: Awaited<ReturnType<typeof createClient>>,
   sicil_no: string,
   yil: number
-): Promise<void> {
-  const { data: hakKullananTurler } = await supabase
-    .from('tanim_izin_tur')
-    .select('tur_adi')
-    .in('izin_hakki_kullanimi', HAKTAN_DUSEN_HAKKI_KULLANIMI)
-  const hakKullananTurSet = new Set((hakKullananTurler ?? []).map(t => t.tur_adi))
-
-  const { data: hareketler } = await fetchAllPaged<{ tur: string | null; gun: number | null; yil: number | null; ayrilis: string | null }>((from, to) =>
-    supabase
-      .from('izin_hareketleri')
-      .select('tur, gun, yil, ayrilis')
-      .eq('sicil_no', sicil_no)
-      .in('durum', HAKTAN_DUSEN_DURUMLAR)
-      .order('id')
-      .range(from, to),
-  )
-  const kullanilan = (hareketler ?? []).reduce((s, h) => {
-    if (hareketYili(h.ayrilis, h.yil) !== yil) return s
-    if (hakKullananTurSet.has(h.tur ?? '')) return s + (h.gun ?? 0)
-    return s
-  }, 0)
-  await supabase
-    .from('izin_haklari')
-    // kalan_gun veritabanında hesaplanan / sadece DEFAULT ile güncellenebilen bir alan;
-    // burada yalnızca kullanilan_gun'u güncelliyoruz.
-    .update({ kullanilan_gun: kullanilan, updated_at: new Date().toISOString() })
-    .eq('sicil_no', sicil_no)
-    .eq('yil', yil)
+): Promise<boolean> {
+  const { data, error } = await supabase.rpc('izin_hak_yeniden_hesapla', { p_sicil: sicil_no, p_yil: yil })
+  return !error && data === true
 }
 
 function str(fd: FormData, key: string): string | null {
@@ -171,6 +166,7 @@ export async function izinEkle(formData: FormData): Promise<{ hata?: string }> {
   if (gun <= 0) return { hata: 'Gün sayısı 0\'dan büyük olmalıdır.' }
 
   const supabase = await createClient()
+  if (!(await izinAltyapisiHazir(supabase))) return { hata: IZIN_ALTYAPI_EKSIK_MESAJ }
 
   // Çalışan kontrolü
   const { data: calisan } = await supabase
@@ -213,7 +209,7 @@ export async function izinEkle(formData: FormData): Promise<{ hata?: string }> {
     islem_yapan: islemEtiketi,
   }).select('id, public_id').single()
 
-  if (error) return { hata: error.message }
+  if (error) return { hata: izinKayitHatasi(error) }
   await writePersonelAuditLogSafe(supabase, {
     sicil_no,
     modul: 'izin',
@@ -283,6 +279,7 @@ export async function izinGuncelle(id: number, formData: FormData): Promise<{ ha
   if (!baslama) return { hata: 'Başlama tarihi zorunludur.' }
 
   const supabase = await createClient()
+  if (!(await izinAltyapisiHazir(supabase))) return { hata: IZIN_ALTYAPI_EKSIK_MESAJ }
   const { data: mevcut } = await supabase
     .from('izin_hareketleri')
     .select('id, sicil_no, yil, public_id, tur, ayrilis, baslama, gun, vekalet, aciklama, durum, bilgi')
@@ -349,7 +346,7 @@ export async function izinGuncelle(id: number, formData: FormData): Promise<{ ha
     durum:       yeniDurum,
   }).eq('id', id).select('public_id').single()
 
-  if (error) return { hata: error.message }
+  if (error) return { hata: izinKayitHatasi(error) }
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: mevcut?.sicil_no ?? '',
     modul: 'izin',
@@ -380,11 +377,7 @@ export async function izinGuncelle(id: number, formData: FormData): Promise<{ ha
   })
   const linkPid = updated?.public_id ?? mevcut?.public_id
   if (linkPid) revalidatePath(`/link/${linkPid}`)
-  if (mevcut?.sicil_no && mevcut?.yil) {
-    await izinHaklariKullanilanGuncelle(supabase, mevcut.sicil_no, mevcut.yil)
-    // İlgili personelin detay ekranını da güncelle
-    revalidatePath(`/personel/${mevcut.sicil_no}`)
-  }
+  if (mevcut?.sicil_no) revalidatePath(`/personel/${mevcut.sicil_no}`)
   revalidatePath('/izin')
   revalidatePath('/izin/haklar')
   return {}
@@ -392,6 +385,7 @@ export async function izinGuncelle(id: number, formData: FormData): Promise<{ ha
 
 export async function izinDurumDegistir(id: number, yeniDurum: Durum): Promise<{ hata?: string }> {
   const supabase = await createClient()
+  if (!(await izinAltyapisiHazir(supabase))) return { hata: IZIN_ALTYAPI_EKSIK_MESAJ }
   const islemEtiketi = await getIslemYapanEtiketi()
   const { data: mevcut } = await supabase
     .from('izin_hareketleri')
@@ -420,7 +414,7 @@ export async function izinDurumDegistir(id: number, yeniDurum: Durum): Promise<{
     .update({ durum: yeniDurum, islem_yapan: islemEtiketi })
     .eq('id', id)
 
-  if (error) return { hata: error.message }
+  if (error) return { hata: izinKayitHatasi(error) }
   if (mevcut?.sicil_no) {
     await writePersonelAuditLogSafe(supabase, {
       sicil_no: mevcut.sicil_no,
@@ -434,11 +428,7 @@ export async function izinDurumDegistir(id: number, yeniDurum: Durum): Promise<{
     })
   }
   if (mevcut?.public_id) revalidatePath(`/link/${mevcut.public_id}`)
-  if (mevcut?.sicil_no && mevcut?.yil) {
-    await izinHaklariKullanilanGuncelle(supabase, mevcut.sicil_no, mevcut.yil)
-    // İlgili personelin detay ekranını da güncelle
-    await revalidatePersonelDetayPaths(mevcut.sicil_no)
-  }
+  if (mevcut?.sicil_no) await revalidatePersonelDetayPaths(mevcut.sicil_no)
   revalidatePath('/izin')
   revalidatePath('/izin/haklar')
   return {}
@@ -584,43 +574,18 @@ export async function izinGunHesapla(
   return sonuc
 }
 
-/** Tüm izin_haklari kayıtları için kullanilan_gun değerini izin_hareketleri'nden hesapla (Taslak/İptal hariç).
- * Sadece izin_hakki_kullanımı=Evet (veya Yıllık İzin) olan izin türleri izin hakkından düşer. */
+/** Tüm izin_haklari kayıtları için kullanilan_gun değerini tahsis ve mevcut kayıtlardan yeniden hesaplar. */
 export async function izinHaklariKullanilanTopluGuncelle(): Promise<{ hata?: string; guncellenen?: number; toplam?: number }> {
   const supabase = await createClient()
-  const { data: hakKullananTurler } = await supabase
-    .from('tanim_izin_tur')
-    .select('tur_adi')
-    .in('izin_hakki_kullanimi', HAKTAN_DUSEN_HAKKI_KULLANIMI)
-  const hakKullananTurSet = new Set((hakKullananTurler ?? []).map(t => t.tur_adi))
-
+  if (!(await izinAltyapisiHazir(supabase))) return { hata: IZIN_ALTYAPI_EKSIK_MESAJ }
   const { data: haklar } = await supabase.from('izin_haklari').select('id, sicil_no, yil')
   const toplam = haklar?.length ?? 0
   if (!haklar?.length) return { guncellenen: 0, toplam: 0 }
   let guncellenen = 0
   for (const h of haklar) {
-    const { data: hareketler } = await fetchAllPaged<{ tur: string | null; gun: number | null; yil: number | null; ayrilis: string | null }>((from, to) =>
-      supabase
-        .from('izin_hareketleri')
-        .select('tur, gun, yil, ayrilis')
-        .eq('sicil_no', h.sicil_no)
-        .in('durum', HAKTAN_DUSEN_DURUMLAR)
-        .order('id')
-        .range(from, to),
-    )
-    const kullanilan = (hareketler ?? []).reduce((s, x) => {
-      if (hareketYili(x.ayrilis, x.yil) !== h.yil) return s
-      if (hakKullananTurSet.has(x.tur ?? '')) return s + (x.gun ?? 0)
-      return s
-    }, 0)
-    const { error } = await supabase
-      .from('izin_haklari')
-      .update({ kullanilan_gun: kullanilan, updated_at: new Date().toISOString() })
-      .eq('id', h.id)
-    if (error) {
-      // İlk hatada döndür; hangi kayıt patlamış görmek için sicil + yıl bilgisini de iletelim
+    if (!(await izinHaklariKullanilanGuncelle(supabase, h.sicil_no, h.yil))) {
       return {
-        hata: `Güncelleme hatası (sicil: ${h.sicil_no}, yıl: ${h.yil}): ${error.message}`,
+        hata: `Güncelleme hatası (sicil: ${h.sicil_no}, yıl: ${h.yil}). ${IZIN_BAKIYE_GUNCELLENEMEDI_MESAJ}`,
         guncellenen,
         toplam,
       }
@@ -654,6 +619,7 @@ export async function izinHaklariKullanilanTekGuncelle(
   if (profil?.rol !== 'admin') {
     return { hata: 'Bu işlem için admin yetkisi gerekir.' }
   }
+  if (!(await izinAltyapisiHazir(supabase))) return { hata: IZIN_ALTYAPI_EKSIK_MESAJ }
 
   const { data: hak } = await supabase
     .from('izin_haklari')
@@ -663,7 +629,9 @@ export async function izinHaklariKullanilanTekGuncelle(
     .maybeSingle()
   if (!hak) return { hata: `${yil} yılı için izin hakkı kaydı bulunamadı.` }
 
-  await izinHaklariKullanilanGuncelle(supabase, sicil, yil)
+  if (!(await izinHaklariKullanilanGuncelle(supabase, sicil, yil))) {
+    return { hata: IZIN_BAKIYE_GUNCELLENEMEDI_MESAJ }
+  }
   revalidatePath('/izin')
   revalidatePath('/izin/haklar')
   return {}
@@ -672,6 +640,7 @@ export async function izinHaklariKullanilanTekGuncelle(
 /** Devam niteliğindeki izin kayıtlarının ayrılış tarihini önceki izinin başlama tarihine günceller. */
 export async function izinDevamAyrilisTopluGuncelle(): Promise<{ hata?: string; guncellenen: number }> {
   const supabase = await createClient()
+  if (!(await izinAltyapisiHazir(supabase))) return { hata: IZIN_ALTYAPI_EKSIK_MESAJ, guncellenen: 0 }
   const { data: kayitlar } = await fetchAllPaged((from, to) =>
     supabase
       .from('izin_hareketleri')
@@ -751,6 +720,7 @@ export async function gecmisIzinleriSistemeIsle(
 ): Promise<{ hata?: string; eklenen?: number; atlanan?: number; mesaj?: string; atlananlar?: GecmisIzinAtlama[] }> {
   if (!satirlar?.length) return { hata: 'Aktarılacak kayıt yok.' }
   const supabase = await createClient()
+  if (!(await izinAltyapisiHazir(supabase))) return { hata: IZIN_ALTYAPI_EKSIK_MESAJ }
 
   const siciller = [...new Set(satirlar.map(s => normalizeSicilGecmis(s.sicilNo)).filter(Boolean))]
   const calisanSet = new Set<string>()
@@ -764,7 +734,7 @@ export async function gecmisIzinleriSistemeIsle(
 
   let eklenen = 0
   const atlananlar: GecmisIzinAtlama[] = []
-  const hakGuncelle = new Map<string, { sicil: string; yil: number }>()
+  const devriElle = new Set<string>()
 
   const atla = (
     s: GecmisIzinAktarSatir,
@@ -872,33 +842,33 @@ export async function gecmisIzinleriSistemeIsle(
       continue
     }
 
-    const { error } = await supabase.from('izin_hareketleri').insert({
-      yil,
-      sira_no,
-      sicil_no,
-      tur,
-      ayrilis,
-      baslama,
-      gun,
-      vekalet: s.vekalet.trim() || null,
-      durum,
-      kayit_tarihi: kayitTarihi ? `${kayitTarihi}T12:00:00.000Z` : new Date().toISOString(),
-      islem_yapan: s.islemYapan.trim() || null,
+    const { data: eklendi, error } = await supabase.rpc('izin_gecmis_aktar_ekle', {
+      p_kayit: {
+        yil,
+        sira_no,
+        sicil_no,
+        tur,
+        ayrilis,
+        baslama,
+        gun,
+        vekalet: s.vekalet.trim() || null,
+        durum,
+        kayit_tarihi: kayitTarihi ? `${kayitTarihi}T12:00:00.000Z` : new Date().toISOString(),
+        islem_yapan: s.islemYapan.trim() || null,
+      },
     })
     if (error) {
-      atla(s, 'Kayıt', s.siraNo, `Veritabanı yazamadı: ${error.message}`)
+      atla(s, 'Kayıt', s.siraNo, izinKayitHatasi(error))
+      continue
+    }
+    const aktar = (eklendi ?? {}) as { id?: number; devir_atlandi?: boolean }
+    if (!aktar.id) {
+      atla(s, 'Kayıt', s.siraNo, IZIN_KAYIT_HATA_MESAJ)
       continue
     }
     eklenen++
-    if (durum === 'Onaylandı' || durum === 'Değiştirildi') {
-      const hakYil = hareketYili(ayrilis, yil) ?? yil
-      hakGuncelle.set(`${sicil_no}|${hakYil}`, { sicil: sicil_no, yil: hakYil })
-    }
+    if (aktar.devir_atlandi) devriElle.add(sicil_no)
     await revalidatePersonelDetayPaths(sicil_no)
-  }
-
-  for (const { sicil, yil } of hakGuncelle.values()) {
-    await izinHaklariKullanilanGuncelle(supabase, sicil, yil)
   }
 
   revalidatePath('/izin')
@@ -914,6 +884,9 @@ export async function gecmisIzinleriSistemeIsle(
     eklenen,
     atlanan,
     atlananlar,
-    mesaj: `${eklenen} kayıt yazıldı, ${atlanan} atlandı.${ekstra}`,
+    mesaj: `${eklenen} kayıt yazıldı, ${atlanan} atlandı.${ekstra}`
+      + (devriElle.size
+        ? ` Sonraki yıl devri elle girilmiş görünen personelin devrine dokunulmadı, kontrol ediniz (sicil: ${[...devriElle].join(', ')}).`
+        : ''),
   }
 }
