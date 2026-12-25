@@ -1,9 +1,10 @@
+import { requireBildirimAdminSayfa } from '@/lib/bildirim-erisim'
 import { createClient } from '@/lib/supabase/server'
 import TasinirGorevBildirimClient from '@/components/bildirim/TasinirGorevBildirimClient'
 import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
 import { filterOutGodmodeCalisan } from '@/lib/godmode-calisan'
-
 export default async function TasinirGorevBildirimPage() {
+  await requireBildirimAdminSayfa()
   const supabase = await createClient()
   const D = new Date().toISOString().slice(0, 10)
 

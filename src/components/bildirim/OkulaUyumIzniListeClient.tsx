@@ -6,6 +6,8 @@ import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import Modal from '@/components/ui/Modal'
 import { IndirLink } from '@/components/ui/TabloIslemIkonlari'
 import { BildirimFormListeUstCubuk } from '@/components/bildirim/BildirimFormListeUstCubuk'
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 import {
   AramaKutusu,
   BosListeCta,
@@ -69,6 +71,7 @@ export default function OkulaUyumIzniListeClient({
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
   const [silinecek, setSilinecek] = useState<OkulaUyumIzniListeKayit | null>(null)
   const [silHata, setSilHata] = useState<string | null>(null)
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
   const [sinifFiltre, setSinifFiltre] = useState<string[]>([])
   const [unvanFiltre, setUnvanFiltre] = useState<string[]>([])
   const [siralama, setSiralama] = useState<SiralamaAnahtar>('ad_soyad')
@@ -158,7 +161,8 @@ export default function OkulaUyumIzniListeClient({
     const id = silinecek.id
     startTransition(async () => {
       const r = await onSil(id)
-      if (r.hata) setSilHata(r.hata)
+      if (bildirimIslemTamamlanamadiMi(r)) setIslemTamamlanamadiAcik(true)
+      else if (r.hata) setSilHata(r.hata)
       setSilinecek(null)
       if (!r.hata) router.refresh()
     })
@@ -302,6 +306,7 @@ export default function OkulaUyumIzniListeClient({
         diffSatirlari={okulaUyumIzinAuditDiffSatirlari}
         degerGoster={okulaUyumIzinAuditDegerGoster}
       />
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
     </>
   )
 }

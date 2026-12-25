@@ -1,5 +1,7 @@
 'use client'
 
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 import { useState, useTransition, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
@@ -49,6 +51,7 @@ interface Props {
   onIstifa: (id: number, tarih: string) => Promise<{ hata?: string }>
   onSil: (id: number) => Promise<{ hata?: string }>
   auditLoglarByRefId?: Record<string, Tables<'personel_audit_log'>[]>
+  kullaniciModu?: boolean
 }
 
 function IstifaOkDugmesi({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
@@ -84,6 +87,7 @@ export default function SendikaBildirimClient({
   onIstifa,
   onSil,
   auditLoglarByRefId = {},
+  kullaniciModu = false,
 }: Props) {
   const router = useRouter()
   useIntradaTabRefresh('sendika', router)
@@ -106,6 +110,7 @@ export default function SendikaBildirimClient({
   const [formAcik, setFormAcik] = useState(false)
   const [secili, setSecili] = useState<SendikaKayit | null>(null)
   const [hata, setHata] = useState<string | null>(null)
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
   const [istifaKayit, setIstifaKayit] = useState<SendikaKayit | null>(null)
   const [istifaTarih, setIstifaTarih] = useState('')
@@ -185,7 +190,8 @@ export default function SendikaBildirimClient({
     const fd = new FormData(e.currentTarget)
     startTransition(async () => {
       const res = await onGuncelle(secili.id, fd)
-      if (res.hata) setHata(res.hata)
+      if (bildirimIslemTamamlanamadiMi(res)) setIslemTamamlanamadiAcik(true)
+      else if (res.hata) setHata(res.hata)
       else kapat()
     })
   }
@@ -208,6 +214,11 @@ export default function SendikaBildirimClient({
     const tarih = istifaTarih
     startTransition(async () => {
       const res = await onIstifa(id, tarih)
+      if (bildirimIslemTamamlanamadiMi(res)) {
+        setIstifaKayit(null)
+        setIslemTamamlanamadiAcik(true)
+        return
+      }
       if (res.hata) {
         setIstifaHata(res.hata)
         return
@@ -222,7 +233,7 @@ export default function SendikaBildirimClient({
     const id = silinecek.id
     startTransition(async () => {
       const res = await onSil(id)
-      if (res.hata) alert(res.hata)
+      if (bildirimIslemTamamlanamadiMi(res) || res.hata) setIslemTamamlanamadiAcik(true)
       else setSilinecek(null)
     })
   }
@@ -238,6 +249,7 @@ export default function SendikaBildirimClient({
   const k = secili
 
   return (
+    <>
     <div>
       <SayfaBasligi
         baslik="Sendika Bildirimi"
@@ -317,23 +329,33 @@ export default function SendikaBildirimClient({
                     </span>
                   </td>
                   <IslemlerHucresi
-                    gecmis={{
-                      sayi: auditLoglar.length,
-                      onClick: () => setGecmisRefId(refId),
-                      title: 'Sendika kaydı değişiklik geçmişi',
-                    }}
-                    duzenle={{ onClick: () => duzenleAc(row), title: 'Düzenle' }}
-                    ek={
-                      <IstifaOkDugmesi
-                        disabled={isPending}
-                        onClick={() => {
-                          setIstifaKayit(row)
-                          setIstifaTarih('')
-                          setIstifaHata(null)
-                        }}
-                      />
+                    gecmis={
+                      kullaniciModu
+                        ? undefined
+                        : {
+                            sayi: auditLoglar.length,
+                            onClick: () => setGecmisRefId(refId),
+                            title: 'Sendika kaydı değişiklik geçmişi',
+                          }
                     }
-                    sil={{ onClick: () => setSilinecek(row), disabled: isPending, title: 'Sil' }}
+                    duzenle={kullaniciModu ? undefined : { onClick: () => duzenleAc(row), title: 'Düzenle' }}
+                    ek={
+                      kullaniciModu ? undefined : (
+                        <IstifaOkDugmesi
+                          disabled={isPending}
+                          onClick={() => {
+                            setIstifaKayit(row)
+                            setIstifaTarih('')
+                            setIstifaHata(null)
+                          }}
+                        />
+                      )
+                    }
+                    sil={
+                      kullaniciModu
+                        ? undefined
+                        : { onClick: () => setSilinecek(row), disabled: isPending, title: 'Sil' }
+                    }
                   />
                 </tr>
               )
@@ -484,5 +506,7 @@ export default function SendikaBildirimClient({
         degerGoster={sendikaAuditDegerGoster}
       />
     </div>
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
+    </>
   )
 }

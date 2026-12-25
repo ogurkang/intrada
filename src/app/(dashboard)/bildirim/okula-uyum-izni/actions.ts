@@ -1,8 +1,11 @@
 'use server'
 
+import { bildirimIslemTamamlanamadi } from '@/lib/bildirim-islem-mesaj'
+
+import { bildirimYoneticiMi, bildirimSayfaErisimAl } from '@/lib/bildirim-erisim'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { getAppAccess } from '@/lib/app-access'
 import { bildirimTcknGecerliMi } from '@/lib/bildirim-belge-ortak'
 import { getBildirimFormTumPersonel } from '@/lib/bildirim-form-personel'
 import { okulaUyumSinifGecerliMi } from '@/lib/okula-uyum-izni-belge'
@@ -25,9 +28,9 @@ export async function okulaUyumIzniEkle(formData: FormData): Promise<OkulaUyumIz
   } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
 
-  const access = await getAppAccess(supabase, user.id)
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
   let sicil = str(formData, 'sicil_no')
-  if (!isAdminLike(access)) {
+  if (!bildirimYoneticiMi(access)) {
     if (access.mode === 'kullanici') sicil = String(access.sicilNo ?? '').trim()
     else return { hata: 'Bu işlem için yetkiniz yok.' }
   }
@@ -72,7 +75,7 @@ export async function okulaUyumIzniEkle(formData: FormData): Promise<OkulaUyumIz
     .select('id')
     .single()
 
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
 
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: sicil,
@@ -107,7 +110,7 @@ export async function okulaUyumIzniGuncelle(
   } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
 
-  const access = await getAppAccess(supabase, user.id)
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: mevcut } = await (supabase as any)
@@ -120,7 +123,7 @@ export async function okulaUyumIzniGuncelle(
 
   if (!mevcut) return { hata: 'Kayıt bulunamadı.' }
 
-  if (!isAdminLike(access)) {
+  if (!bildirimYoneticiMi(access)) {
     if (access.mode !== 'kullanici') return { hata: 'Bu işlem için yetkiniz yok.' }
     if (String(access.sicilNo ?? '').trim() !== String(mevcut.sicil_no ?? '').trim()) {
       return { hata: 'Bu kaydı düzenleme yetkiniz yok.' }
@@ -171,7 +174,7 @@ export async function okulaUyumIzniGuncelle(
     })
     .eq('id', id)
 
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
 
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: sicil,
@@ -198,8 +201,8 @@ export async function okulaUyumIzniSil(id: number): Promise<OkulaUyumIzniActionS
   } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
 
-  const access = await getAppAccess(supabase, user.id)
-  if (!isAdminLike(access)) return { hata: 'Silme işlemi yalnızca yöneticiler içindir.' }
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
+  if (!bildirimYoneticiMi(access)) return { hata: 'Silme işlemi yalnızca yöneticiler içindir.' }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: mevcut } = await (supabase as any)
@@ -214,7 +217,7 @@ export async function okulaUyumIzniSil(id: number): Promise<OkulaUyumIzniActionS
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any).from('okula_uyum_izni_bildirimleri').delete().eq('id', id)
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
 
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: String(mevcut.sicil_no ?? ''),

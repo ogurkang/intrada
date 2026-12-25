@@ -1,5 +1,7 @@
 'use client'
 
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
@@ -18,7 +20,6 @@ import {
   ListeBaslikSatiri,
   ListeKarti,
   PdfDugmesi,
-  SaltOkunurBandi,
   SayfaBasligi,
   Sayfalama,
   SilOnayIcerik,
@@ -63,6 +64,7 @@ export default function MalClient({ kayitlar, onSil, kullaniciModu = false, audi
   const [sayfa, setSayfa] = useState(1)
   const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [isPending, startTransition] = useTransition()
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
 
   const beyanTuruSecenekleri = useMemo(
     () =>
@@ -116,7 +118,7 @@ export default function MalClient({ kayitlar, onSil, kullaniciModu = false, audi
     const id = silinecek.id
     startTransition(async () => {
       const r = await onSil(id)
-      if (r.hata) alert(r.hata)
+      if (bildirimIslemTamamlanamadiMi(r) || r.hata) setIslemTamamlanamadiAcik(true)
       else {
         setSilinecek(null)
         router.refresh()
@@ -124,7 +126,7 @@ export default function MalClient({ kayitlar, onSil, kullaniciModu = false, audi
     })
   }
 
-  const colSpan = kullaniciModu ? 5 : 6
+  const colSpan = 6
 
   function excelIndir() {
     listeCsvIndir(
@@ -140,6 +142,7 @@ export default function MalClient({ kayitlar, onSil, kullaniciModu = false, audi
   }
 
   return (
+    <>
     <div>
       <SayfaBasligi
         baslik="Mal Bildirimi"
@@ -149,12 +152,8 @@ export default function MalClient({ kayitlar, onSil, kullaniciModu = false, audi
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
         {kullaniciModu ? <DashboardAnaSayfaLink /> : null}
-        {!kullaniciModu ? (
-          <YeniKayitDugmesi etiket="Yeni Beyan" href="/bildirim/mal/yeni" yeniSekme />
-        ) : null}
+        <YeniKayitDugmesi etiket="Yeni Beyan" href="/bildirim/mal/yeni" yeniSekme />
       </SayfaBasligi>
-
-      {kullaniciModu ? <SaltOkunurBandi /> : null}
 
       <AramaKutusu
         value={arama}
@@ -199,18 +198,14 @@ export default function MalClient({ kayitlar, onSil, kullaniciModu = false, audi
           >
             Onay Tarihi
           </SiralanabilirTh>
-          {!kullaniciModu ? <IslemlerTh /> : null}
+          <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
           {filtreli.length === 0 ? (
             <BosListeCta
               colSpan={colSpan}
               metin="Kayıt bulunamadı."
-              dugme={
-                !kullaniciModu ? (
-                  <YeniKayitDugmesi etiket="Yeni Beyan" href="/bildirim/mal/yeni" yeniSekme />
-                ) : undefined
-              }
+              dugme={<YeniKayitDugmesi etiket="Yeni Beyan" href="/bildirim/mal/yeni" yeniSekme />}
             />
           ) : null}
           {sayfaSatirlari.map((kayit, idx) => {
@@ -239,24 +234,30 @@ export default function MalClient({ kayitlar, onSil, kullaniciModu = false, audi
                 <td className="px-4 py-3 text-center text-xs text-slate-500 tabular-nums">
                   {kayit.onay_tarihi ? new Date(kayit.onay_tarihi).toLocaleDateString('tr-TR') : '—'}
                 </td>
-                {!kullaniciModu ? (
-                  <IslemlerHucresi
-                    gecmis={{
-                      sayi: auditLoglar.length,
-                      onClick: () => setGecmisRefId(refId),
-                      title: 'Mal beyanı değişiklik geçmişi',
-                    }}
-                    duzenle={{ href: duzenleHref, title: 'Düzenle', yeniSekme: true }}
-                    detay={{ href: detayHref, title: 'Detay', yeniSekme: true }}
-                    ek={
-                      <KopyalaDugmesi
-                        title="Mal beyanını kopyala"
-                        onClick={() => router.push(malBildirimYeniKopyalaHref(kayit))}
-                      />
-                    }
-                    sil={{ onClick: () => setSilinecek(kayit), disabled: isPending, title: 'Sil' }}
-                  />
-                ) : null}
+                <IslemlerHucresi
+                  gecmis={
+                    kullaniciModu
+                      ? undefined
+                      : {
+                          sayi: auditLoglar.length,
+                          onClick: () => setGecmisRefId(refId),
+                          title: 'Mal beyanı değişiklik geçmişi',
+                        }
+                  }
+                  duzenle={{ href: duzenleHref, title: 'Düzenle', yeniSekme: true }}
+                  detay={{ href: detayHref, title: 'Detay', yeniSekme: true }}
+                  ek={
+                    <KopyalaDugmesi
+                      title="Mal beyanını kopyala"
+                      onClick={() => router.push(malBildirimYeniKopyalaHref(kayit))}
+                    />
+                  }
+                  sil={
+                    kullaniciModu
+                      ? undefined
+                      : { onClick: () => setSilinecek(kayit), disabled: isPending, title: 'Sil' }
+                  }
+                />
               </tr>
             )
           })}
@@ -297,5 +298,7 @@ export default function MalClient({ kayitlar, onSil, kullaniciModu = false, audi
         degerGoster={malAuditDegerGoster}
       />
     </div>
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
+    </>
   )
 }

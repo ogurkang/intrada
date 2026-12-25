@@ -1,11 +1,13 @@
 'use server'
 
+import { bildirimIslemTamamlanamadi } from '@/lib/bildirim-islem-mesaj'
+
+import { requireBildirimAdminIslem } from '@/lib/bildirim-erisim'
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { revalidatePersonelDetayPaths } from '@/lib/revalidate-personel'
 import { writePersonelAuditLogSafe } from '@/lib/personel-audit'
 import { bilgisayarYetkinlikEtiket, bilgisayarYetkinlikParse } from '@/lib/yetkinlik'
-
 async function kaydetSicil(sicil_no: string, kullaniyor: boolean): Promise<{ hata?: string }> {
   const supabase = await createClient()
   const { data: onceki } = await supabase
@@ -20,7 +22,7 @@ async function kaydetSicil(sicil_no: string, kullaniyor: boolean): Promise<{ hat
     .from('calisan')
     .update({ bilgisayar_kullaniyor: kullaniyor })
     .eq('sicil_no', sicil_no)
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
 
   await writePersonelAuditLogSafe(supabase, {
     sicil_no,
@@ -42,12 +44,16 @@ export async function yetkinlikSatirKaydet(
   sicil_no: string,
   fd: FormData,
 ): Promise<{ hata?: string }> {
+  const adminHata = await requireBildirimAdminIslem()
+  if (adminHata) return adminHata
   return kaydetSicil(sicil_no, bilgisayarYetkinlikParse(String(fd.get('value') ?? '')))
 }
 
 export async function yetkinlikTopluKaydet(
   satirlar: { sicil_no: string; deger: string | null }[],
 ): Promise<{ hata?: string; kaydedilen?: number }> {
+  const adminHata = await requireBildirimAdminIslem()
+  if (adminHata) return adminHata
   let kaydedilen = 0
   for (const s of satirlar) {
     const res = await kaydetSicil(s.sicil_no, bilgisayarYetkinlikParse(s.deger))

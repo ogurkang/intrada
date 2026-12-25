@@ -1,8 +1,11 @@
 'use server'
 
+import { bildirimIslemTamamlanamadi } from '@/lib/bildirim-islem-mesaj'
+
+import { bildirimYoneticiMi, bildirimSayfaErisimAl } from '@/lib/bildirim-erisim'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { getAppAccess } from '@/lib/app-access'
 import { bildirimTcknGecerliMi } from '@/lib/bildirim-belge-ortak'
 import { getBildirimFormPersonel } from '@/lib/bildirim-form-personel'
 import { writePersonelAuditLogSafe } from '@/lib/personel-audit'
@@ -24,9 +27,9 @@ async function bildirimSicilCoz(formData: FormData): Promise<{ hata?: string; si
   } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
 
-  const access = await getAppAccess(supabase, user.id)
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
   let sicil = str(formData, 'sicil_no')
-  if (!isAdminLike(access)) {
+  if (!bildirimYoneticiMi(access)) {
     if (access.mode === 'kullanici') sicil = String(access.sicilNo ?? '').trim()
     else return { hata: 'Bu işlem için yetkiniz yok.' }
   }
@@ -74,17 +77,7 @@ export async function kimlikKartiTalepEkle(formData: FormData): Promise<KimlikKa
     .select('id')
     .single()
 
-  if (error) {
-    const mesaj = String(error.message ?? '')
-    return {
-      hata:
-        mesaj.includes('kimlik_karti_talep') ||
-        mesaj.includes('schema cache') ||
-        mesaj.includes('does not exist')
-          ? 'Kimlik kartı talep tablosu henüz yok. 20261208143000_bildirim_kimlik_karti_talep dosyasını çalıştırın.'
-          : mesaj,
-    }
-  }
+  if (error) return bildirimIslemTamamlanamadi()
 
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: sicil,

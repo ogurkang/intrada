@@ -1,17 +1,20 @@
+import { bildirimSayfaErisimAl, bildirimYoneticiMi } from '@/lib/bildirim-erisim'
 import { createClient } from '@/lib/supabase/server'
 import AileClient, { type AileBilgisi, type Cocuk } from '@/components/bildirim/AileClient'
 import { aileSil } from './actions'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { getAppAccess } from '@/lib/app-access'
 import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
 
 export default async function AilePage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  const access = user ? await getAppAccess(supabase, user.id) : { mode: 'full' as const }
+  const access = bildirimSayfaErisimAl(Boolean(user), user ? await getAppAccess(supabase, user.id) : null)
 
   let q = supabase.from('aile_bildirimi').select('*, calisan(ad_soyad)')
-  if (!isAdminLike(access) && access.mode === 'kullanici') {
-    q = q.eq('sicil_no', access.sicilNo)
+  if (!bildirimYoneticiMi(access) && access.mode === 'kullanici') {
+    q = q.eq('sicil_no', access.sicilNo.trim() || '__yok__')
+  } else if (!bildirimYoneticiMi(access)) {
+    q = q.eq('sicil_no', '__yok__')
   }
   const { data: raw } = await q.order('sicil_no', { ascending: true })
 

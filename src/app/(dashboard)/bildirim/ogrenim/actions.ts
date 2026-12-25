@@ -1,11 +1,13 @@
 'use server'
 
+import { bildirimIslemTamamlanamadi } from '@/lib/bildirim-islem-mesaj'
+
+import { requireBildirimAdminIslem } from '@/lib/bildirim-erisim'
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { ggAayyyyToIso } from '@/lib/tarih'
 import { writePersonelAuditLogSafe } from '@/lib/personel-audit'
 import { trBaslikYazimNullable } from '@/lib/tr-baslik-yazim'
-
 function str(fd: FormData, key: string): string | null {
   const v = String(fd.get(key) ?? '').trim()
   return v || null
@@ -38,6 +40,8 @@ async function personelAyrilmisMi(supabase: SupabaseServer, sicil_no: string): P
 }
 
 export async function ogrenimEkle(fd: FormData): Promise<{ hata?: string }> {
+  const adminHata = await requireBildirimAdminIslem()
+  if (adminHata) return adminHata
   const sicil_no = str(fd, 'sicil_no')
   if (!sicil_no) return { hata: 'Sicil no zorunludur.' }
 
@@ -69,7 +73,7 @@ export async function ogrenimEkle(fd: FormData): Promise<{ hata?: string }> {
   }
 
   const { data: inserted, error } = await supabase.from('calisan_ogrenim').insert(payload).select('id').single()
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
   await writePersonelAuditLogSafe(supabase, {
     sicil_no,
     modul: 'öğrenim',
@@ -85,6 +89,8 @@ export async function ogrenimEkle(fd: FormData): Promise<{ hata?: string }> {
 }
 
 export async function ogrenimGuncelle(id: number, fd: FormData): Promise<{ hata?: string }> {
+  const adminHata = await requireBildirimAdminIslem()
+  if (adminHata) return adminHata
   const supabase = await createClient()
   const { data: row } = await supabase.from('calisan_ogrenim').select('sicil_no').eq('id', id).single()
   const sicil_no = row?.sicil_no
@@ -129,7 +135,7 @@ export async function ogrenimGuncelle(id: number, fd: FormData): Promise<{ hata?
     .from('calisan_ogrenim')
     .update(payload)
     .eq('id', id)
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
   await writePersonelAuditLogSafe(supabase, {
     sicil_no,
     modul: 'öğrenim',
@@ -160,6 +166,8 @@ export type OgrenimTopluSatir = {
 export async function ogrenimTopluGuncelle(
   satirlar: OgrenimTopluSatir[],
 ): Promise<{ hata?: string; kaydedilen?: number }> {
+  const adminHata = await requireBildirimAdminIslem()
+  if (adminHata) return adminHata
   let kaydedilen = 0
   for (const s of satirlar) {
     const fd = new FormData()
@@ -179,6 +187,8 @@ export async function ogrenimTopluGuncelle(
 }
 
 export async function ogrenimSil(id: number): Promise<{ hata?: string }> {
+  const adminHata = await requireBildirimAdminIslem()
+  if (adminHata) return adminHata
   const supabase = await createClient()
   const { data: row } = await supabase
     .from('calisan_ogrenim')
@@ -189,7 +199,7 @@ export async function ogrenimSil(id: number): Promise<{ hata?: string }> {
     return { hata: 'Personel kurumdan ayrıldığı için öğrenim kaydı silinemez.' }
   }
   const { error } = await supabase.from('calisan_ogrenim').delete().eq('id', id)
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
   if (row?.sicil_no) {
     await writePersonelAuditLogSafe(supabase, {
       sicil_no: row.sicil_no,
@@ -226,6 +236,8 @@ export async function ogrenimSatirGuncelle(
   id: number,
   s: OgrenimSatirInput,
 ): Promise<{ hata?: string }> {
+  const adminHata = await requireBildirimAdminIslem()
+  if (adminHata) return adminHata
   if (!Number.isFinite(id) || id <= 0) return { hata: 'Geçersiz kayıt.' }
   const supabase = await createClient()
   const { data: row } = await supabase.from('calisan_ogrenim').select('sicil_no').eq('id', id).maybeSingle()
@@ -262,7 +274,7 @@ export async function ogrenimSatirGuncelle(
   }
 
   const { error } = await supabase.from('calisan_ogrenim').update(payload).eq('id', id)
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
   await writePersonelAuditLogSafe(supabase, {
     sicil_no,
     modul: 'öğrenim',
@@ -283,6 +295,8 @@ export async function ogrenimSatirlariEkle(
   sicil_no: string,
   satirlar: OgrenimSatirInput[]
 ): Promise<{ hata?: string }> {
+  const adminHata = await requireBildirimAdminIslem()
+  if (adminHata) return adminHata
   if (!sicil_no.trim()) return { hata: 'Sicil no zorunludur.' }
   const supabase = await createClient()
 
@@ -306,7 +320,7 @@ export async function ogrenimSatirlariEkle(
       ogrenim_suresi_yil: s.ogrenim_suresi_yil ?? null,
     }
     const { data: inserted, error } = await supabase.from('calisan_ogrenim').insert(payload).select('id').single()
-    if (error) return { hata: error.message }
+    if (error) return bildirimIslemTamamlanamadi()
     await writePersonelAuditLogSafe(supabase, {
       sicil_no,
       modul: 'öğrenim',

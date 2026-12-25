@@ -1,11 +1,11 @@
+import { bildirimSayfaErisimAl, bildirimYoneticiMi } from '@/lib/bildirim-erisim'
 import { fetchAllKadroHareketleri } from '@/lib/supabase-sayfala'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import MalBildirimFormClient, { type MalDuzenleInitial } from '@/components/bildirim/MalBildirimFormClient'
 import { malBildirimGuncelle } from '../../actions'
 import { parseMalBildirimRouteParam } from '@/lib/mal-bildirim-route'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
-
+import { getAppAccess } from '@/lib/app-access'
 interface Props {
   params: Promise<{ id: string }>
 }
@@ -18,7 +18,7 @@ export default async function Page({ params }: Props) {
 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  const access = user ? await getAppAccess(supabase, user.id) : { mode: 'full' as const }
+  const access = bildirimSayfaErisimAl(Boolean(user), user ? await getAppAccess(supabase, user.id) : null)
 
   let q = supabase
     .from('mal_bildirimi')
@@ -29,7 +29,7 @@ export default async function Page({ params }: Props) {
 
   if (error || !r) notFound()
 
-  if (!isAdminLike(access)) {
+  if (!bildirimYoneticiMi(access)) {
     if (access.mode !== 'kullanici') notFound()
     if (String(access.sicilNo).trim() !== String(r.sicil_no).trim()) notFound()
   }

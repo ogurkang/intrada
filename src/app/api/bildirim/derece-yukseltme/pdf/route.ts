@@ -1,5 +1,7 @@
+import { bildirimYoneticiMi, bildirimSayfaErisimAl } from '@/lib/bildirim-erisim'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { getAppAccess } from '@/lib/app-access'
 import { dereceYukseltmePdf } from '@/lib/derece-yukseltme-pdf'
 import {
   hesapla68B,
@@ -17,6 +19,10 @@ export async function GET(req: NextRequest) {
   }
 
   const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return NextResponse.json({ hata: 'Oturum gerekli' }, { status: 401 })
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
+  if (!bildirimYoneticiMi(access)) return NextResponse.json({ hata: 'Bu işlem için yetkiniz yok' }, { status: 403 })
   const { data: hesap } = await supabase
     .from('derece_yukseltme_hesap')
     .select('id, sicil_no, hedef_kadro')

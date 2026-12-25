@@ -1,4 +1,6 @@
+import { bildirimSayfaErisimAl, bildirimYoneticiMi } from '@/lib/bildirim-erisim'
 import { createClient } from '@/lib/supabase/server'
+import { getAppAccess } from '@/lib/app-access'
 import SendikaBildirimClient from '@/components/bildirim/SendikaBildirimClient'
 import { sortBildirimSendikaList, sortTanimSendika } from '@/lib/sendika-sira'
 import { secilenKadroSatirAsil } from '@/lib/kadro-statu-sec'
@@ -10,13 +12,22 @@ import type { Tables } from '@/types/database'
 
 export default async function SendikaBildirimPage() {
   const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  const access = bildirimSayfaErisimAl(Boolean(user), user ? await getAppAccess(supabase, user.id) : null)
+  const kullaniciModu = access.mode === 'kullanici'
+  const kullaniciSicil = kullaniciModu ? (access.sicilNo.trim() || '__yok__') : null
 
   const [{ data: raw }, { data: sendikaRaw }, { data: ayrilanPh }] = await Promise.all([
-    supabase
-      .from('personel_sendika')
-      .select('*, calisan(ad_soyad), tanim_sendika(kisa_ad, uzun_ad, statu)')
-      .eq('aktif', true)
-      .order('sicil_no', { ascending: true }),
+    (() => {
+      let q = supabase
+        .from('personel_sendika')
+        .select('*, calisan(ad_soyad), tanim_sendika(kisa_ad, uzun_ad, statu)')
+        .eq('aktif', true)
+        .order('sicil_no', { ascending: true })
+      if (kullaniciSicil) q = q.eq('sicil_no', kullaniciSicil)
+      if (!bildirimYoneticiMi(access) && access.mode !== 'kullanici') q = q.eq('sicil_no', '__yok__')
+      return q
+    })(),
     supabase.from('tanim_sendika').select('id, statu, kisa_ad, uzun_ad, aktif'),
     supabase.from('personel_hareketleri').select('sicil_no, ayrilis_tarihi').not('ayrilis_tarihi', 'is', null),
   ])
@@ -91,6 +102,7 @@ export default async function SendikaBildirimPage() {
       onIstifa={sendikaBildirimIstifa}
       onSil={sendikaBildirimSil}
       auditLoglarByRefId={auditLoglarByRefId}
+      kullaniciModu={kullaniciModu}
     />
   )
 }

@@ -1,5 +1,6 @@
+import { bildirimSayfaErisimAl, bildirimYoneticiMi } from '@/lib/bildirim-erisim'
 import { createClient } from '@/lib/supabase/server'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { getAppAccess } from '@/lib/app-access'
 import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
 import YariZamanliCalismaListeClient, {
   type YzcListeKayit,
@@ -11,10 +12,10 @@ export default async function YariZamanliCalismaPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  const access = user ? await getAppAccess(supabase, user.id) : { mode: 'full' as const }
-  const adminMi = isAdminLike(access)
+  const access = bildirimSayfaErisimAl(Boolean(user), user ? await getAppAccess(supabase, user.id) : null)
+  const adminMi = bildirimYoneticiMi(access)
   const kullaniciSicil =
-    !adminMi && access.mode === 'kullanici' ? access.sicilNo.trim() : null
+    !adminMi && access.mode === 'kullanici' ? (access.sicilNo.trim() || '__yok__') : null
 
   let q = supabase
     .from('yari_zamanli_calisma_bildirimleri')
@@ -25,6 +26,9 @@ export default async function YariZamanliCalismaPage() {
     .limit(300)
 
   if (kullaniciSicil) q = q.eq('sicil_no', kullaniciSicil)
+  if (!bildirimYoneticiMi(access) && access.mode !== 'kullanici') {
+    q = q.eq('sicil_no', '__yok__')
+  }
 
   const { data: kayitlarRaw } = await q
 
@@ -53,7 +57,7 @@ export default async function YariZamanliCalismaPage() {
         auditLoglarByRefId={auditLoglarByRefId}
         adminMi={adminMi}
         onSil={adminMi ? yariZamanliCalismaSil : undefined}
-        yeniKayitGoster={!kullaniciSicil}
+        yeniKayitGoster
       />
     </div>
   )

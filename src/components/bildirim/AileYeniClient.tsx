@@ -1,5 +1,7 @@
 'use client'
 
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 import { useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
 import PersonelAramaSecim, { type PersonelAramaOge } from '@/components/bildirim/PersonelAramaSecim'
@@ -22,6 +24,7 @@ export default function AileYeniClient({ personeller, onKaydet, sicilSaltOkunur 
   const [medeniHal, setMedeniHal] = useState('')
   const [cocuklar, setCocuklar] = useState<Cocuk[]>([])
   const [hata, setHata] = useState<string | null>(null)
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
   const [isPending, startTransition] = useTransition()
 
   const ogeler: PersonelAramaOge[] = useMemo(
@@ -58,7 +61,8 @@ export default function AileYeniClient({ personeller, onKaydet, sicilSaltOkunur 
     fd.set('cocuklar_json', JSON.stringify(cocuklar.filter(c => (c.ad_soyad ?? '').trim()).map(normalizeCinsiyet)))
     startTransition(async () => {
       const res = await onKaydet(fd)
-      if (res.hata) setHata(res.hata)
+      if (bildirimIslemTamamlanamadiMi(res)) setIslemTamamlanamadiAcik(true)
+      else if (res.hata) setHata(res.hata)
       else {
         broadcastIntradaRefresh('aile')
         try {
@@ -75,6 +79,7 @@ export default function AileYeniClient({ personeller, onKaydet, sicilSaltOkunur 
   }
 
   return (
+    <>
     <div className="max-w-6xl mx-auto p-6">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-slate-800">Yeni Aile Bildirimi</h1>
@@ -212,5 +217,7 @@ export default function AileYeniClient({ personeller, onKaydet, sicilSaltOkunur 
         </div>
       </form>
     </div>
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
+    </>
   )
 }

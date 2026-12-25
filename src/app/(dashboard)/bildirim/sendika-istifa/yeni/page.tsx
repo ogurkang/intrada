@@ -1,3 +1,5 @@
+import { bildirimSayfaErisimAl, bildirimYoneticiMi } from '@/lib/bildirim-erisim'
+import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import SendikaIstifaFormClient from '@/components/bildirim/SendikaIstifaFormClient'
 import { getAppAccess } from '@/lib/app-access'
@@ -14,7 +16,9 @@ export default async function SendikaIstifaYeniPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  const access = user ? await getAppAccess(supabase, user.id) : { mode: 'full' as const }
+  const access = bildirimSayfaErisimAl(Boolean(user), user ? await getAppAccess(supabase, user.id) : null)
+  if (!bildirimYoneticiMi(access) && access.mode !== 'kullanici') notFound()
+  if (access.mode === 'kullanici' && !access.sicilNo.trim()) notFound()
 
   const sendikaBySicil = await fetchAktifPersonelSendika(supabase)
   const aktifSendikaUzunAd: Record<string, string> = {}
@@ -43,12 +47,16 @@ export default async function SendikaIstifaYeniPage() {
     const sicil = access.sicilNo.trim()
     const kendi = await getBildirimFormPersonel(supabase, sicil)
     const personeller: BildirimFormPersonel[] = kendi ? [kendi] : []
+    const aktifOwn: Record<string, string> = {}
+    if (aktifSendikaUzunAd[sicil]) aktifOwn[sicil] = aktifSendikaUzunAd[sicil]
+    const bitisOwn: Record<string, string> = {}
+    if (sonUyelikBitis[sicil]) bitisOwn[sicil] = sonUyelikBitis[sicil]
     return (
       <SendikaIstifaFormClient
         personeller={personeller}
         sabitSicil={sicil}
-        aktifSendikaUzunAd={aktifSendikaUzunAd}
-        sonUyelikBitis={sonUyelikBitis}
+        aktifSendikaUzunAd={aktifOwn}
+        sonUyelikBitis={bitisOwn}
         onKaydet={sendikaIstifaEkle}
       />
     )

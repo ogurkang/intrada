@@ -1,5 +1,7 @@
 'use client'
 
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 import { useState, useTransition, useMemo } from 'react'
 import { personelSendikaTopluEkle } from '@/app/(dashboard)/bildirim/sendika/actions'
 import { broadcastIntradaRefresh } from '@/lib/intrada-tab-sync'
@@ -27,6 +29,7 @@ export default function SendikaYeniClient({ personeller, sendikalar, aktifUyelik
   const [istifaTarih, setIstifaTarih] = useState('')
   const [istifaUyari, setIstifaUyari] = useState(false)
   const [hata, setHata] = useState<string | null>(null)
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
   const [isPending, startTransition] = useTransition()
 
   const secilen = personeller.find(p => p.sicil_no === secilenSicil)
@@ -98,7 +101,8 @@ export default function SendikaYeniClient({ personeller, sendikalar, aktifUyelik
           istifa_tarihi: aktifUyelik ? istifaTarih : null,
         })),
       )
-      if (res.hata) setHata(res.hata)
+      if (bildirimIslemTamamlanamadiMi(res)) setIslemTamamlanamadiAcik(true)
+      else if (res.hata) setHata(res.hata)
       else {
         broadcastIntradaRefresh('sendika')
         if (typeof window !== 'undefined' && window.opener) {
@@ -122,6 +126,7 @@ export default function SendikaYeniClient({ personeller, sendikalar, aktifUyelik
   }
 
   return (
+    <>
     <div className="space-y-6">
       {hata && <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">{hata}</div>}
 
@@ -282,5 +287,7 @@ export default function SendikaYeniClient({ personeller, sendikalar, aktifUyelik
         </div>
       </Modal>
     </div>
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
+    </>
   )
 }

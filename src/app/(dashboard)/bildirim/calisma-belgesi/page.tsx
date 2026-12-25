@@ -1,5 +1,6 @@
+import { bildirimSayfaErisimAl, bildirimYoneticiMi } from '@/lib/bildirim-erisim'
 import { createClient } from '@/lib/supabase/server'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { getAppAccess } from '@/lib/app-access'
 import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
 import CalismaBelgesiListeClient, {
   type CalismaBelgesiListeKayit,
@@ -10,9 +11,9 @@ export default async function CalismaBelgesiPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  const access = user ? await getAppAccess(supabase, user.id) : { mode: 'full' as const }
+  const access = bildirimSayfaErisimAl(Boolean(user), user ? await getAppAccess(supabase, user.id) : null)
   const kullaniciSicil =
-    !isAdminLike(access) && access.mode === 'kullanici' ? access.sicilNo.trim() : null
+    !bildirimYoneticiMi(access) && access.mode === 'kullanici' ? (access.sicilNo.trim() || '__yok__') : null
 
   let q = supabase
     .from('calisma_belgesi_bildirimleri')
@@ -21,6 +22,9 @@ export default async function CalismaBelgesiPage() {
     .limit(300)
 
   if (kullaniciSicil) q = q.eq('sicil_no', kullaniciSicil)
+  if (!bildirimYoneticiMi(access) && access.mode !== 'kullanici') {
+    q = q.eq('sicil_no', '__yok__')
+  }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: kayitlarRaw } = await (q as any)
@@ -47,7 +51,7 @@ export default async function CalismaBelgesiPage() {
       <CalismaBelgesiListeClient
         kayitlar={kayitlar}
         auditLoglarByRefId={auditLoglarByRefId}
-        yeniKayitGoster={!kullaniciSicil}
+        yeniKayitGoster
       />
     </div>
   )

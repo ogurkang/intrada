@@ -1,6 +1,7 @@
+import { bildirimYoneticiMi, bildirimSayfaErisimAl } from '@/lib/bildirim-erisim'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { getAppAccess } from '@/lib/app-access'
 import { yzcBelgeAlanlari, yzcTarihFormat } from '@/lib/yari-zamanli-calisma-belge'
 
 export const runtime = 'nodejs'
@@ -15,7 +16,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Oturum gerekli.' }, { status: 401 })
     }
 
-    const access = await getAppAccess(supabase, user.id)
+    const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
     const { searchParams } = new URL(req.url)
     const id = parseInt(String(searchParams.get('id') ?? ''), 10)
     if (!Number.isFinite(id)) {
@@ -35,7 +36,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Kayıt bulunamadı.' }, { status: 404 })
     }
 
-    if (!isAdminLike(access)) {
+    if (!bildirimYoneticiMi(access)) {
       if (
         access.mode !== 'kullanici' ||
         String(access.sicilNo ?? '').trim() !== String(kayit.sicil_no ?? '').trim()

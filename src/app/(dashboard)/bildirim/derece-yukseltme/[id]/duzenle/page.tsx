@@ -1,9 +1,9 @@
+import { requireBildirimAdminSayfa } from '@/lib/bildirim-erisim'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import DereceYukseltmeFormClient from '@/components/bildirim/DereceYukseltmeFormClient'
 import { listMemurPersonelForMal } from '@/lib/bildirim-personel'
 import type { HedefKadro, HizmetTuru, OgrenimKayit } from '@/lib/derece-yukseltme-68b'
-
 export default async function DereceYukseltmeDuzenlePage({
   params,
 }: {
@@ -12,6 +12,7 @@ export default async function DereceYukseltmeDuzenlePage({
   const { id: idStr } = await params
   const id = Number(idStr)
   if (!Number.isFinite(id) || id < 1) notFound()
+  await requireBildirimAdminSayfa()
 
   const supabase = await createClient()
   const { data: hesap } = await supabase

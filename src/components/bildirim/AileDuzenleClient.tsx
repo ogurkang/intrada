@@ -1,5 +1,7 @@
 'use client'
 
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -28,6 +30,7 @@ export default function AileDuzenleClient({ kayit, onKaydet }: Props) {
     (kayit.cocuklar_json ?? []).map(normalizeCocuk)
   )
   const [hata, setHata] = useState<string | null>(null)
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
   const [isPending, startTransition] = useTransition()
 
   function cocukEkle() {
@@ -47,7 +50,8 @@ export default function AileDuzenleClient({ kayit, onKaydet }: Props) {
     fd.set('cocuklar_json', JSON.stringify(cocuklar.filter(c => (c.ad_soyad ?? '').trim())))
     startTransition(async () => {
       const res = await onKaydet(fd)
-      if (res.hata) setHata(res.hata)
+      if (bildirimIslemTamamlanamadiMi(res)) setIslemTamamlanamadiAcik(true)
+      else if (res.hata) setHata(res.hata)
       else {
         router.refresh()
         router.push(`/bildirim/aile/${kayit.id}`)
@@ -56,6 +60,7 @@ export default function AileDuzenleClient({ kayit, onKaydet }: Props) {
   }
 
   return (
+    <>
     <form onSubmit={handleSubmit} className="space-y-5">
       <input type="hidden" name="sicil_no" value={kayit.sicil_no} />
       <div className="px-3 py-2 bg-slate-50 rounded-lg text-sm">
@@ -181,5 +186,7 @@ export default function AileDuzenleClient({ kayit, onKaydet }: Props) {
         </button>
       </div>
     </form>
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
+    </>
   )
 }

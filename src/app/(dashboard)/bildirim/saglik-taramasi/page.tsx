@@ -1,5 +1,6 @@
+import { bildirimSayfaErisimAl, bildirimYoneticiMi } from '@/lib/bildirim-erisim'
 import { createClient } from '@/lib/supabase/server'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { getAppAccess } from '@/lib/app-access'
 import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
 import SaglikTaramasiListeClient, { type SaglikTaramasiListeKayit } from '@/components/bildirim/SaglikTaramasiListeClient'
 import { saglikTaramasiSil } from './actions'
@@ -9,9 +10,9 @@ export default async function SaglikTaramasiPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  const access = user ? await getAppAccess(supabase, user.id) : { mode: 'full' as const }
+  const access = bildirimSayfaErisimAl(Boolean(user), user ? await getAppAccess(supabase, user.id) : null)
   const kullaniciSicil =
-    !isAdminLike(access) && access.mode === 'kullanici' ? access.sicilNo.trim() : null
+    !bildirimYoneticiMi(access) && access.mode === 'kullanici' ? (access.sicilNo.trim() || '__yok__') : null
 
   let q = supabase
     .from('saglik_taramasi_bildirimleri')
@@ -21,6 +22,9 @@ export default async function SaglikTaramasiPage() {
     .limit(300)
 
   if (kullaniciSicil) q = q.eq('sicil_no', kullaniciSicil)
+  if (!bildirimYoneticiMi(access) && access.mode !== 'kullanici') {
+    q = q.eq('sicil_no', '__yok__')
+  }
 
   const { data: kayitlarRaw, error } = await q
 
@@ -48,7 +52,7 @@ export default async function SaglikTaramasiPage() {
         kayitlar={kayitlar}
         auditLoglarByRefId={auditLoglarByRefId}
         yeniKayitGoster
-        adminMi={isAdminLike(access)}
+        adminMi={bildirimYoneticiMi(access)}
         onSil={saglikTaramasiSil}
         tabloHatasi={tabloHatasi}
       />

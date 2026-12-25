@@ -6,6 +6,8 @@ import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import Modal from '@/components/ui/Modal'
 import { IndirLink } from '@/components/ui/TabloIslemIkonlari'
 import { BildirimFormListeUstCubuk } from '@/components/bildirim/BildirimFormListeUstCubuk'
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 import {
   AramaKutusu,
   BosListeCta,
@@ -72,6 +74,7 @@ export default function SendikaIstifaListeClient({
   const [silinecek, setSilinecek] = useState<SendikaIstifaListeKayit | null>(null)
   const [engel, setEngel] = useState<string | null>(null)
   const [sonuc, setSonuc] = useState<string | null>(null)
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
   const [siralama, setSiralama] = useState<SiralamaAnahtar>('ad_soyad')
   const [yon, setYon] = useState<SiralamaYon>('asc')
   const [sayfa, setSayfa] = useState(1)
@@ -136,6 +139,10 @@ export default function SendikaIstifaListeClient({
     start(async () => {
       const res = await onSil(id)
       setSilinecek(null)
+      if (bildirimIslemTamamlanamadiMi(res)) {
+        setIslemTamamlanamadiAcik(true)
+        return
+      }
       if (res.hata) {
         setEngel(res.hata)
         return
@@ -316,6 +323,7 @@ export default function SendikaIstifaListeClient({
         diffSatirlari={sendikaIstifaAuditDiffSatirlari}
         degerGoster={sendikaIstifaAuditDegerGoster}
       />
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
     </>
   )
 }

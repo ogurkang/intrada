@@ -1,7 +1,8 @@
+import { bildirimYoneticiMi, bildirimSayfaErisimAl } from '@/lib/bildirim-erisim'
 import { NextResponse } from 'next/server'
 import { Packer } from 'docx'
 import { createClient } from '@/lib/supabase/server'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { getAppAccess } from '@/lib/app-access'
 import { saglikTaramasiFormOku } from '@/lib/saglik-taramasi'
 import { saglikTaramasiPersonelDoldur } from '@/lib/saglik-taramasi-on-doldur'
 import { saglikTaramasiWordDocument } from '@/lib/saglik-taramasi-word'
@@ -14,7 +15,7 @@ export async function GET(req: Request) {
     } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Oturum gerekli.' }, { status: 401 })
 
-    const access = await getAppAccess(supabase, user.id)
+    const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
     const { searchParams } = new URL(req.url)
     const id = parseInt(String(searchParams.get('id') ?? ''), 10)
     if (!Number.isFinite(id)) return NextResponse.json({ error: 'Kayıt belirtilmedi.' }, { status: 400 })
@@ -28,7 +29,7 @@ export async function GET(req: Request) {
 
     if (!kayit) return NextResponse.json({ error: 'Kayıt bulunamadı.' }, { status: 404 })
 
-    if (!isAdminLike(access)) {
+    if (!bildirimYoneticiMi(access)) {
       if (
         access.mode !== 'kullanici' ||
         String(access.sicilNo ?? '').trim() !== String(kayit.sicil_no ?? '').trim()

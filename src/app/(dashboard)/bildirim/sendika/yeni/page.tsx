@@ -1,5 +1,8 @@
+import { bildirimSayfaErisimAl, bildirimYoneticiMi } from '@/lib/bildirim-erisim'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getAppAccess } from '@/lib/app-access'
 import SendikaYeniClient from '@/components/bildirim/SendikaYeniClient'
 import { filterOutGodmodeCalisan } from '@/lib/godmode-calisan'
 import { secilenKadroSatirAsil } from '@/lib/kadro-statu-sec'
@@ -16,6 +19,11 @@ function chunk<T>(arr: T[], size: number): T[][] {
 
 export default async function SendikaYeniPage() {
   const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  const access = bildirimSayfaErisimAl(Boolean(user), user ? await getAppAccess(supabase, user.id) : null)
+  if (!bildirimYoneticiMi(access) && access.mode !== 'kullanici') notFound()
+  const kullaniciSicil = access.mode === 'kullanici' ? access.sicilNo.trim() : ''
+  if (access.mode === 'kullanici' && !kullaniciSicil) notFound()
   const D = new Date().toISOString().slice(0, 10)
 
   const [{ data: calisanRaw }, { data: phRaw }, { data: sendikaRaw }, aktifMap] = await Promise.all([
@@ -54,6 +62,7 @@ export default async function SendikaYeniPage() {
   const personeller = calisanFiltreli
     .filter(c => aktifSiciller.has(c.sicil_no))
     .filter(c => Boolean(secilenKadroSatirAsil(kadroByAsil.get(c.sicil_no) ?? [], D)))
+    .filter(c => !kullaniciSicil || c.sicil_no === kullaniciSicil)
     .map(c => {
       const kadro = secilenKadroSatirAsil(kadroByAsil.get(c.sicil_no) ?? [], D)
       return {
@@ -67,6 +76,7 @@ export default async function SendikaYeniPage() {
   const sendikalar = sortTanimSendika((sendikaRaw ?? []) as Tables<'tanim_sendika'>[])
   const aktifUyelikBySicil: Record<string, { baslangic: string; ad: string }> = {}
   for (const [sicil, row] of aktifMap) {
+    if (kullaniciSicil && sicil !== kullaniciSicil) continue
     aktifUyelikBySicil[sicil] = {
       baslangic: String(row.baslangic_tarihi ?? '').slice(0, 10),
       ad: row.tanim_sendika?.kisa_ad || row.tanim_sendika?.uzun_ad || '',

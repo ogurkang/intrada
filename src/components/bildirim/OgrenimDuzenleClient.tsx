@@ -3,6 +3,8 @@
 import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { ogrenimSatirGuncelle } from '@/app/(dashboard)/bildirim/ogrenim/actions'
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 import { yokOgrenimEslemeOneriTek } from '@/app/(dashboard)/rapor/yok-ogrenim-esleme/actions'
 import OgrenimIsaretAciklama from '@/components/bildirim/OgrenimIsaretAciklama'
 import YokOgrenimKademeliSecim, {
@@ -93,6 +95,7 @@ export default function OgrenimDuzenleClient({ kayit, ogrenimTurleri }: Props) {
   const [kadrosuIleIlgili, setKadrosuIleIlgili] = useState(() => !!kayit.kadrosu_ile_ilgili)
   const [teknikOgrenim, setTeknikOgrenim] = useState(() => !!kayit.teknik_ogrenim)
   const [hata, setHata] = useState<string | null>(null)
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
   const [isPending, startTransition] = useTransition()
   const [fuzzyOneriler, setFuzzyOneriler] = useState<YokFuzzyOneri[] | null>(null)
   const [fuzzyMsg, setFuzzyMsg] = useState<string | null>(null)
@@ -140,6 +143,10 @@ export default function OgrenimDuzenleClient({ kayit, ogrenimTurleri }: Props) {
         yok_program_id: yok.yok_program_id,
         ogrenim_suresi_yil: yok.ogrenim_suresi_yil,
       })
+      if (bildirimIslemTamamlanamadiMi(res)) {
+        setIslemTamamlanamadiAcik(true)
+        return
+      }
       if (res.hata) {
         setHata(res.hata)
         return
@@ -161,6 +168,7 @@ export default function OgrenimDuzenleClient({ kayit, ogrenimTurleri }: Props) {
   }
 
   return (
+    <>
     <div className="space-y-6">
       {hata && (
         <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">{hata}</div>
@@ -416,5 +424,7 @@ export default function OgrenimDuzenleClient({ kayit, ogrenimTurleri }: Props) {
         </button>
       </div>
     </div>
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
+    </>
   )
 }

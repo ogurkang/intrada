@@ -1,7 +1,8 @@
+import { bildirimKayitErisimVar, bildirimSayfaErisimAl, bildirimYoneticiMi } from '@/lib/bildirim-erisim'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
-
+import { getAppAccess } from '@/lib/app-access'
 interface Props {
   params: Promise<{ id: string }>
 }
@@ -52,6 +53,10 @@ export default async function AileGoruntuPage({ params }: Props) {
     .single()
 
   if (error || !kayit) notFound()
+
+  const { data: { user } } = await supabase.auth.getUser()
+  const access = bildirimSayfaErisimAl(Boolean(user), user ? await getAppAccess(supabase, user.id) : null)
+  if (!bildirimKayitErisimVar(access, kayit.sicil_no)) notFound()
 
   const adSoyad = (kayit.calisan as { ad_soyad: string | null } | null)?.ad_soyad ?? null
   const cocuklar = (Array.isArray(kayit.cocuklar_json) ? kayit.cocuklar_json : []) as Cocuk[]

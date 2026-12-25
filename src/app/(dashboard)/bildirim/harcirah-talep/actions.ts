@@ -1,8 +1,11 @@
 'use server'
 
+import { bildirimIslemTamamlanamadi } from '@/lib/bildirim-islem-mesaj'
+
+import { bildirimYoneticiMi, bildirimSayfaErisimAl } from '@/lib/bildirim-erisim'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { getAppAccess } from '@/lib/app-access'
 import { bildirimTarihDb, bildirimTcknGecerliMi } from '@/lib/bildirim-belge-ortak'
 import { getMemurBildirimPersonel } from '@/lib/bildirim-memur-personel'
 import { writePersonelAuditLogSafe } from '@/lib/personel-audit'
@@ -24,10 +27,10 @@ export async function harcirahTalepEkle(formData: FormData): Promise<HarcirahTal
   } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
 
-  const access = await getAppAccess(supabase, user.id)
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
 
   let sicil = str(formData, 'sicil_no')
-  if (!isAdminLike(access)) {
+  if (!bildirimYoneticiMi(access)) {
     if (access.mode === 'kullanici') sicil = String(access.sicilNo ?? '').trim()
     else return { hata: 'Bu işlem için yetkiniz yok.' }
   }
@@ -65,7 +68,7 @@ export async function harcirahTalepEkle(formData: FormData): Promise<HarcirahTal
     .select('id')
     .single()
 
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
 
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: sicil,

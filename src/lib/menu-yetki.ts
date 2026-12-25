@@ -177,7 +177,9 @@ export function kullaniciPathAllowed(
       path.startsWith('/bildirim/bes-iptal') ||
       path.startsWith('/bildirim/saglik-taramasi') ||
       path.startsWith('/bildirim/kimlik-karti-talep') ||
-      path.startsWith('/bildirim/sendika-istifa')
+      path.startsWith('/bildirim/sendika-istifa') ||
+      path === '/bildirim/sendika' ||
+      path.startsWith('/bildirim/sendika/')
     ) {
       return true
     }

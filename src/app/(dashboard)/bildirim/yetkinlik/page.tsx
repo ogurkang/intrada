@@ -1,3 +1,4 @@
+import { requireBildirimAdminSayfa } from '@/lib/bildirim-erisim'
 import { createClient } from '@/lib/supabase/server'
 import YetkinlikBildirimClient from '@/components/bildirim/YetkinlikBildirimClient'
 import { filterOutGodmodeCalisan } from '@/lib/godmode-calisan'
@@ -5,8 +6,8 @@ import { bilgisayarYetkinlikEtiket } from '@/lib/yetkinlik'
 import { yetkinlikSatirKaydet, yetkinlikTopluKaydet } from './actions'
 import { fetchAllCalisan, fetchAllPaged } from '@/lib/supabase-sayfala'
 import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
-
 export default async function YetkinlikBildirimPage() {
+  await requireBildirimAdminSayfa()
   const supabase = await createClient()
   const D = new Date().toISOString().slice(0, 10)
 

@@ -1,13 +1,14 @@
+import { requireBildirimAdminSayfa } from '@/lib/bildirim-erisim'
 import { createClient } from '@/lib/supabase/server'
 import DereceYukseltmeFormClient from '@/components/bildirim/DereceYukseltmeFormClient'
 import { listMemurPersonelForMal } from '@/lib/bildirim-personel'
 import type { OgrenimKayit } from '@/lib/derece-yukseltme-68b'
-
 interface Props {
   searchParams: Promise<{ sicil?: string }>
 }
 
 export default async function DereceYukseltmeYeniPage({ searchParams }: Props) {
+  await requireBildirimAdminSayfa()
   const { sicil: sicilParam } = await searchParams
   const onSecilenSicil = String(sicilParam ?? '').trim()
 

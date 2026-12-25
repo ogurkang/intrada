@@ -1,5 +1,7 @@
 'use client'
 
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 import { useRouter } from 'next/navigation'
 import { useMemo, useRef, useState, useTransition } from 'react'
 import PersonelAramaSecim from '@/components/bildirim/PersonelAramaSecim'
@@ -157,6 +159,7 @@ export default function SaglikTaramasiFormClient({
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [hata, setHata] = useState<string | null>(null)
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
   const [eksikAlanlar, setEksikAlanlar] = useState<string[]>([])
   const [seciliSicil, setSeciliSicil] = useState(sabitSicil ?? '')
   const [form, setForm] = useState<SaglikTaramasiForm>(() => ({
@@ -242,6 +245,10 @@ export default function SaglikTaramasiFormClient({
     fd.set('form_json', JSON.stringify(kayitFormu))
     startTransition(async () => {
       const sonuc = await onKaydet(fd)
+      if (bildirimIslemTamamlanamadiMi(sonuc)) {
+        setIslemTamamlanamadiAcik(true)
+        return
+      }
       if (sonuc?.hata) {
         if (sonuc.hata.includes('Muayene beyanı')) beyanEksikGoster(sonuc.hata)
         else setEksikAlanlar([sonuc.hata])
@@ -253,6 +260,7 @@ export default function SaglikTaramasiFormClient({
   }
 
   return (
+    <>
     <div className="space-y-6">
       <SayfaBasligi
         baslik={kayitId ? `${SAGLIK_TARAMASI_BASLIK} Düzenle` : `Yeni ${SAGLIK_TARAMASI_BASLIK}`}
@@ -570,6 +578,8 @@ export default function SaglikTaramasiFormClient({
         </div>
       </Modal>
     </div>
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
+    </>
   )
 }
 

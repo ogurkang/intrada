@@ -1,3 +1,4 @@
+import { requireBildirimAdminSayfa } from '@/lib/bildirim-erisim'
 import { createClient } from '@/lib/supabase/server'
 import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
 import DereceYukseltmeClient, {
@@ -10,8 +11,8 @@ import {
   type HizmetTuru,
 } from '@/lib/derece-yukseltme-68b'
 import { yukleKadroDereceSureBekleyenler } from '@/lib/kadro-derece-sure-data'
-
 export default async function DereceYukseltmePage() {
+  await requireBildirimAdminSayfa()
   const supabase = await createClient()
 
   const { data: memurListe } = await yukleKadroDereceSureBekleyenler(supabase, {

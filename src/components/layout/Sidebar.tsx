@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react'
 import type { AppAccess } from '@/lib/app-access'
 import { hayaletProfilYetkisiVar, type HayaletProfilDurum } from '@/lib/hayalet-profil'
 import { SidebarAmblem } from '@/components/branding/IntradaLogos'
-import { menuModulAcik, sidebarGrupGoster, sidebarTerfiGoster } from '@/lib/menu-yetki'
+import { kullaniciPathAllowed, menuModulAcik, sidebarGrupGoster, sidebarTerfiGoster } from '@/lib/menu-yetki'
 import type { DenetimSidebarDonem, DenetimSidebarMenu } from '@/lib/denetim-menu'
 import type { KysSidebarMenu } from '@/lib/kys-menu'
 import { trNormalize } from '@/lib/turkce-search'
@@ -726,6 +726,10 @@ export default function Sidebar({
                 : i,
             ),
           }
+        }
+        if (g.grup === 'Bildirim Yönetimi' && mode === 'kullanici') {
+          const items = g.items.filter(i => kullaniciPathAllowed(i.href, '', menuIzinleri))
+          return items.length ? { ...g, items } : null
         }
         if (g.grup !== 'Personel Yönetimi') return g
         /** Modül kapalıysa yalnızca kendi personel kartı */

@@ -1,8 +1,11 @@
 'use server'
 
+import { bildirimIslemTamamlanamadi } from '@/lib/bildirim-islem-mesaj'
+
+import { bildirimYoneticiMi, bildirimSayfaErisimAl } from '@/lib/bildirim-erisim'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { getAppAccess } from '@/lib/app-access'
 import { writePersonelAuditLogSafe } from '@/lib/personel-audit'
 import {
   hizmetBirlestirmePersonelDurumNorm,
@@ -57,14 +60,14 @@ export async function hizmetBirlestirmeEkle(
   } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
 
-  const access = await getAppAccess(supabase, user.id)
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
   const personelDurum: HizmetBirlestirmePersonelDurum = hizmetBirlestirmePersonelDurumNorm(
     str(formData, 'personel_durum'),
   )
   const manuel = manuelAlanlariAl(formData)
 
   if (personelDurum === 'ayrilan') {
-    if (!isAdminLike(access)) return { hata: 'Ayrılan personel formu için yetkiniz yok.' }
+    if (!bildirimYoneticiMi(access)) return { hata: 'Ayrılan personel formu için yetkiniz yok.' }
 
     const alan = ayrilanAlanlariDogrula(formData)
     if ('hata' in alan) return { hata: alan.hata }
@@ -87,7 +90,7 @@ export async function hizmetBirlestirmeEkle(
       .select('id')
       .single()
 
-    if (error) return { hata: error.message }
+    if (error) return bildirimIslemTamamlanamadi()
 
     await writePersonelAuditLogSafe(supabase, {
       sicil_no: null,
@@ -109,7 +112,7 @@ export async function hizmetBirlestirmeEkle(
   }
 
   let sicil = str(formData, 'sicil_no')
-  if (!isAdminLike(access)) {
+  if (!bildirimYoneticiMi(access)) {
     if (access.mode === 'kullanici') sicil = String(access.sicilNo ?? '').trim()
     else return { hata: 'Bu işlem için yetkiniz yok.' }
   }
@@ -145,7 +148,7 @@ export async function hizmetBirlestirmeEkle(
     .select('id')
     .single()
 
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
 
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: sicil,
@@ -176,7 +179,7 @@ export async function hizmetBirlestirmeGuncelle(
   } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
 
-  const access = await getAppAccess(supabase, user.id)
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: kayit } = await (supabase as any)
@@ -190,7 +193,7 @@ export async function hizmetBirlestirmeGuncelle(
 
   const kayitDurum = hizmetBirlestirmePersonelDurumNorm(kayit.personel_durum)
 
-  if (!isAdminLike(access)) {
+  if (!bildirimYoneticiMi(access)) {
     if (
       kayitDurum === 'ayrilan' ||
       access.mode !== 'kullanici' ||
@@ -228,7 +231,7 @@ export async function hizmetBirlestirmeGuncelle(
       })
       .eq('id', id)
 
-    if (error) return { hata: error.message }
+    if (error) return bildirimIslemTamamlanamadi()
 
     await writePersonelAuditLogSafe(supabase, {
       sicil_no: null,
@@ -278,7 +281,7 @@ export async function hizmetBirlestirmeGuncelle(
     })
     .eq('id', id)
 
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
 
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: String(kayit.sicil_no),

@@ -3,6 +3,8 @@
 import { useState, useTransition, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import OgrenimIsaretAciklama from '@/components/bildirim/OgrenimIsaretAciklama'
 import {
@@ -148,6 +150,7 @@ export default function OgrenimClient({
   const [topluMesaj, setTopluMesaj] = useState<string | null>(null)
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
   const [silinecek, setSilinecek] = useState<Ogrenim | null>(null)
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
   const [siralama, setSiralama] = useState<'sicil_no' | 'ad_soyad' | 'mezuniyet'>('ad_soyad')
   const [yon, setYon] = useState<SiralamaYon>('asc')
   const [ogrenimTuruFiltre, setOgrenimTuruFiltre] = useState<string[]>([])
@@ -222,7 +225,8 @@ export default function OgrenimClient({
     const id = silinecek.id
     startTransition(async () => {
       const res = await onSil(id)
-      if (res.hata) alert(res.hata)
+      if (bildirimIslemTamamlanamadiMi(res)) setIslemTamamlanamadiAcik(true)
+      else if (res.hata) alert(res.hata)
       else setSilinecek(null)
     })
   }
@@ -276,7 +280,8 @@ export default function OgrenimClient({
     setTopluMesaj(null)
     startTransition(async () => {
       const res = await onTopluKaydet(degisen)
-      if (res.hata) setTopluMesaj(res.hata)
+      if (bildirimIslemTamamlanamadiMi(res)) setIslemTamamlanamadiAcik(true)
+      else if (res.hata) setTopluMesaj(res.hata)
       else {
         setTopluMesaj(`${res.kaydedilen ?? degisen.length} kayıt güncellendi.`)
         router.refresh()
@@ -287,6 +292,7 @@ export default function OgrenimClient({
   const listeColSpan = sekme === 'liste' ? 13 : 12
 
   return (
+    <>
     <div>
       <SayfaBasligi baslik="Öğrenim Bildirimi" aciklama="Personel öğrenim ve diploma kayıtları">
         <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
@@ -608,5 +614,7 @@ export default function OgrenimClient({
         degerGoster={ogrenimAuditDegerGoster}
       />
     </div>
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
+    </>
   )
 }

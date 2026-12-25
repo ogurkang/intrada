@@ -1,6 +1,7 @@
+import { bildirimSayfaErisimAl, bildirimYoneticiMi, requireBildirimAdminSayfa } from '@/lib/bildirim-erisim'
 import { createClient } from '@/lib/supabase/server'
 import ModulHubClient from '@/components/ui/ModulHubClient'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { getAppAccess } from '@/lib/app-access'
 import { loadAuditLoglarByRefTables, hubSonIslemFromLogs, type ModulHubAuditTip } from '@/lib/hub-audit-load'
 
 const BILDIRIM_REF_TABLES = [
@@ -26,10 +27,11 @@ const BILDIRIM_REF_TABLES = [
 ] as const
 
 export default async function BildirimHubPage() {
+  await requireBildirimAdminSayfa()
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  const access = user ? await getAppAccess(supabase, user.id) : { mode: 'full' as const }
-  const kullaniciSicil = !isAdminLike(access) && access.mode === 'kullanici' ? access.sicilNo : null
+  const access = bildirimSayfaErisimAl(Boolean(user), user ? await getAppAccess(supabase, user.id) : null)
+  const kullaniciSicil = !bildirimYoneticiMi(access) && access.mode === 'kullanici' ? access.sicilNo : null
 
   const aileCountQ = kullaniciSicil
     ? supabase.from('aile_bildirimi').select('*', { count: 'exact', head: true }).eq('sicil_no', kullaniciSicil)

@@ -1,10 +1,11 @@
+import { bildirimKayitErisimVar, bildirimSayfaErisimAl } from '@/lib/bildirim-erisim'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import AileDuzenleClient from '@/components/bildirim/AileDuzenleClient'
 import { aileKaydet } from '../../actions'
 import type { AileBilgisi, Cocuk } from '@/components/bildirim/AileClient'
-
+import { getAppAccess } from '@/lib/app-access'
 interface Props {
   params: Promise<{ id: string }>
 }
@@ -23,6 +24,10 @@ export default async function AileDuzenlePage({ params }: Props) {
     .single()
 
   if (error || !kayit) notFound()
+
+  const { data: { user } } = await supabase.auth.getUser()
+  const access = bildirimSayfaErisimAl(Boolean(user), user ? await getAppAccess(supabase, user.id) : null)
+  if (!bildirimKayitErisimVar(access, kayit.sicil_no)) notFound()
 
   const aileBilgisi: AileBilgisi = {
     id: kayit.id,

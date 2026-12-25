@@ -1,6 +1,8 @@
+import { bildirimKayitErisimVar, bildirimSayfaErisimAl } from '@/lib/bildirim-erisim'
 import { fetchAllKadroHareketleri } from '@/lib/supabase-sayfala'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { getAppAccess } from '@/lib/app-access'
 import { malBildirimPdfBuffer } from '@/lib/mal-bildirim-pdf'
 import type { MalBildirimFormKayit, MalExcelPersonelBilgi } from '@/lib/mal-bildirim-excel'
 import { parseMalBildirimRouteParam } from '@/lib/mal-bildirim-route'
@@ -19,11 +21,17 @@ export async function GET(request: NextRequest) {
     }
 
     const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
+    const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
     let q = supabase.from('mal_bildirimi').select('*, calisan(ad_soyad, tckn)')
     q = parsedId.by === 'public_id' ? q.eq('public_id', parsedId.public_id) : q.eq('id', parsedId.id)
     const { data: kayit, error } = await q.single()
     if (error || !kayit) {
       return NextResponse.json({ error: 'Kayıt bulunamadı' }, { status: 404 })
+    }
+    if (!bildirimKayitErisimVar(access, kayit.sicil_no)) {
+      return NextResponse.json({ error: 'Bu işlem için yetkiniz yok' }, { status: 403 })
     }
 
     const cal = kayit.calisan as { ad_soyad?: string | null; tckn?: string | null } | null

@@ -1,5 +1,6 @@
 'use server'
 
+import { requireBildirimAdminIslem } from '@/lib/bildirim-erisim'
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { revalidatePersonelDetayPaths } from '@/lib/revalidate-personel'
@@ -17,7 +18,6 @@ import {
 } from '@/lib/tasinir-gorev-bildirim'
 import type { Database, Tables } from '@/types/database'
 import type { SupabaseClient } from '@supabase/supabase-js'
-
 function revalidateTasinirBildirim(sicil_no?: string) {
     revalidatePath('/bildirim/tasinir-gorev')
   revalidatePath('/bildirim')
@@ -73,6 +73,8 @@ export async function tasinirGorevEkle(
   gorevAdi: string,
   secim?: TasinirGorevCakismaSecim,
 ): Promise<TasinirGorevKaydetSonuc> {
+  const adminHata = await requireBildirimAdminIslem()
+  if (adminHata) return adminHata
   const gorev = tasinirGoreviNormalize(gorevAdi)
   const sicil = sicil_no.trim()
   if (!sicil) return { hata: 'Personel seçin.' }
@@ -125,6 +127,8 @@ export async function tasinirGorevDurumGuncelle(
   aktif: boolean,
   secim?: TasinirGorevCakismaSecim,
 ): Promise<TasinirGorevKaydetSonuc> {
+  const adminHata = await requireBildirimAdminIslem()
+  if (adminHata) return adminHata
   const supabase = await createClient()
   const { data: kayit } = await supabase.from('tasinir_gorev_bildirimleri').select('*').eq('id', id).maybeSingle()
   if (!kayit) return { hata: 'Kayıt bulunamadı.' }

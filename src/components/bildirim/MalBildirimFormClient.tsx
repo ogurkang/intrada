@@ -1,5 +1,7 @@
 'use client'
 
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 import { useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -732,6 +734,7 @@ function MalBildirimFormClientInner(props: MalBildirimFormClientProps) {
   const [acikAciklama, setAcikAciklama] = useState(false)
   const [acikOnay, setAcikOnay] = useState(false)
   const [hata, setHata] = useState<string | null>(null)
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
   const [isPending, startTransition] = useTransition()
   const kopyalaInitial = isCreate && 'kopyalaInitial' in props ? props.kopyalaInitial : undefined
   const kopyalaKaynakAd = kopyalaInitial?.ad_soyad ?? null
@@ -1435,7 +1438,8 @@ function MalBildirimFormClientInner(props: MalBildirimFormClientProps) {
       const r = isCreate
         ? await props.onKaydet(fd)
         : await props.onGuncelle(props.initial.id, fd)
-      if (r.hata) setHata(r.hata)
+      if (bildirimIslemTamamlanamadiMi(r)) setIslemTamamlanamadiAcik(true)
+      else if (r.hata) setHata(r.hata)
       else if (isCreate) afterSuccessCreate()
       else router.push(malBildirimDetayHref(props.initial))
     })
@@ -1449,6 +1453,7 @@ function MalBildirimFormClientInner(props: MalBildirimFormClientProps) {
   const listLink = isCreate ? '/bildirim/mal' : malBildirimDetayHref(props.initial)
 
   return (
+    <>
     <div className="max-w-6xl mx-auto p-6">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-slate-800">{baslik}</h1>
@@ -2381,5 +2386,7 @@ function MalBildirimFormClientInner(props: MalBildirimFormClientProps) {
         </div>
       </form>
     </div>
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
+    </>
   )
 }

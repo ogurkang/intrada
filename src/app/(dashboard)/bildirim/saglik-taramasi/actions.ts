@@ -1,8 +1,11 @@
 'use server'
 
+import { bildirimIslemTamamlanamadi } from '@/lib/bildirim-islem-mesaj'
+
+import { bildirimYoneticiMi, bildirimSayfaErisimAl } from '@/lib/bildirim-erisim'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { getAppAccess } from '@/lib/app-access'
 import { bildirimTcknGecerliMi } from '@/lib/bildirim-belge-ortak'
 import { writePersonelAuditLogSafe } from '@/lib/personel-audit'
 import { saglikSaltOkunurAlanlariYaz, saglikTaramasiPersonelDoldur } from '@/lib/saglik-taramasi-on-doldur'
@@ -31,9 +34,9 @@ async function sicilCoz(formData: FormData): Promise<{ hata?: string; sicil?: st
   } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
 
-  const access = await getAppAccess(supabase, user.id)
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
   let sicil = str(formData, 'sicil_no')
-  if (!isAdminLike(access)) {
+  if (!bildirimYoneticiMi(access)) {
     if (access.mode === 'kullanici') sicil = String(access.sicilNo ?? '').trim()
     else return { hata: 'Bu işlem için yetkiniz yok.' }
   }
@@ -63,10 +66,10 @@ export async function saglikTaramasiOnDoldur(sicilNo: string): Promise<{ hata?: 
   } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
 
-  const access = await getAppAccess(supabase, user.id)
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
   const sicil = sicilNo.trim()
   if (!sicil) return { hata: 'Personel seçilmedi.' }
-  if (!isAdminLike(access)) {
+  if (!bildirimYoneticiMi(access)) {
     if (access.mode !== 'kullanici' || String(access.sicilNo ?? '').trim() !== sicil) {
       return { hata: 'Bu işlem için yetkiniz yok.' }
     }
@@ -108,14 +111,7 @@ export async function saglikTaramasiEkle(formData: FormData): Promise<SaglikTara
     .select('id')
     .single()
 
-  if (error) {
-    const mesaj = String(error.message ?? '')
-    return {
-      hata: mesaj.includes('saglik_taramasi') || mesaj.includes('schema cache') || mesaj.includes('does not exist')
-        ? 'Sağlık taraması tablosu henüz yok. 20261207173000_saglik_taramasi_kontrol_formu dosyasını çalıştırın.'
-        : mesaj,
-    }
-  }
+  if (error) return bildirimIslemTamamlanamadi()
 
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: coz.sicil,
@@ -150,8 +146,8 @@ export async function saglikTaramasiGuncelle(
     .maybeSingle()
   if (!mevcut) return { hata: 'Kayıt bulunamadı.' }
 
-  const access = await getAppAccess(supabase, user.id)
-  if (!isAdminLike(access)) {
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
+  if (!bildirimYoneticiMi(access)) {
     if (access.mode !== 'kullanici' || String(access.sicilNo ?? '').trim() !== String(mevcut.sicil_no ?? '').trim()) {
       return { hata: 'Bu işlem için yetkiniz yok.' }
     }
@@ -176,7 +172,7 @@ export async function saglikTaramasiGuncelle(
     })
     .eq('id', id)
 
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
 
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: String(mevcut.sicil_no),
@@ -203,8 +199,8 @@ export async function saglikTaramasiSil(id: number): Promise<SaglikTaramasiActio
   } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
 
-  const access = await getAppAccess(supabase, user.id)
-  if (!isAdminLike(access)) return { hata: 'Silme yetkisi yalnızca yönetici hesaplarındadır.' }
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
+  if (!bildirimYoneticiMi(access)) return { hata: 'Silme yetkisi yalnızca yönetici hesaplarındadır.' }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: kayit } = await (supabase as any)
@@ -216,7 +212,7 @@ export async function saglikTaramasiSil(id: number): Promise<SaglikTaramasiActio
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any).from('saglik_taramasi_bildirimleri').delete().eq('id', id)
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
 
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: String(kayit.sicil_no ?? '').trim(),

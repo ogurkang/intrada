@@ -1,5 +1,7 @@
 'use client'
 
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition } from 'react'
@@ -47,6 +49,7 @@ export default function YariZamanliCalismaFormClient({
   const duzenleme = mode === 'edit'
   const [pending, startTransition] = useTransition()
   const [hata, setHata] = useState<string | null>(null)
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
   const [seciliSicil, setSeciliSicil] = useState(sabitSicil ?? '')
   const [cocukDogumTarihi, setCocukDogumTarihi] = useState(baslangic?.cocuk_dogum_tarihi ?? '')
   const [yariZamanliBaslangic, setYariZamanliBaslangic] = useState(
@@ -117,6 +120,10 @@ export default function YariZamanliCalismaFormClient({
 
     startTransition(async () => {
       const sonuc = await onKaydet(fd)
+      if (bildirimIslemTamamlanamadiMi(sonuc)) {
+        setIslemTamamlanamadiAcik(true)
+        return
+      }
       if (sonuc?.hata) {
         setHata(sonuc.hata)
         return
@@ -127,6 +134,7 @@ export default function YariZamanliCalismaFormClient({
   }
 
   return (
+    <>
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div className="min-w-0">
@@ -221,5 +229,8 @@ export default function YariZamanliCalismaFormClient({
         </div>
       </div>
     </div>
+  
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
+    </>
   )
 }

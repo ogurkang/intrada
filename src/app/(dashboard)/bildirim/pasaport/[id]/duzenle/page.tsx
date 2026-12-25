@@ -1,7 +1,8 @@
+import { bildirimSayfaErisimAl, bildirimYoneticiMi } from '@/lib/bildirim-erisim'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import PasaportFormClient from '@/components/bildirim/PasaportFormClient'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { getAppAccess } from '@/lib/app-access'
 import {
   pasaportAyrilisNedeniNorm,
   pasaportPersonelDurumNorm,
@@ -33,10 +34,10 @@ export default async function Page({ params }: Props) {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  const access = user ? await getAppAccess(supabase, user.id) : { mode: 'full' as const }
+  const access = bildirimSayfaErisimAl(Boolean(user), user ? await getAppAccess(supabase, user.id) : null)
   const personelDurum = pasaportPersonelDurumNorm(kayit.personel_durum)
 
-  if (!isAdminLike(access)) {
+  if (!bildirimYoneticiMi(access)) {
     if (personelDurum === 'ayrilan') notFound()
     if (access.mode !== 'kullanici') notFound()
     if (String(access.sicilNo).trim() !== String(kayit.sicil_no ?? '').trim()) notFound()
@@ -69,7 +70,7 @@ export default async function Page({ params }: Props) {
         telefon: kayit.telefon ?? '',
       }}
       kayitId={id}
-      ayrilanIzinli={isAdminLike(access)}
+      ayrilanIzinli={bildirimYoneticiMi(access)}
       onKaydet={guncelle}
     />
   )

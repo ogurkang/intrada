@@ -1,8 +1,11 @@
 'use server'
 
+import { bildirimIslemTamamlanamadi } from '@/lib/bildirim-islem-mesaj'
+
+import { bildirimOturumAl, bildirimYoneticiMi, bildirimSayfaErisimAl } from '@/lib/bildirim-erisim'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { getAppAccess } from '@/lib/app-access'
 import { bildirimTcknGecerliMi } from '@/lib/bildirim-belge-ortak'
 import { getBildirimFormPersonel } from '@/lib/bildirim-form-personel'
 import { writePersonelAuditLogSafe } from '@/lib/personel-audit'
@@ -15,6 +18,7 @@ export interface BildirimActionSonuc {
   id?: number
   /** Sendika istifa: aktif üyelik pasifleştirildi mi */
   sendikaPasiflestirildi?: boolean
+  islemTamamlanamadi?: boolean
 }
 
 function str(fd: FormData, key: string): string {
@@ -28,9 +32,9 @@ async function bildirimSicilCoz(formData: FormData): Promise<{ hata?: string; si
   } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
 
-  const access = await getAppAccess(supabase, user.id)
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
   let sicil = str(formData, 'sicil_no')
-  if (!isAdminLike(access)) {
+  if (!bildirimYoneticiMi(access)) {
     if (access.mode === 'kullanici') sicil = String(access.sicilNo ?? '').trim()
     else return { hata: 'Bu işlem için yetkiniz yok.' }
   }
@@ -78,7 +82,7 @@ export async function calismaBelgesiEkle(formData: FormData): Promise<BildirimAc
     .select('id')
     .single()
 
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
 
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: sicil,
@@ -126,7 +130,7 @@ export async function besIptalEkle(formData: FormData): Promise<BildirimActionSo
     .select('id')
     .single()
 
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
 
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: sicil,
@@ -167,7 +171,7 @@ export async function sendikaIstifaEkle(formData: FormData): Promise<BildirimAct
     .eq('sicil_no', sicil)
     .eq('aktif', true)
     .limit(1)
-  if (aktifUyelikHata) return { hata: aktifUyelikHata.message }
+  if (aktifUyelikHata) return bildirimIslemTamamlanamadi()
   const acik = aktifUyelik?.[0] as
     | { tanim_sendika?: { uzun_ad?: string | null; kisa_ad?: string | null } | null }
     | undefined
@@ -180,7 +184,7 @@ export async function sendikaIstifaEkle(formData: FormData): Promise<BildirimAct
       .not('bitis_tarihi', 'is', null)
       .order('bitis_tarihi', { ascending: false })
       .limit(1)
-    if (kapananHata) return { hata: kapananHata.message }
+    if (kapananHata) return bildirimIslemTamamlanamadi()
     const bitis = String(kapanan?.[0]?.bitis_tarihi ?? '').slice(0, 10)
     if (/^\d{4}-\d{2}-\d{2}$/.test(bitis)) {
       const gg = `${bitis.slice(8, 10)}.${bitis.slice(5, 7)}.${bitis.slice(0, 4)}`
@@ -191,6 +195,12 @@ export async function sendikaIstifaEkle(formData: FormData): Promise<BildirimAct
   const sendikaKaydi = acik.tanim_sendika
   const sendika_adi = String(sendikaKaydi?.uzun_ad || sendikaKaydi?.kisa_ad || '').trim()
   if (!sendika_adi) return { hata: 'Açık sendika üyeliğinin adı bulunamadı.' }
+
+  const oturum = await bildirimOturumAl()
+  if ('hata' in oturum) return { hata: oturum.hata }
+  // Canlı personel_sendika yazması yöneticiye kapalıdır. Kullanıcı dilekçesi
+  // üyeliği kapatamaz; yarım kayıt oluşmaması için yazımdan önce durulur.
+  if (!bildirimYoneticiMi(oturum.access)) return bildirimIslemTamamlanamadi()
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: inserted, error } = await (supabase as any)
@@ -206,15 +216,24 @@ export async function sendikaIstifaEkle(formData: FormData): Promise<BildirimAct
     .select('id')
     .single()
 
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
 
   const bitisTarihi = new Date().toISOString().slice(0, 10)
   let sendikaPasiflestirildi = false
   try {
     const pasifSayisi = await pasiflestirAktifPersonelSendika(supabase, sicil, bitisTarihi)
     sendikaPasiflestirildi = pasifSayisi > 0
-  } catch (e) {
-    return { hata: e instanceof Error ? e.message : 'Sendika üyeliği pasifleştirilemedi.' }
+    if (!sendikaPasiflestirildi) {
+      if (inserted?.id) {
+        await (supabase as any).from('sendika_istifa_bildirimleri').delete().eq('id', inserted.id)
+      }
+      return bildirimIslemTamamlanamadi()
+    }
+  } catch {
+    if (inserted?.id) {
+      await (supabase as any).from('sendika_istifa_bildirimleri').delete().eq('id', inserted.id)
+    }
+    return bildirimIslemTamamlanamadi()
   }
 
   await writePersonelAuditLogSafe(supabase, {
@@ -294,10 +313,8 @@ export async function sendikaIstifaGuncelle(
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
-  const access = await getAppAccess(supabase, user.id)
-  const kendi =
-    access.mode === 'kullanici' && access.sicilNo.trim() === String(kayit.sicil_no).trim()
-  if (!isAdminLike(access) && !kendi) return { hata: 'Bu işlem için yetkiniz yok.' }
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
+  if (!bildirimYoneticiMi(access)) return { hata: 'Bu işlem için yetkiniz yok.' }
 
   const yeniGun = tarihIso.trim()
   if (!isoTakvimGecerli(yeniGun)) return { hata: 'İstifa tarihi seçilmelidir.' }
@@ -314,7 +331,7 @@ export async function sendikaIstifaGuncelle(
       .eq('sicil_no', sicil)
       .eq('aktif', false)
       .eq('bitis_tarihi', eskiGun)
-    if (kapananHata) return { hata: kapananHata.message }
+    if (kapananHata) return bildirimIslemTamamlanamadi()
 
     const erken = (kapanan ?? []).find(r => String(r.baslangic_tarihi).slice(0, 10) > yeniGun)
     if (erken) return { hata: 'İstifa tarihi üyelik başlangıcından önce olamaz.' }
@@ -327,7 +344,7 @@ export async function sendikaIstifaGuncelle(
           'id',
           kapanan.map(r => r.id),
         )
-      if (error) return { hata: error.message }
+      if (error) return bildirimIslemTamamlanamadi()
       tasinanIdler = kapanan.map(r => r.id)
       for (const row of kapanan) {
         await writePersonelAuditLogSafe(supabase, {
@@ -353,7 +370,7 @@ export async function sendikaIstifaGuncelle(
     if (tasinanIdler.length > 0) {
       await supabase.from('personel_sendika').update({ bitis_tarihi: eskiGun }).in('id', tasinanIdler)
     }
-    return { hata: error.message }
+    return bildirimIslemTamamlanamadi()
   }
 
   await writePersonelAuditLogSafe(supabase, {
@@ -397,8 +414,8 @@ export async function sendikaIstifaSil(
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
-  const access = await getAppAccess(supabase, user.id)
-  if (!isAdminLike(access)) return { hata: 'Silme yetkisi yalnızca yönetici hesaplarındadır.' }
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
+  if (!bildirimYoneticiMi(access)) return { hata: 'Silme yetkisi yalnızca yönetici hesaplarındadır.' }
 
   const sicil = String(kayit.sicil_no).trim()
   const gun = utcGun(kayit.created_at)
@@ -409,14 +426,14 @@ export async function sendikaIstifaSil(
     .eq('sicil_no', sicil)
     .eq('aktif', true)
     .limit(1)
-  if (aktifHata) return { hata: aktifHata.message }
+  if (aktifHata) return bildirimIslemTamamlanamadi()
   const { data: kapanan, error: kapananHata } = await supabase
     .from('personel_sendika')
     .select('id, sicil_no, sendika_id, baslangic_tarihi, bitis_tarihi, aktif')
     .eq('sicil_no', sicil)
     .eq('aktif', false)
     .eq('bitis_tarihi', gun)
-  if (kapananHata) return { hata: kapananHata.message }
+  if (kapananHata) return bildirimIslemTamamlanamadi()
   if ((aktifler?.length ?? 0) > 0 && (kapanan?.length ?? 0) > 0) {
     return {
       hata: 'Bu işlem ile eski sendika üyeliği aktif olacağından ve aktif bir sendika üyeliği olduğundan silme işlemi yapılamaz.',
@@ -432,7 +449,7 @@ export async function sendikaIstifaSil(
         'id',
         kapanan.map(r => r.id),
       )
-    if (error) return { hata: error.message }
+    if (error) return bildirimIslemTamamlanamadi()
     for (const row of kapanan) {
       await writePersonelAuditLogSafe(supabase, {
         sicil_no: sicil,
@@ -459,7 +476,7 @@ export async function sendikaIstifaSil(
           kapanan.map(r => r.id),
         )
     }
-    return { hata: silHata.message }
+    return bildirimIslemTamamlanamadi()
   }
 
   await writePersonelAuditLogSafe(supabase, {

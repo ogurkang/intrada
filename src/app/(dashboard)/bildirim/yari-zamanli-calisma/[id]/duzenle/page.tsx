@@ -1,7 +1,8 @@
+import { bildirimSayfaErisimAl, bildirimYoneticiMi } from '@/lib/bildirim-erisim'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import YariZamanliCalismaFormClient from '@/components/bildirim/YariZamanliCalismaFormClient'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { getAppAccess } from '@/lib/app-access'
 import {
   getBildirimFormPersonel,
   listBildirimFormPersonel,
@@ -34,16 +35,16 @@ export default async function YariZamanliCalismaDuzenlePage({ params }: Props) {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  const access = user ? await getAppAccess(supabase, user.id) : { mode: 'full' as const }
+  const access = bildirimSayfaErisimAl(Boolean(user), user ? await getAppAccess(supabase, user.id) : null)
 
-  if (!isAdminLike(access)) {
+  if (!bildirimYoneticiMi(access)) {
     if (access.mode !== 'kullanici') notFound()
     if (String(access.sicilNo).trim() !== String(kayit.sicil_no ?? '').trim()) notFound()
   }
 
   const sicil = String(kayit.sicil_no ?? '').trim()
   let personeller: BildirimFormPersonel[] = []
-  if (isAdminLike(access)) {
+  if (bildirimYoneticiMi(access)) {
     personeller = await listBildirimFormPersonel(supabase)
     if (!personeller.some(p => p.sicil_no === sicil)) {
       const kendi = await getBildirimFormPersonel(supabase, sicil)

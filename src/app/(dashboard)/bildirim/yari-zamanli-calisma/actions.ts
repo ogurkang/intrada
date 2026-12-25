@@ -1,8 +1,11 @@
 'use server'
 
+import { bildirimIslemTamamlanamadi } from '@/lib/bildirim-islem-mesaj'
+
+import { bildirimYoneticiMi, bildirimSayfaErisimAl } from '@/lib/bildirim-erisim'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { getAppAccess } from '@/lib/app-access'
 import { bildirimTarihDb, bildirimTarihParse } from '@/lib/bildirim-belge-ortak'
 import { bildirimTcknGecerliMi } from '@/lib/bildirim-belge-ortak'
 import { getBildirimFormPersonel } from '@/lib/bildirim-form-personel'
@@ -30,9 +33,9 @@ export async function yariZamanliCalismaEkle(formData: FormData): Promise<YzcAct
   } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
 
-  const access = await getAppAccess(supabase, user.id)
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
   let sicil = str(formData, 'sicil_no')
-  if (!isAdminLike(access)) {
+  if (!bildirimYoneticiMi(access)) {
     if (access.mode === 'kullanici') sicil = String(access.sicilNo ?? '').trim()
     else return { hata: 'Bu işlem için yetkiniz yok.' }
   }
@@ -99,7 +102,7 @@ export async function yariZamanliCalismaEkle(formData: FormData): Promise<YzcAct
     .select('id')
     .single()
 
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
 
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: sicil,
@@ -130,7 +133,7 @@ export async function yariZamanliCalismaGuncelle(id: number, formData: FormData)
   } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
 
-  const access = await getAppAccess(supabase, user.id)
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: kayit } = await (supabase as any)
@@ -142,7 +145,7 @@ export async function yariZamanliCalismaGuncelle(id: number, formData: FormData)
     .maybeSingle()
   if (!kayit) return { hata: 'Kayıt bulunamadı.' }
 
-  if (!isAdminLike(access)) {
+  if (!bildirimYoneticiMi(access)) {
     if (
       access.mode !== 'kullanici' ||
       String(access.sicilNo ?? '').trim() !== String(kayit.sicil_no ?? '').trim()
@@ -224,15 +227,8 @@ export async function yariZamanliCalismaGuncelle(id: number, formData: FormData)
     .select('id')
     .maybeSingle()
 
-  if (error) {
-    if (String(error.message).toLowerCase().includes('policy') || String(error.code) === '42501') {
-      return { hata: 'Güncelleme izni yok. 20261112100000_yzc_update_policy.sql dosyasını çalıştırın.' }
-    }
-    return { hata: error.message }
-  }
-  if (!guncellenen?.id) {
-    return { hata: 'Kayıt güncellenemedi. Güncelleme izni için 20261112100000_yzc_update_policy.sql dosyasını çalıştırın.' }
-  }
+  if (error) return bildirimIslemTamamlanamadi()
+  if (!guncellenen?.id) return bildirimIslemTamamlanamadi()
 
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: sicil,
@@ -258,8 +254,8 @@ export async function yariZamanliCalismaSil(id: number): Promise<YzcActionSonuc>
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
-  const access = await getAppAccess(supabase, user.id)
-  if (!isAdminLike(access)) return { hata: 'Silme yetkisi yalnızca yönetici hesaplarındadır.' }
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
+  if (!bildirimYoneticiMi(access)) return { hata: 'Silme yetkisi yalnızca yönetici hesaplarındadır.' }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: kayit } = await (supabase as any)
@@ -273,7 +269,7 @@ export async function yariZamanliCalismaSil(id: number): Promise<YzcActionSonuc>
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase as any).from('yari_zamanli_calisma_bildirimleri').delete().eq('id', id)
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
 
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: String(kayit.sicil_no ?? '').trim(),

@@ -1,5 +1,7 @@
 'use client'
 
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 import { useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
@@ -16,7 +18,6 @@ import {
   ListeBaslikSatiri,
   ListeKarti,
   PdfDugmesi,
-  SaltOkunurBandi,
   SayfaBasligi,
   Sayfalama,
   SilOnayIcerik,
@@ -78,6 +79,7 @@ export default function AileClient({
   const [sayfa, setSayfa] = useState(1)
   const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [isPending, startTransition] = useTransition()
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
 
   const medeniHalSecenekleri = useMemo(
     () =>
@@ -130,7 +132,7 @@ export default function AileClient({
     const id = silinecek.id
     startTransition(async () => {
       const r = await onSil(id)
-      if (r.hata) alert(r.hata)
+      if (bildirimIslemTamamlanamadiMi(r) || r.hata) setIslemTamamlanamadiAcik(true)
       else {
         setSilinecek(null)
         router.refresh()
@@ -138,7 +140,7 @@ export default function AileClient({
     })
   }
 
-  const colSpan = kullaniciModu ? 6 : 7
+  const colSpan = 7
 
   function excelIndir() {
     listeCsvIndir(
@@ -155,18 +157,15 @@ export default function AileClient({
   }
 
   return (
+    <>
     <div>
       <SayfaBasligi baslik="Aile Bildirimi" aciklama="Medeni hal, eş ve çocuk bilgileri">
         <GeriDugmesi hedef="Bildirim Modülü" href="/bildirim" />
         <ExcelDugmesi onClick={excelIndir} />
         <PdfDugmesi onClick={listeYazdir} />
         {kullaniciModu ? <DashboardAnaSayfaLink /> : null}
-        {!kullaniciModu ? (
-          <YeniKayitDugmesi etiket="Yeni Kayıt" href="/bildirim/aile/yeni" yeniSekme />
-        ) : null}
+        <YeniKayitDugmesi etiket="Yeni Kayıt" href="/bildirim/aile/yeni" yeniSekme />
       </SayfaBasligi>
-
-      {kullaniciModu ? <SaltOkunurBandi /> : null}
 
       <AramaKutusu
         value={arama}
@@ -216,18 +215,14 @@ export default function AileClient({
           <Th hiza="center" className="w-20">
             Çocuk
           </Th>
-          {!kullaniciModu ? <IslemlerTh /> : null}
+          <IslemlerTh />
         </ListeBaslikSatiri>
         <tbody className="divide-y divide-slate-100">
           {filtreli.length === 0 ? (
             <BosListeCta
               colSpan={colSpan}
               metin="Kayıt bulunamadı."
-              dugme={
-                !kullaniciModu ? (
-                  <YeniKayitDugmesi etiket="Yeni Kayıt" href="/bildirim/aile/yeni" yeniSekme />
-                ) : undefined
-              }
+              dugme={<YeniKayitDugmesi etiket="Yeni Kayıt" href="/bildirim/aile/yeni" yeniSekme />}
             />
           ) : null}
           {sayfaSatirlari.map((k, idx) => {
@@ -261,18 +256,24 @@ export default function AileClient({
                     {k.cocuklar_json?.length ?? 0}
                   </span>
                 </td>
-                {!kullaniciModu ? (
-                  <IslemlerHucresi
-                    gecmis={{
-                      sayi: auditLoglar.length,
-                      onClick: () => setGecmisRefId(refId),
-                      title: 'Aile bildirimi değişiklik geçmişi',
-                    }}
-                    duzenle={{ href: `/bildirim/aile/${k.id}/duzenle`, title: 'Düzenle', yeniSekme: true }}
-                    detay={{ href: `/bildirim/aile/${k.id}`, title: 'Detay', yeniSekme: false }}
-                    sil={{ onClick: () => setSilinecek(k), disabled: isPending, title: 'Sil' }}
-                  />
-                ) : null}
+                <IslemlerHucresi
+                  gecmis={
+                    kullaniciModu
+                      ? undefined
+                      : {
+                          sayi: auditLoglar.length,
+                          onClick: () => setGecmisRefId(refId),
+                          title: 'Aile bildirimi değişiklik geçmişi',
+                        }
+                  }
+                  duzenle={{ href: `/bildirim/aile/${k.id}/duzenle`, title: 'Düzenle', yeniSekme: true }}
+                  detay={{ href: `/bildirim/aile/${k.id}`, title: 'Detay', yeniSekme: false }}
+                  sil={
+                    kullaniciModu
+                      ? undefined
+                      : { onClick: () => setSilinecek(k), disabled: isPending, title: 'Sil' }
+                  }
+                />
               </tr>
             )
           })}
@@ -313,5 +314,7 @@ export default function AileClient({
         degerGoster={aileAuditDegerGoster}
       />
     </div>
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
+    </>
   )
 }

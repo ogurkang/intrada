@@ -1,5 +1,7 @@
 'use client'
 
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition } from 'react'
@@ -25,6 +27,7 @@ export default function BesIptalFormClient({ personeller, sabitSicil, onKaydet }
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [hata, setHata] = useState<string | null>(null)
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
   const [seciliSicil, setSeciliSicil] = useState(sabitSicil ?? '')
 
   const aramaOgeleri = useMemo(
@@ -64,6 +67,10 @@ export default function BesIptalFormClient({ personeller, sabitSicil, onKaydet }
 
     startTransition(async () => {
       const sonuc = await onKaydet(fd)
+      if (bildirimIslemTamamlanamadiMi(sonuc)) {
+        setIslemTamamlanamadiAcik(true)
+        return
+      }
       if (sonuc?.hata) {
         setHata(sonuc.hata)
         return
@@ -74,6 +81,7 @@ export default function BesIptalFormClient({ personeller, sabitSicil, onKaydet }
   }
 
   return (
+    <>
     <div className="space-y-6">
       <div>
         <Link
@@ -150,5 +158,8 @@ export default function BesIptalFormClient({ personeller, sabitSicil, onKaydet }
         </div>
       </div>
     </div>
+  
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
+    </>
   )
 }

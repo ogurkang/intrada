@@ -1,5 +1,8 @@
 'use server'
 
+import { bildirimIslemTamamlanamadi } from '@/lib/bildirim-islem-mesaj'
+
+import { requireBildirimAdminIslem } from '@/lib/bildirim-erisim'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import {
@@ -9,7 +12,6 @@ import {
   type HizmetDonemiGirdi,
   type HizmetTuru,
 } from '@/lib/derece-yukseltme-68b'
-
 export type HizmetSatirGirdi = {
   sira_no: number
   hizmet_turu: HizmetTuru
@@ -87,6 +89,8 @@ export async function dereceYukseltmeKaydet(girdi: {
   aciklama?: string | null
   satirlar: HizmetSatirGirdi[]
 }): Promise<{ hata?: string; id?: number }> {
+  const adminHata = await requireBildirimAdminIslem()
+  if (adminHata) return adminHata
   const sicil = String(girdi.sicil_no ?? '').trim()
   if (!sicil) return { hata: 'Personel seçin.' }
   if (!hedefGecerli(girdi.hedef_kadro)) return { hata: 'Hedef kadro seçin.' }
@@ -110,7 +114,7 @@ export async function dereceYukseltmeKaydet(girdi: {
     .select('id')
     .single()
 
-  if (error || !hesap) return { hata: error?.message ?? 'Hesap kaydı oluşturulamadı.' }
+  if (error || !hesap) return bildirimIslemTamamlanamadi()
 
   const rows = girdi.satirlar.map((s, i) => ({
     hesap_id: hesap.id,
@@ -130,7 +134,7 @@ export async function dereceYukseltmeKaydet(girdi: {
   const { error: hErr } = await supabase.from('derece_yukseltme_hizmet').insert(rows)
   if (hErr) {
     await supabase.from('derece_yukseltme_hesap').delete().eq('id', hesap.id)
-    return { hata: hErr.message }
+    return bildirimIslemTamamlanamadi()
   }
 
   await calisan68BGuncelle(supabase, sicil, rows, girdi.hedef_kadro)
@@ -149,6 +153,8 @@ export async function dereceYukseltmeGuncelle(
     satirlar: HizmetSatirGirdi[]
   },
 ): Promise<{ hata?: string }> {
+  const adminHata = await requireBildirimAdminIslem()
+  if (adminHata) return adminHata
   if (!id || id < 1) return { hata: 'Geçersiz kayıt.' }
   if (!hedefGecerli(girdi.hedef_kadro)) return { hata: 'Hedef kadro seçin.' }
   const hataSatir = satirlarDogrula(girdi.satirlar)
@@ -170,7 +176,7 @@ export async function dereceYukseltmeGuncelle(
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
 
   await supabase.from('derece_yukseltme_hizmet').delete().eq('hesap_id', id)
   const rows = girdi.satirlar.map((s, i) => ({
@@ -188,7 +194,7 @@ export async function dereceYukseltmeGuncelle(
         : null,
   }))
   const { error: hErr } = await supabase.from('derece_yukseltme_hizmet').insert(rows)
-  if (hErr) return { hata: hErr.message }
+  if (hErr) return bildirimIslemTamamlanamadi()
 
   await calisan68BGuncelle(supabase, mevcut.sicil_no, rows, girdi.hedef_kadro)
 
@@ -199,6 +205,8 @@ export async function dereceYukseltmeGuncelle(
 }
 
 export async function dereceYukseltmeSil(id: number): Promise<{ hata?: string }> {
+  const adminHata = await requireBildirimAdminIslem()
+  if (adminHata) return adminHata
   if (!id || id < 1) return { hata: 'Geçersiz kayıt.' }
   const supabase = await createClient()
   const { data: mevcut } = await supabase
@@ -207,7 +215,7 @@ export async function dereceYukseltmeSil(id: number): Promise<{ hata?: string }>
     .eq('id', id)
     .maybeSingle()
   const { error } = await supabase.from('derece_yukseltme_hesap').delete().eq('id', id)
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
   revalidatePath('/bildirim/derece-yukseltme')
   if (mevcut?.sicil_no) revalidatePath(`/personel/${mevcut.sicil_no}`)
   return {}

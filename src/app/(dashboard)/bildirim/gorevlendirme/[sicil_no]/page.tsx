@@ -1,3 +1,4 @@
+import { requireBildirimAdminSayfa, bildirimSayfaErisimAl } from '@/lib/bildirim-erisim'
 import { createClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import { getAppAccess } from '@/lib/app-access'
@@ -24,12 +25,13 @@ interface Props {
 export default async function GorevlendirmeBildirimDuzenlePage({ params }: Props) {
   const { sicil_no: rawSegment } = await params
   const supabase = await createClient()
+  await requireBildirimAdminSayfa()
 
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (user) {
-    const access = await getAppAccess(supabase, user.id)
+    const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
     if (access.mode === 'kullanici') notFound()
   }
 

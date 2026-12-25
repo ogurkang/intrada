@@ -1,7 +1,8 @@
+import { bildirimSayfaErisimAl, bildirimYoneticiMi } from '@/lib/bildirim-erisim'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { getAppAccess } from '@/lib/app-access'
 import {
   PASAPORT_AYRILIS_NEDENI_ETIKET,
   PASAPORT_PERSONEL_DURUM_ETIKET,
@@ -45,11 +46,11 @@ export default async function Page({ params }: Props) {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  const access = user ? await getAppAccess(supabase, user.id) : { mode: 'full' as const }
+  const access = bildirimSayfaErisimAl(Boolean(user), user ? await getAppAccess(supabase, user.id) : null)
   const personelDurum = pasaportPersonelDurumNorm(kayit.personel_durum)
   const ayrilisNedeni = pasaportAyrilisNedeniNorm(kayit.ayrilis_nedeni)
 
-  if (!isAdminLike(access)) {
+  if (!bildirimYoneticiMi(access)) {
     if (personelDurum === 'ayrilan') notFound()
     if (access.mode !== 'kullanici') notFound()
     if (String(access.sicilNo).trim() !== String(kayit.sicil_no ?? '').trim()) notFound()

@@ -1,3 +1,4 @@
+import { requireBildirimAdminSayfa } from '@/lib/bildirim-erisim'
 import { fetchAllCalisanOgrenim, fetchAllPaged } from '@/lib/supabase-sayfala'
 import { createClient } from '@/lib/supabase/server'
 import OgrenimClient from '@/components/bildirim/OgrenimClient'
@@ -6,6 +7,7 @@ import { loadAuditLoglarGroupedByRefId } from '@/lib/audit-load'
 import { ogrenimSil, ogrenimTopluGuncelle } from './actions'
 
 export default async function OgrenimPage() {
+  await requireBildirimAdminSayfa()
   const supabase = await createClient()
 
   const [{ data: raw }, { data: ogrenimTurleriRaw }, { data: ayrilanPh }, { data: kadroOzet }] = await Promise.all([

@@ -1,5 +1,7 @@
 'use client'
 
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition } from 'react'
@@ -35,6 +37,7 @@ export default function SendikaIstifaFormClient({
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [hata, setHata] = useState<string | null>(null)
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
   const [onayAcik, setOnayAcik] = useState(false)
   const [bitisUyari, setBitisUyari] = useState<string | null>(null)
   const [seciliSicil, setSeciliSicil] = useState(sabitSicil ?? '')
@@ -105,6 +108,10 @@ export default function SendikaIstifaFormClient({
     setOnayAcik(false)
     startTransition(async () => {
       const sonuc = await onKaydet(fd)
+      if (bildirimIslemTamamlanamadiMi(sonuc)) {
+        setIslemTamamlanamadiAcik(true)
+        return
+      }
       if (sonuc?.hata) {
         if (sonuc.hata.includes('tarihinde son bulmuştur')) setBitisUyari(sonuc.hata)
         else setHata(sonuc.hata)
@@ -116,6 +123,7 @@ export default function SendikaIstifaFormClient({
   }
 
   return (
+    <>
     <div className="space-y-6">
       <div>
         <Link
@@ -255,5 +263,7 @@ export default function SendikaIstifaFormClient({
         </div>
       </Modal>
     </div>
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
+    </>
   )
 }

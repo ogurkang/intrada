@@ -1,3 +1,4 @@
+import { requireBildirimAdminSayfa } from '@/lib/bildirim-erisim'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import OgrenimYeniClient from '@/components/bildirim/OgrenimYeniClient'
@@ -9,6 +10,7 @@ export default async function OgrenimYeniPage({
 }: {
   searchParams?: Promise<{ sicil?: string; onboarding?: string }>
 }) {
+  await requireBildirimAdminSayfa()
   const sp = await searchParams?.catch(() => ({} as { sicil?: string; onboarding?: string }))
   const initialSicil = String(sp?.sicil ?? '').trim()
   const onboarding = sp?.onboarding === '1'

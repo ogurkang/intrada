@@ -1,10 +1,11 @@
+import { requireBildirimAdminSayfa } from '@/lib/bildirim-erisim'
 import { createClient } from '@/lib/supabase/server'
 import { filterOutGodmodeCalisan } from '@/lib/godmode-calisan'
 import { personelAktifMi, sonAyrilisHaritasiOlustur } from '@/lib/personel-ayrilis'
 import { fetchAllCalisan, fetchAllPaged } from '@/lib/supabase-sayfala'
 import GorevlendirmeBildirimClient from '@/components/bildirim/GorevlendirmeBildirimClient'
-
 export default async function GorevlendirmeBildirimPage() {
+  await requireBildirimAdminSayfa()
   const supabase = await createClient()
   const [{ data: calisanRaw }, { data: phRaw }] = await Promise.all([
     fetchAllCalisan<{

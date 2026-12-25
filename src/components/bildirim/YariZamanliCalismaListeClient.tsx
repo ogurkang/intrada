@@ -6,6 +6,8 @@ import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import Modal from '@/components/ui/Modal'
 import { IndirLink } from '@/components/ui/TabloIslemIkonlari'
 import { BildirimFormListeUstCubuk } from '@/components/bildirim/BildirimFormListeUstCubuk'
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 import {
   AramaKutusu,
   BosListeCta,
@@ -66,6 +68,7 @@ export default function YariZamanliCalismaListeClient({
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
   const [silinecek, setSilinecek] = useState<YzcListeKayit | null>(null)
   const [silHata, setSilHata] = useState<string | null>(null)
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
   const [siralama, setSiralama] = useState<SiralamaAnahtar>('yari_zamanli_baslangic_tarihi')
   const [yon, setYon] = useState<SiralamaYon>('desc')
   const [sayfa, setSayfa] = useState(1)
@@ -134,7 +137,8 @@ export default function YariZamanliCalismaListeClient({
     start(async () => {
       const res = await onSil(id)
       setSilinecek(null)
-      if (res.hata) setSilHata(res.hata)
+      if (bildirimIslemTamamlanamadiMi(res)) setIslemTamamlanamadiAcik(true)
+      else if (res.hata) setSilHata(res.hata)
       else router.refresh()
     })
   }
@@ -271,6 +275,7 @@ export default function YariZamanliCalismaListeClient({
         diffSatirlari={yzcAuditDiffSatirlari}
         degerGoster={yzcAuditDegerGoster}
       />
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
     </>
   )
 }

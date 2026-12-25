@@ -1,9 +1,9 @@
+import { requireBildirimAdminSayfa } from '@/lib/bildirim-erisim'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import OgrenimDuzenleClient from '@/components/bildirim/OgrenimDuzenleClient'
 import { sortTanimOgrenimByIsim } from '@/lib/ogrenim-sira'
-
 export default async function OgrenimDuzenlePage({
   params,
 }: {
@@ -12,6 +12,7 @@ export default async function OgrenimDuzenlePage({
   const { id: idStr } = await params
   const id = Number(idStr)
   if (!Number.isFinite(id) || id <= 0) notFound()
+  await requireBildirimAdminSayfa()
 
   const supabase = await createClient()
   const [{ data: row }, { data: ogrenimTurleri }] = await Promise.all([

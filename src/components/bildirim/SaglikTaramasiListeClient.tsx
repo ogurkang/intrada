@@ -6,6 +6,8 @@ import AuditGecmisPanel from '@/components/ui/AuditGecmisPanel'
 import Modal from '@/components/ui/Modal'
 import { IndirLink } from '@/components/ui/TabloIslemIkonlari'
 import { BildirimFormListeUstCubuk } from '@/components/bildirim/BildirimFormListeUstCubuk'
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 import {
   AramaKutusu,
   BosListeCta,
@@ -59,6 +61,7 @@ export default function SaglikTaramasiListeClient({
   const [gecmisRefId, setGecmisRefId] = useState<string | null>(null)
   const [silinecek, setSilinecek] = useState<SaglikTaramasiListeKayit | null>(null)
   const [hata, setHata] = useState<string | null>(null)
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
   const [sayfa, setSayfa] = useState(1)
   const [sayfaBoyutu, setSayfaBoyutu] = useState(25)
   const [pending, startTransition] = useTransition()
@@ -94,6 +97,10 @@ export default function SaglikTaramasiListeClient({
     startTransition(async () => {
       const res = await onSil(id)
       setSilinecek(null)
+      if (bildirimIslemTamamlanamadiMi(res)) {
+        setIslemTamamlanamadiAcik(true)
+        return
+      }
       if (res.hata) {
         setHata(res.hata)
         return
@@ -215,6 +222,7 @@ export default function SaglikTaramasiListeClient({
         diffSatirlari={saglikTaramasiAuditDiffSatirlari}
         degerGoster={saglikTaramasiAuditDegerGoster}
       />
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
     </>
   )
 }

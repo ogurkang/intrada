@@ -2,12 +2,15 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 
 interface Props {
   id: number
   satirlar: { etiket: string; deger: string }[]
   istifaTarihi: string
   onGuncelle: (id: number, tarih: string) => Promise<{ hata?: string }>
+  duzenlemeAcik?: boolean
 }
 
 export default function SendikaIstifaDetayClient({
@@ -15,11 +18,13 @@ export default function SendikaIstifaDetayClient({
   satirlar,
   istifaTarihi,
   onGuncelle,
+  duzenlemeAcik = true,
 }: Props) {
   const router = useRouter()
   const [duzenle, setDuzenle] = useState(false)
   const [tarih, setTarih] = useState(istifaTarihi)
   const [hata, setHata] = useState<string | null>(null)
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
   const [bekliyor, start] = useTransition()
 
   function vazgec() {
@@ -36,6 +41,10 @@ export default function SendikaIstifaDetayClient({
     }
     start(async () => {
       const res = await onGuncelle(id, tarih)
+      if (bildirimIslemTamamlanamadiMi(res)) {
+        setIslemTamamlanamadiAcik(true)
+        return
+      }
       if (res.hata) {
         setHata(res.hata)
         return
@@ -46,13 +55,14 @@ export default function SendikaIstifaDetayClient({
   }
 
   return (
+    <>
     <div className="bg-white rounded-xl border border-slate-200 overflow-hidden max-w-2xl">
       <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
         <p className="text-sm text-slate-600">
           Yalnızca istifa tarihi düzenlenir. Tarih, dilekçedeki tarihi ve bu kaydın kapattığı üyeliğin bitişini
           birlikte değiştirir.
         </p>
-        {!duzenle && (
+        {duzenlemeAcik && !duzenle && (
           <button
             type="button"
             onClick={() => {
@@ -104,5 +114,7 @@ export default function SendikaIstifaDetayClient({
         </div>
       )}
     </div>
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
+    </>
   )
 }

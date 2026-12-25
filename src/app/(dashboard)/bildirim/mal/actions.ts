@@ -1,9 +1,12 @@
 'use server'
 
+import { bildirimIslemTamamlanamadi } from '@/lib/bildirim-islem-mesaj'
+
+import { bildirimYoneticiMi, bildirimSayfaErisimAl } from '@/lib/bildirim-erisim'
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import type { Json } from '@/types/database'
-import { getAppAccess, isAdminLike } from '@/lib/app-access'
+import { getAppAccess } from '@/lib/app-access'
 import { writePersonelAuditLogSafe } from '@/lib/personel-audit'
 import { malAuditSnapshot } from '@/lib/mal-audit'
 
@@ -340,7 +343,7 @@ function validateDigerTasinir(kimlik_json: Json, diger_json: Json): string | nul
 }
 
 export async function malBildirimEkle(fd: FormData): Promise<{ hata?: string }> {
-  const sicil_no = str(fd, 'sicil_no')
+  let sicil_no = str(fd, 'sicil_no')
   if (!sicil_no) return { hata: 'Personel (sicil) zorunludur.' }
 
   const son_net_maas = parseSonNetMaas(fd)
@@ -390,11 +393,13 @@ export async function malBildirimEkle(fd: FormData): Promise<{ hata?: string }> 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
-  const access = await getAppAccess(supabase, user.id)
-  if (!isAdminLike(access) && access.mode === 'kullanici') {
-    if (String(access.sicilNo).trim() !== String(sicil_no).trim()) {
-      return { hata: 'Yalnızca kendi siciliniz için beyan ekleyebilirsiniz.' }
-    }
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
+  if (!bildirimYoneticiMi(access) && access.mode !== 'kullanici') {
+    return { hata: 'Bu işlem için yetkiniz yok.' }
+  }
+  if (access.mode === 'kullanici') {
+    sicil_no = String(access.sicilNo).trim()
+    if (!sicil_no) return { hata: 'Bu işlem için yetkiniz yok.' }
   }
 
   const { data: kh } = await supabase
@@ -426,7 +431,7 @@ export async function malBildirimEkle(fd: FormData): Promise<{ hata?: string }> 
     haklar_json,
   }).select('id').single()
 
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
   const sonraki = malAuditSnapshot({
     beyan_turu,
     onay_tarihi,
@@ -495,10 +500,13 @@ export async function malBildirimGuncelle(id: number, fd: FormData): Promise<{ h
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
-  const access = await getAppAccess(supabase, user.id)
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
   const { data: mevcutRow } = await supabase.from('mal_bildirimi').select('sicil_no').eq('id', id).maybeSingle()
   if (!mevcutRow) return { hata: 'Kayıt bulunamadı.' }
-  if (!isAdminLike(access) && access.mode === 'kullanici') {
+  if (!bildirimYoneticiMi(access) && access.mode !== 'kullanici') {
+    return { hata: 'Bu işlem için yetkiniz yok.' }
+  }
+  if (!bildirimYoneticiMi(access) && access.mode === 'kullanici') {
     if (String(access.sicilNo).trim() !== String(mevcutRow.sicil_no).trim()) {
       return { hata: 'Bu kaydı güncelleme yetkiniz yok.' }
     }
@@ -534,7 +542,7 @@ export async function malBildirimGuncelle(id: number, fd: FormData): Promise<{ h
     .update(payload)
     .eq('id', id)
 
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: mevcutRow.sicil_no,
     modul: 'mal bildirimi',
@@ -561,20 +569,18 @@ export async function malBildirimSil(id: number): Promise<{ hata?: string }> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { hata: 'Oturum gerekli.' }
-  const access = await getAppAccess(supabase, user.id)
+  const access = bildirimSayfaErisimAl(true, await getAppAccess(supabase, user.id))
   const { data: row } = await supabase
     .from('mal_bildirimi')
     .select('sicil_no, beyan_turu, onay_tarihi, son_net_maas, aciklama')
     .eq('id', id)
     .maybeSingle()
   if (!row) return { hata: 'Kayıt bulunamadı.' }
-  if (!isAdminLike(access) && access.mode === 'kullanici') {
-    if (String(access.sicilNo).trim() !== String(row.sicil_no).trim()) {
-      return { hata: 'Bu kaydı silme yetkiniz yok.' }
-    }
+  if (!bildirimYoneticiMi(access)) {
+    return { hata: 'Silme yetkisi yalnızca yönetici hesaplarındadır.' }
   }
   const { error } = await supabase.from('mal_bildirimi').delete().eq('id', id)
-  if (error) return { hata: error.message }
+  if (error) return bildirimIslemTamamlanamadi()
   await writePersonelAuditLogSafe(supabase, {
     sicil_no: row.sicil_no,
     modul: 'mal bildirimi',

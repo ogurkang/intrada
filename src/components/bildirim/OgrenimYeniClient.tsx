@@ -12,6 +12,8 @@ import YokOgrenimKademeliSecim, {
   type YokOgrenimSecim,
 } from '@/components/bildirim/YokOgrenimKademeliSecim'
 import { broadcastIntradaRefresh } from '@/lib/intrada-tab-sync'
+import BildirimIslemTamamlanamadiModal from '@/components/bildirim/BildirimIslemTamamlanamadiModal'
+import { bildirimIslemTamamlanamadiMi } from '@/lib/bildirim-islem-mesaj'
 import { baslikYazimControlledChange } from '@/lib/tr-baslik-yazim-dom'
 
 type Satir = OgrenimSatirInput & { yok: YokOgrenimSecim }
@@ -53,6 +55,7 @@ export default function OgrenimYeniClient({
     ogrenimTurleri.length ? [bosSatir(ogrenimTurleri)] : []
   )
   const [hata, setHata] = useState<string | null>(null)
+  const [islemTamamlanamadiAcik, setIslemTamamlanamadiAcik] = useState(false)
   const [isPending, startTransition] = useTransition()
 
   const filtreliPersonel = personeller
@@ -105,7 +108,8 @@ export default function OgrenimYeniClient({
         ogrenim_turu: yok.ogrenim_turu_onerisi || rest.ogrenim_turu,
       }))
       const res = await ogrenimSatirlariEkle(secilenSicil, payload)
-      if (res.hata) setHata(res.hata)
+      if (bildirimIslemTamamlanamadiMi(res)) setIslemTamamlanamadiAcik(true)
+      else if (res.hata) setHata(res.hata)
       else {
         broadcastIntradaRefresh('ogrenim')
         if (onboarding) {
@@ -133,6 +137,7 @@ export default function OgrenimYeniClient({
   }
 
   return (
+    <>
     <div className="space-y-6">
       {hata && <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">{hata}</div>}
 
@@ -360,5 +365,7 @@ export default function OgrenimYeniClient({
         </button>
       </div>
     </div>
+      <BildirimIslemTamamlanamadiModal open={islemTamamlanamadiAcik} onClose={() => setIslemTamamlanamadiAcik(false)} />
+    </>
   )
 }
